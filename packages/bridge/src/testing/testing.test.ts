@@ -5,6 +5,7 @@ import { createSessionEventListener, emitSessionChanged } from './mockTauriTrans
 import type { SessionChangedEvent } from '../events';
 import {
   buildMockSnapshot,
+  createMockSession,
   CREDENTIAL_MISSING_SERVER,
   DEFAULT_SERVER,
   getSavedCredentialError,
@@ -69,12 +70,28 @@ describe('shared mock session and server behavior', () => {
     expect(clearedCredentialError).toBe(true);
     expect(updated.credential_status).toBe('session_only');
     expect(getSavedCredentialError(updated)).toBeNull();
-    expect(() => mergeMockServerUpdate(undefined, { id: 'x' })).toThrow('Server not found');
   });
 
   it('builds deterministic snapshots and normalizes URLs', () => {
     expect(buildMockSnapshot('connected', DEFAULT_SERVER)).toEqual(buildMockSnapshot('connected', DEFAULT_SERVER));
     expect(buildMockSnapshot('disconnected', null).api_version).toBeNull();
     expect(normalizeMockServerUrl({ url: 'host:8080/api/v2/' })).toEqual({ normalized: 'http://host:8080' });
+  });
+
+  it('rejects updating a missing server and switches atomically', async () => {
+    const session = createMockSession();
+    session.reset({
+      servers: [DEFAULT_SERVER],
+      activeServerId: DEFAULT_SERVER.id,
+      snapshot: buildMockSnapshot('connected', DEFAULT_SERVER),
+      connectBehavior: 'failure',
+      connectError: 'down',
+      connectDelayMs: 0,
+      healthCheckResult: true,
+    });
+    await expect(session.api.servers.updateServer({ id: 'missing' })).rejects.toThrow('Server not found');
+    await expect(session.api.sessionSwitchServerById(DEFAULT_SERVER.id)).rejects.toThrow('down');
+    expect(session.state.snapshot.status).toBe('connected');
+    expect(session.state.recordedCalls.map((call) => call.name)).toEqual(['servers.updateServer', 'sessionSwitchServerById']);
   });
 });

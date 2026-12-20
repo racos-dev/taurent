@@ -12,14 +12,10 @@
 
 import type { MobileBridge } from '@taurent/bridge/contracts/interfaces';
 import type {
-  AddServerInput,
   AddTorrentOptions,
   OperationResponse,
   SavedServerSummary,
-  SessionSnapshot,
-  SessionStatus,
   SyncMainData,
-  UpdateServerInput,
   MaindataSnapshotResponse,
   MaindataSyncHealth,
   MaindataSyncChangedEvent,
@@ -33,17 +29,14 @@ import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
 import { isValidSortField } from '@taurent/shared/utils/sortTorrents';
 import type { MaindataState, Preferences, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 import {
-  buildMockSnapshot,
   cloneServer,
-  cloneServers,
-  getSavedCredentialError,
-  mergeMockServerUpdate,
-  newMockServer,
-  normalizeMockServerUrl,
+  createMockSession,
+  buildMockSnapshot,
   CREDENTIAL_MISSING_SERVER,
   DEFAULT_SERVER,
-  } from '@taurent/bridge/testing/mockSession';
-import { emitResourceInvalidated, emitSessionChanged, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
+  type RecordedCall,
+} from '@taurent/bridge/testing/mockSession';
+import { emitResourceInvalidated, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
 import type { Transport } from '@taurent/bridge/transport/transport';
 
 type Scenario = 'empty' | 'small-100' | 'large-1000' | 'stress-5000';
@@ -55,16 +48,6 @@ const APP_SCENARIOS = [
   'saved-server-credential-missing',
 ] as const;
 type AppScenario = (typeof APP_SCENARIOS)[number];
-
-interface RecordedCall {
-  name: string;
-  args: unknown[];
-}
-
-interface MutationFailureConfig {
-  operation: string;
-  error: string;
-}
 
 const DEFAULT_PREFERENCES: Preferences = {
   locale: 'en',
@@ -401,16 +384,9 @@ let _staticWorkspaceViewState: MaindataState = createMaindataState(torrentCount(
 let _deltaCounter = 0;
 
 let _appScenario: AppScenario = getAppScenario();
-let _servers: SavedServerSummary[] = [];
-let _activeServerId: string | null = null;
-let _sessionSnapshot: SessionSnapshot = buildMockSnapshot('connected', DEFAULT_SERVER);
-let _connectBehavior: 'success' | 'failure' = 'success';
-let _connectError = 'Unable to connect';
-let _connectDelayMs = 0;
-let _healthCheckResult = true;
+const session = createMockSession();
+const { recordCall, maybeFail, emitSession, getActiveServer, updateSnapshot } = session;
 let _preferences: Preferences = clonePreferences(DEFAULT_PREFERENCES);
-let _recordedCalls: RecordedCall[] = [];
-let _nextMutationFailure: MutationFailureConfig | null = null;
 
 // Maindata sync listeners for qBClient.addMaindataSyncListener
 const _maindataSyncListeners = new Set<(event: MaindataSyncChangedEvent) => void>();
@@ -421,47 +397,7 @@ const _workspaceViewListeners = new Set<(event: WorkspaceView) => void>();
 function setAppState(appScenario: AppScenario) {
   const next = createInitialAppState(appScenario);
   _appScenario = next.appScenario;
-  _servers = cloneServers(next.servers);
-  _activeServerId = next.activeServerId;
-  _sessionSnapshot = { ...next.snapshot };
-  _connectBehavior = next.connectBehavior;
-  _connectError = next.connectError;
-  _connectDelayMs = next.connectDelayMs;
-  _healthCheckResult = next.healthCheckResult;
-}
-
-function getActiveServer(): SavedServerSummary | null {
-  if (!_activeServerId) return null;
-  return _servers.find((server) => server.id === _activeServerId) ?? null;
-}
-
-function recordCall(name: string, args: unknown[]) {
-  _recordedCalls.push({ name, args });
-}
-
-function maybeFail(operation: string) {
-  if (_nextMutationFailure?.operation !== operation) return null;
-  const error = new Error(_nextMutationFailure.error);
-  _nextMutationFailure = null;
-  return error;
-}
-
-function updateSnapshot(
-  status: SessionStatus,
-  server: SavedServerSummary | null,
-  lastError: string | null = null,
-) {
-  _sessionSnapshot = buildMockSnapshot(status, server, lastError);
-}
-
-function emitSession(status: SessionStatus, server: SavedServerSummary | null, lastError: string | null = null) {
-  updateSnapshot(status, server, lastError);
-  emitSessionChanged({
-    session_generation: _sessionSnapshot.session_generation,
-    server_id: server?.id ?? null,
-    status,
-    last_error: lastError,
-  } satisfies SessionChangedEvent);
+  session.reset(next);
 }
 
 setAppState(_appScenario);
@@ -513,21 +449,21 @@ const _ctrl: AutomationControl = {
   resetPreferences: () => {
     _preferences = clonePreferences(DEFAULT_PREFERENCES);
   },
-  getRecordedCalls: () => _recordedCalls.map((call) => ({ ...call, args: [...call.args] })),
+  getRecordedCalls: () => session.state.recordedCalls.map((call) => ({ ...call, args: [...call.args] })),
   clearRecordedCalls: () => {
-    _recordedCalls = [];
+    session.state.recordedCalls = [];
   },
   setNextMutationFailure: (operation: string, error: string) => {
-    _nextMutationFailure = { operation, error };
+    session.state.nextMutationFailure = { operation, error };
   },
   getPendingMutationFailure: () =>
-    _nextMutationFailure ? { ..._nextMutationFailure } : null,
+    session.state.nextMutationFailure ? { ...session.state.nextMutationFailure } : null,
   clearMutationFaults: () => {
-    _nextMutationFailure = null;
+    session.state.nextMutationFailure = null;
   },
   emitSessionChanged: (event: SessionChangedEvent) => {
     const server = event.server_id
-      ? _servers.find((candidate) => candidate.id === event.server_id) ?? null
+      ? session.state.servers.find((candidate) => candidate.id === event.server_id) ?? null
       : null;
     emitSession(event.status, server, event.last_error);
   },
@@ -554,8 +490,8 @@ const _ctrl: AutomationControl = {
     setAppState(getAppScenario());
     _deltaCounter = 0;
     _preferences = clonePreferences(DEFAULT_PREFERENCES);
-    _recordedCalls = [];
-    _nextMutationFailure = null;
+    session.state.recordedCalls = [];
+    session.state.nextMutationFailure = null;
     // Clear any registered maindata sync listeners so a stale scenario
     // cannot leak listeners into the next run.
     _maindataSyncListeners.clear();
@@ -658,53 +594,12 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
     getSessionSnapshot() {
       return Promise.resolve({
-        ..._sessionSnapshot,
+        ...session.state.snapshot,
         session_generation: GEN,
       });
     },
 
-    sessionConnectById(serverId: string) {
-      recordCall('sessionConnectById', [serverId]);
-      const server = _servers.find((candidate) => candidate.id === serverId) ?? getActiveServer();
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        updateSnapshot('error', server ?? null, credentialError);
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        updateSnapshot('error', server ?? null, _connectError);
-        return Promise.reject(new Error(_connectError));
-      }
-      window.setTimeout(() => {
-        emitSession('connected', server ?? null, null);
-      }, _connectDelayMs);
-      return Promise.resolve(GEN);
-    },
-
-    sessionDisconnect() {
-      recordCall('sessionDisconnect', []);
-      emitSession('disconnected', null, null);
-      return Promise.resolve(GEN);
-    },
-
-    sessionReconnect() {
-      recordCall('sessionReconnect', []);
-      const server = getActiveServer();
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        emitSession('error', server, credentialError);
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        emitSession('error', server, _connectError);
-        return Promise.reject(new Error(_connectError));
-      }
-      window.setTimeout(() => {
-        emitSession('connected', server, null);
-      }, _connectDelayMs);
-      return Promise.resolve(GEN);
-    },
-
+    ...session.api,
     sessionSwitchServer(
       serverId: string,
       serverName: string,
@@ -713,29 +608,10 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
       serverPassword: string,
     ) {
       recordCall('sessionSwitchServer', [serverId, serverName, serverUrl, serverUsername, serverPassword]);
-      const server = _servers.find((s) => s.id === serverId);
+      const server = session.state.servers.find((s) => s.id === serverId);
       if (server) {
         emitSession('connected', server, null);
       }
-      return Promise.resolve(GEN);
-    },
-
-    sessionSwitchServerById(serverId: string) {
-      recordCall('sessionSwitchServerById', [serverId]);
-      const failError = maybeFail('sessionSwitchServerById');
-      if (failError) return Promise.reject(failError);
-      const server = _servers.find((s) => s.id === serverId) ?? null;
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        // Atomic failure: reject without mutating session or emitting error event.
-        return Promise.reject(new Error(_connectError));
-      }
-      // Atomic success: switch active server and emit connected
-      _activeServerId = serverId;
-      emitSession('connected', server, null);
       return Promise.resolve(GEN);
     },
 
@@ -763,7 +639,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
       serverPassword: string,
     ) {
       recordCall('sessionSetConnecting', [serverId, serverName, serverUrl, serverUsername, serverPassword]);
-      const server = _servers.find((s) => s.id === serverId);
+      const server = session.state.servers.find((s) => s.id === serverId);
       updateSnapshot('connecting', server ?? null);
       return Promise.resolve(GEN);
     },
@@ -773,15 +649,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
     },
 
     getSessionStatus() {
-      return Promise.resolve(_sessionSnapshot.status);
-    },
-
-    sessionHealthCheck() {
-      recordCall('sessionHealthCheck', []);
-      if (getSavedCredentialError(getActiveServer())) {
-        return Promise.resolve(false);
-      }
-      return Promise.resolve(_healthCheckResult);
+      return Promise.resolve(session.state.snapshot.status);
     },
 
     // ── Torrents ──────────────────────────────────────────────────────────────
@@ -798,7 +666,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         // list command shape changed here.
         return Promise.resolve({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           torrents: Object.values(state.torrents),
         });
       },
@@ -1022,7 +890,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('transfer.getInfo', []);
         return Promise.resolve({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           info: {
             dl_info_speed: 0,
             dl_info_data: 0,
@@ -1097,7 +965,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('categories.getCategories', []);
         return Promise.resolve({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           categories: {
             videos: { name: 'videos', savePath: '/data/videos' },
             audio: { name: 'audio', savePath: '/data/audio' },
@@ -1130,7 +998,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('tags.getTags', []);
         return Promise.resolve({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           tags: ['tag-a', 'tag-b', 'tag-c'],
         });
       },
@@ -1161,7 +1029,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
     application: {
       getDefaultSavePath() {
         recordCall('application.getDefaultSavePath', []);
-        return Promise.resolve({ session_generation: GEN, server_id: _activeServerId, path: _preferences.save_path });
+        return Promise.resolve({ session_generation: GEN, server_id: session.state.activeServerId, path: _preferences.save_path });
       },
 
       shutdown() {
@@ -1173,7 +1041,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('application.getPreferences', []);
         return Promise.resolve({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           preferences: clonePreferences(_preferences),
         });
       },
@@ -1187,7 +1055,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         };
         emitResourceInvalidated({
           session_generation: GEN,
-          server_id: _activeServerId,
+          server_id: session.state.activeServerId,
           resource: 'preferences',
         });
         return Promise.resolve(OK());
@@ -1195,91 +1063,6 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
     },
 
     // ── Servers ───────────────────────────────────────────────────────────────
-
-    servers: {
-      listServers() {
-        recordCall('servers.listServers', []);
-        return Promise.resolve(cloneServers(_servers));
-      },
-
-      getActiveServer() {
-        recordCall('servers.getActiveServer', []);
-        const activeServer = getActiveServer();
-        return Promise.resolve(activeServer ? cloneServer(activeServer) : null);
-      },
-
-      addServer(input: AddServerInput) {
-        recordCall('servers.addServer', [input]);
-        const server = newMockServer(_servers.length, input);
-        _servers = [..._servers, server];
-        if (!_activeServerId) {
-          _activeServerId = server.id;
-        }
-        return Promise.resolve(cloneServer(server));
-      },
-
-      updateServer(input: UpdateServerInput) {
-        recordCall('servers.updateServer', [input]);
-        let merged: ReturnType<typeof mergeMockServerUpdate>;
-        try {
-          merged = mergeMockServerUpdate(_servers.find((server) => server.id === input.id), input);
-        } catch (error) {
-          return Promise.reject(error);
-        }
-        const { updated, clearedCredentialError } = merged;
-        _servers = _servers.map((server) => (server.id === input.id ? updated : server));
-        if (clearedCredentialError) {
-          _connectBehavior = 'success';
-          _connectError = 'Unable to connect';
-          _healthCheckResult = true;
-        }
-        if (_sessionSnapshot.server_id === input.id && _sessionSnapshot.status === 'connected') {
-          updateSnapshot('connected', updated, null);
-        }
-        return Promise.resolve(cloneServer(updated));
-      },
-
-      removeServer(serverId: string) {
-        recordCall('servers.removeServer', [serverId]);
-        _servers = _servers.filter((server) => server.id !== serverId);
-        if (_activeServerId === serverId) {
-          _activeServerId = null;
-        }
-        if (_sessionSnapshot.server_id === serverId) {
-          updateSnapshot('disconnected', null, null);
-        }
-        return Promise.resolve();
-      },
-
-      selectServer(serverId: string) {
-        recordCall('servers.selectServer', [serverId]);
-        _activeServerId = serverId;
-        return Promise.resolve();
-      },
-
-      sessionSwitchServerById(serverId: string) {
-        recordCall('servers.sessionSwitchServerById', [serverId]);
-        const failError = maybeFail('sessionSwitchServerById');
-        if (failError) return Promise.reject(failError);
-        const server = _servers.find((s) => s.id === serverId) ?? null;
-        const credentialError = getSavedCredentialError(server);
-        if (credentialError) {
-          return Promise.reject(new Error(credentialError));
-        }
-        if (_connectBehavior === 'failure') {
-          // Atomic failure: reject without mutating session or emitting error event.
-          return Promise.reject(new Error(_connectError));
-        }
-        _activeServerId = serverId;
-        emitSession('connected', server, null);
-        return Promise.resolve(GEN);
-      },
-
-      normalizeServerUrl(input: { url: string; defaultScheme?: string }) {
-        recordCall('servers.normalizeServerUrl', [input]);
-        return Promise.resolve(normalizeMockServerUrl(input));
-      },
-    },
 
     // ── qBClient ──────────────────────────────────────────────────────────────
 
