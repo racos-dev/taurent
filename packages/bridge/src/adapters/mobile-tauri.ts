@@ -12,8 +12,6 @@ import {
   createWorkspaceViewHelpers,
 } from '../sharedBridge';
 import type {
-  SessionSnapshot,
-  SessionStatus,
   OperationResponse,
   TorrentListResponse,
   TorrentListParams,
@@ -31,21 +29,8 @@ import type {
   SpeedLimitsModeResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
-  SavedServerSummary,
-  AddServerInput,
-  UpdateServerInput,
   SyncTorrentPeers,
-  RSSItemsResponse,
-  RSSRulesResponse,
-  RssRuleInput,
   TorrentWebseedsResponse,
-  MaindataSnapshotResponse,
-  MaindataSyncHealth,
-  WorkspaceView,
-  WorkspaceViewRequest,
-  SearchPlugin,
-  SearchResults,
-  SearchStatus,
 } from '../types';
 import type { Preferences } from '@taurent/shared/types/qbittorrent';
 
@@ -81,67 +66,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
 
   async function banPeers(peers: string[]): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('ban_peers', { peers });
-  }
-
-  // Session commands
-  async function getSessionSnapshot(): Promise<SessionSnapshot> {
-    return session.getSessionSnapshot();
-  }
-
-  async function sessionConnectById(serverId: string): Promise<number> {
-    return session.sessionConnectById(serverId);
-  }
-
-  async function sessionDisconnect(): Promise<number> {
-    return session.sessionDisconnect();
-  }
-
-  async function sessionReconnect(): Promise<number> {
-    return session.sessionReconnect();
-  }
-
-  async function sessionSwitchServer(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function sessionSwitchServerById(serverId: string): Promise<number> {
-    return session.sessionSwitchServerById(serverId);
-  }
-
-  async function sessionSetError(error: string): Promise<number> {
-    return session.sessionSetError(error);
-  }
-
-  async function sessionClearError(): Promise<number> {
-    return session.sessionClearError();
-  }
-
-  async function sessionSetConnecting(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function getSessionGeneration(): Promise<number> {
-    return session.getSessionGeneration();
-  }
-
-  async function getSessionStatus(): Promise<SessionStatus> {
-    return session.getSessionStatus();
-  }
-
-  async function sessionHealthCheck(): Promise<boolean> {
-    return session.sessionHealthCheck();
   }
 
   // Torrent commands (unprefixed)
@@ -297,10 +221,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('set_cookies', { url, cookies });
   }
 
-  async function logout(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('logout');
-  }
-
   async function getCategories(): Promise<CategoriesResponse> {
     return t.invoke<CategoriesResponse>('get_categories');
   }
@@ -399,135 +319,11 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('set_preferences', { prefs });
   }
 
-  // Server management commands
-  async function listServers(): Promise<SavedServerSummary[]> {
-    return servers.listServers();
-  }
-
-  async function getActiveServer(): Promise<SavedServerSummary | null> {
-    return servers.getActiveServer();
-  }
-
-  async function addServer(input: AddServerInput): Promise<SavedServerSummary> {
-    return servers.addServer(input);
-  }
-
-  async function updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-    return servers.updateServer(input);
-  }
-
-  async function removeServer(serverId: string): Promise<void> {
-    return servers.removeServer(serverId);
-  }
-
-  async function selectServer(serverId: string): Promise<void> {
-    return servers.selectServer(serverId);
-  }
-
-  // Search commands
-  async function startSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-    return qb.startSearch(query, plugins, category);
-  }
-
-  async function stopSearch(id: number): Promise<OperationResponse> {
-    return qb.stopSearch(id);
-  }
-
-  async function getSearchStatus(id?: number): Promise<SearchStatus[]> {
-    return qb.getSearchStatus(id);
-  }
-
-  async function getSearchResults(id: number, limit?: number, offset?: number): Promise<SearchResults> {
-    return qb.getSearchResults(id, limit, offset);
-  }
-
-  async function deleteSearch(id: number): Promise<OperationResponse> {
-    return qb.deleteSearch(id);
-  }
-
-  async function getSearchPlugins(): Promise<SearchPlugin[]> {
-    return qb.getSearchPlugins();
-  }
-
-  async function installSearchPlugin(sources: string): Promise<OperationResponse> {
-    return qb.installSearchPlugin(sources);
-  }
-
-  async function uninstallSearchPlugin(names: string): Promise<OperationResponse> {
-    return qb.uninstallSearchPlugin(names);
-  }
-
-  async function enableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-    return qb.enableSearchPlugin(names, enable);
-  }
-
-  async function updateSearchPlugins(): Promise<OperationResponse> {
-    return qb.updateSearchPlugins();
-  }
-
   // Return the adapter object
   return {
     capabilities: MOBILE_CAPABILITIES,
 
-    async getSessionSnapshot(): Promise<SessionSnapshot> {
-      return getSessionSnapshot();
-    },
-
-    async sessionConnectById(serverId: string): Promise<number> {
-      return sessionConnectById(serverId);
-    },
-
-    async sessionDisconnect(): Promise<number> {
-      return sessionDisconnect();
-    },
-
-    async sessionReconnect(): Promise<number> {
-      return sessionReconnect();
-    },
-
-    async sessionSwitchServer(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async sessionSwitchServerById(serverId: string): Promise<number> {
-      return sessionSwitchServerById(serverId);
-    },
-
-    async sessionSetError(error: string): Promise<number> {
-      return sessionSetError(error);
-    },
-
-    async sessionClearError(): Promise<number> {
-      return sessionClearError();
-    },
-
-    async sessionSetConnecting(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async getSessionGeneration(): Promise<number> {
-      return getSessionGeneration();
-    },
-
-    async getSessionStatus(): Promise<SessionStatus> {
-      return getSessionStatus();
-    },
-
-    async sessionHealthCheck(): Promise<boolean> {
-      return sessionHealthCheck();
-    },
+    ...session,
 
     torrents: {
       async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
@@ -805,130 +601,17 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     },
 
     servers: {
-      async listServers(): Promise<SavedServerSummary[]> {
-        return listServers();
-      },
-
-      async getActiveServer(): Promise<SavedServerSummary | null> {
-        return getActiveServer();
-      },
-
-      async addServer(input: AddServerInput): Promise<SavedServerSummary> {
-        return addServer(input);
-      },
-
-      async updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-        return updateServer(input);
-      },
-
-      async removeServer(serverId: string): Promise<void> {
-        return removeServer(serverId);
-      },
-
-      async selectServer(serverId: string): Promise<void> {
-        return selectServer(serverId);
-      },
-
-      async sessionSwitchServerById(serverId: string): Promise<number> {
-        return sessionSwitchServerById(serverId);
-      },
-
+      ...servers,
+      sessionSwitchServerById: session.sessionSwitchServerById,
       async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
         return t.invoke('normalize_server_url_cmd', { input });
       },
     },
 
     qBClient: {
-      async getMaindataSnapshot(): Promise<MaindataSnapshotResponse> {
-        return sync.getMaindataSnapshot();
-      },
-      async getMaindataSyncStatus(): Promise<MaindataSyncHealth> {
-        return sync.getMaindataSyncStatus();
-      },
-      async startMaindataSync(): Promise<void> {
-        return sync.startMaindataSync();
-      },
-      async stopMaindataSync(serverId: string): Promise<void> {
-        return sync.stopMaindataSync(serverId);
-      },
-      addMaindataSyncListener(handler) {
-        return sync.addMaindataSyncListener(handler);
-      },
-      async setWorkspaceView(request: WorkspaceViewRequest): Promise<WorkspaceView> {
-        return workspaceView.setWorkspaceView(request);
-      },
-      async getWorkspaceView(): Promise<WorkspaceView | null> {
-        return workspaceView.getWorkspaceView();
-      },
-      addWorkspaceViewListener(handler) {
-        return workspaceView.addWorkspaceViewListener(handler);
-      },
-      async getRssItems(): Promise<RSSItemsResponse> {
-        return qb.getRssItems();
-      },
-      async getRssRules(): Promise<RSSRulesResponse> {
-        return qb.getRssRules();
-      },
-      async addRssFeed(path: string, url: string): Promise<OperationResponse> {
-        return qb.addRssFeed(path, url);
-      },
-      async setRssFeedUrl(path: string, url: string): Promise<OperationResponse> {
-        return qb.setRssFeedUrl(path, url);
-      },
-      async removeRssItem(path: string): Promise<OperationResponse> {
-        return qb.removeRssItem(path);
-      },
-      async setRssRule(ruleName: string, rule: RssRuleInput): Promise<OperationResponse> {
-        return qb.setRssRule(ruleName, rule);
-      },
-      async renameRssRule(ruleName: string, newRuleName: string): Promise<OperationResponse> {
-        return qb.renameRssRule(ruleName, newRuleName);
-      },
-      async removeRssRule(ruleName: string): Promise<OperationResponse> {
-        return qb.removeRssRule(ruleName);
-      },
-      async logout(): Promise<OperationResponse> {
-        return logout();
-      },
-      async startSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-        return startSearch(query, plugins, category);
-      },
-
-      async stopSearch(id: number): Promise<OperationResponse> {
-        return stopSearch(id);
-      },
-
-      async getSearchStatus(id?: number): Promise<SearchStatus[]> {
-        return getSearchStatus(id);
-      },
-
-      async getSearchResults(id: number, limit?: number, offset?: number): Promise<SearchResults> {
-        return getSearchResults(id, limit, offset);
-      },
-
-      async deleteSearch(id: number): Promise<OperationResponse> {
-        return deleteSearch(id);
-      },
-
-      async getSearchPlugins(): Promise<SearchPlugin[]> {
-        return getSearchPlugins();
-      },
-
-      async installSearchPlugin(sources: string): Promise<OperationResponse> {
-        return installSearchPlugin(sources);
-      },
-
-      async uninstallSearchPlugin(names: string): Promise<OperationResponse> {
-        return uninstallSearchPlugin(names);
-      },
-
-      async enableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-        return enableSearchPlugin(names, enable);
-      },
-
-      async updateSearchPlugins(): Promise<OperationResponse> {
-        return updateSearchPlugins();
-      },
+      ...qb,
+      ...sync,
+      ...workspaceView,
     },
   };
 }

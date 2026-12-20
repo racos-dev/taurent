@@ -86,7 +86,7 @@ apps/mobile/src/
 2. `App.tsx` creates `QueryClient`, composes providers (including `ControlDensityProvider`), mounts router.
 3. `AuthBoundary` is the router root element, bootstraps session state via `useSessionBootstrap`, gates public/protected routes.
 4. `ServerManagerProvider` adapts `BridgeAdapter.servers.*` to the shared server manager controller.
-5. `QBClientProvider` uses `createQBClientBootstrap` with a mobile `SessionBridge`, session listeners, a mobile `QueryInvalidator`, and a backend maindata sync bridge (`BridgeAdapter.qBClient`). On connect: runs capability probes, queries version/build info, starts maindata sync via backend events.
+5. `QBClientProvider` uses `createQBClientBootstrap` with a mobile `SessionBridge`, session listeners, a mobile `QueryInvalidator`, and a backend maindata sync bridge (`BridgeAdapter.qBClient`). On connect, it runs capability probes and starts maindata sync via backend events.
 6. UI screens call hooks that invoke `BridgeAdapter` methods; mutations use web-core invalidators.
 7. Screen layout is composed using helpers from `src/ui/mobileScreenLayout.ts` for safe-area-aware padding, width constraints, and height modes.
 
