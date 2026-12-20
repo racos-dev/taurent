@@ -38,8 +38,7 @@ import type { Preferences } from '@taurent/shared/types/qbittorrent';
  * Creates a mobile Tauri bridge adapter with an optional injected transport.
  * If no transport is provided, uses the default Tauri transport.
  *
- * This factory pattern allows future web runtimes to inject a different
- * transport (e.g., fetch-based) without rewriting bridge logic.
+ * Injection lets tests pass a mock transport.
  */
 export function createMobileTauriBridge(transport?: Transport): MobileBridge {
   const t = transport ?? createTauriTransport();
