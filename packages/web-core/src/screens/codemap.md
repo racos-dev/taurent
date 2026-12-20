@@ -25,7 +25,7 @@ Shared screen controller hooks and screen models that compose hooks, mutations, 
 ## Design Patterns
 
 - **Headless controllers**: Each screen hook owns state machine logic without rendering UI; app routes wire navigation and rendering
-- **Factory pattern**: Some controllers use factory form (e.g., `createTorrentWorkspaceController`, `createMobileHomeController`) accepting a scopeProvider
+- **Factory pattern**: Some controllers use factory form (e.g., `createMobileHomeController`) accepting a scopeProvider
 - **Adapter injection**: Controllers accept injected functions (addServer, testServerConnection, connect, etc.) rather than importing bridges
 - **Dialog/modal state**: Controllers own dialog open/close state and confirmation callbacks
 - **Derived state**: Controllers compute derived values (isFormValid, isActionPending, hasActiveFilters, sectionSummaries)

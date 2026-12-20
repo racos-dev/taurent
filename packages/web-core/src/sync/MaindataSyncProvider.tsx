@@ -9,7 +9,7 @@
 //         └── MaindataSyncProvider (backend-owned sync — maindataState only)
 //
 // Hot consumers (AppShell, DetailPanel) use useMaindataState() directly.
-// Stable consumers (StatusBar, createTorrentWorkspaceController, etc.) continue
+// Stable consumers (StatusBar, the workspace hooks, etc.) continue
 // to use useQBClient() and are not dragged into 500ms re-renders.
 //
 // Two sub-systems share the same provider data:

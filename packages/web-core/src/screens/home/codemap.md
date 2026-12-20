@@ -7,12 +7,12 @@ Headless controllers for the home/torrent-list screen. Provides batch torrent ac
 ## Key Files
 
 - `useHomeScreenController.ts` — Batch torrent action controller: dialog state (delete, category, tags, speed limit), batch action handlers (delete, speed limit, category, tags, pause, resume, recheck, reannounce, priority)
-- `createTorrentWorkspaceController.ts` — Desktop workspace factory: filtered/sorted torrent list, status counts, transfer speeds, sidebar view models (categories/tags/trackers with counts), filter/sort state and setters
+- `createTorrentWorkspaceController.ts` — Desktop workspace provider factory (single Rust workspace-view subscription) plus list, sidebar and summary context-reader hooks
 - `createMobileHomeController.ts` — Mobile home factory: result count, sort label, non-default sort signal, filter summary chips
 
 ## Design Patterns
 
-- **Factory pattern**: `createTorrentWorkspaceController`, `createTorrentWorkspaceSidebarController`, `createTorrentWorkspaceListController`, `createTorrentWorkspaceSummaryController`, `createMobileHomeController` all use factory form accepting a scopeProvider
+- **Factory pattern**: `createTorrentWorkspaceViewProvider` and `createMobileHomeController` use factory form; the list, sidebar and summary hooks are plain context readers
 - **Zustand integration**: Desktop workspace reads filter/sort state from `useTorrentStore` (Zustand) for reactive updates
 - **Rust projection**: The AppShell-level workspace provider consumes `WorkspaceViewEngine` through the bridge and exposes the shared projection to narrow controllers.
 - **Hashless projection**: Non-list routes disable `sorted_hashes` so Rust skips the filtered-hash sort while still returning counts and sidebar facets.
