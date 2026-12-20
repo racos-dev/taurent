@@ -1619,12 +1619,18 @@ describe('bridge contract coverage', () => {
     await bridge.torrents.setShareLimits(['h'], 1.5, 30);
     await bridge.torrents.syncTorrentPeers('h');
     await bridge.torrents.syncTorrentPeers('h', 4);
+    await bridge.categories.editCategory('videos', '/downloads/videos');
+    await bridge.tags.createTags(['tag-a', 'tag-b']);
+    await bridge.application.setPreferences({ save_path: '/downloads' });
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
       ['set_share_limits', { hashes: ['h'], ratioLimit: 1.5, seedingTimeLimit: 30 }],
       ['sync_torrent_peers', { hash: 'h', rid: null }],
       ['sync_torrent_peers', { hash: 'h', rid: 4 }],
+      ['edit_category', { category: 'videos', savePath: '/downloads/videos' }],
+      ['create_tags', { tags: ['tag-a', 'tag-b'] }],
+      ['set_preferences', { prefs: { save_path: '/downloads' } }],
     ]);
   });
 });
