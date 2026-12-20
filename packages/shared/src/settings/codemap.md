@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Settings domain layer for remote qBittorrent preferences and mobile-desktop parity mapping. Contains:
+Settings domain layer for remote qBittorrent preferences. Contains:
 
 - Remote settings section registry with per-platform field declarations (desktop vs mobile field lists).
 - Shared dirty-state helpers for staging comparison in settings panels.
@@ -17,13 +17,6 @@ Settings domain layer for remote qBittorrent preferences and mobile-desktop pari
   - `visibleWhen` predicates for conditional field visibility based on other preference values.
   - Helper functions: `bool()`, `num()`, `str()`, `txt()`, `sel()` for concise field definitions.
   - The qBittorrent `delete_torrent_files_afterwards` preference lives in Downloads → When Adding a Torrent and is explicitly described as server-local; Taurent device-file cleanup is a separate app preference.
-
-- `parityMap.ts` — Mobile-to-desktop section mapping:
-  - `MobileSection` (9 values: app, speed, queue, connection, download, seeding, privacy, webui, advanced).
-  - `DesktopSection` (13 values: behavior, downloads, connection, speed, bittorrent, webui, advanced, general, transfers, network, seeding, privacy, categories, tags).
-  - `MOBILE_TO_DESKTOP_SECTION_MAP` — maps each mobile section to its desktop equivalent or `UNSUPPORTED`.
-  - `SECTION_UNSUPPORTED_REASON` — metadata about why a section is unsupported (`mobile-only`, `desktop-local`, etc.).
-  - `hasRemoteParity(section)`, `getDesktopSection(section)` — utility functions.
 
 - `remoteSettingsHelpers.ts` — Shared dirty-state helpers:
   - `getDefaultForField(field)` — returns the default value for a `RemoteSettingsField`.
@@ -40,8 +33,6 @@ Settings domain layer for remote qBittorrent preferences and mobile-desktop pari
 - **Metadata-driven**: All remote settings defined as constant objects with full metadata.
 - **Per-platform field declarations**: Section registry explicitly lists which fields appear on each platform.
 - **Conditional visibility**: `visibleWhen` predicates enable dynamic field visibility based on current preference values.
-- **Parity tracking**: Maps mobile sections to desktop sections for feature parity analysis.
-- **Setting classification**: Distinguishes remote-only, desktop-local, and mobile-only settings.
 - **Dirty-state helpers**: `getDefaultForField`, `isSectionDirty`, and `getDirtyFieldKeys` support staged-value comparison for desktop settings panels.
 
 ## Integration

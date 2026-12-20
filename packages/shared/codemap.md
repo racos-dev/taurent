@@ -68,7 +68,6 @@ packages/shared/src/
 │   ├── validation.ts           # Server validation
 ├── settings/
 │   ├── index.ts                # Settings-related shared code
-│   ├── parityMap.ts            # Parity mapping utilities
 │   ├── remoteSettingsSections.ts  # Remote settings section definitions
 │   └── remoteSettingsHelpers.ts   # Settings normalization, dirty-state, and coercion helpers
 ```
