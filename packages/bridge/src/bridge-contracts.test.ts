@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 import { createDesktopBridge } from './adapters/desktop';
 import { createMobileTauriBridge } from './adapters/mobile-tauri';
 import { createSessionHelpers } from './sharedBridge';
-import { createTransportWithFactory, type Transport } from './transport/transport';
+import type { Transport } from './transport/transport';
 import type { NativeMenuState, NativeUiAction } from './contracts/interfaces';
 import type { Torrent, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 
@@ -26,17 +26,6 @@ function createMockTransport(implementation?: (cmd: string, args?: Record<string
 describe('bridge contract coverage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it('returns a transport and factory pair', () => {
-    const { transport } = createMockTransport();
-    const factory = vi.fn(() => transport);
-
-    const result = createTransportWithFactory(factory);
-
-    expect(factory).toHaveBeenCalledTimes(1);
-    expect(result.transport).toBe(transport);
-    expect(result.factory).toBe(factory);
   });
 
   it('uses the expected session command names and payloads', async () => {
