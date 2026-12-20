@@ -1608,4 +1608,24 @@ describe('bridge contract coverage', () => {
     unsubMaindata();
     expect(unlisten).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ] as const)('%s forwards zero-, multi- and optional-argument calls unchanged', async (_name, create) => {
+    const { transport, invoke } = createMockTransport(() => ({ ok: true }));
+    const bridge = create(transport);
+
+    await bridge.transfer.toggleSpeedLimitsMode();
+    await bridge.torrents.setShareLimits(['h'], 1.5, 30);
+    await bridge.torrents.syncTorrentPeers('h');
+    await bridge.torrents.syncTorrentPeers('h', 4);
+
+    expect(invoke.mock.calls).toEqual([
+      ['toggle_speed_limits_mode'],
+      ['set_share_limits', { hashes: ['h'], ratioLimit: 1.5, seedingTimeLimit: 30 }],
+      ['sync_torrent_peers', { hash: 'h', rid: null }],
+      ['sync_torrent_peers', { hash: 'h', rid: 4 }],
+    ]);
+  });
 });

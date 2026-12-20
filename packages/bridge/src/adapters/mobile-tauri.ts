@@ -326,145 +326,75 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     ...session,
 
     torrents: {
-      async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
-        return getTorrentList(params);
-      },
+      getList: getTorrentList,
 
-      async pause(hashes: string[]): Promise<OperationResponse> {
-        return pauseTorrents(hashes);
-      },
+      pause: pauseTorrents,
 
-      async resume(hashes: string[]): Promise<OperationResponse> {
-        return resumeTorrents(hashes);
-      },
+      resume: resumeTorrents,
 
-      async delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-        return deleteTorrents(hashes, deleteFiles);
-      },
+      delete: deleteTorrents,
 
-      async recheck(hashes: string[]): Promise<OperationResponse> {
-        return recheckTorrents(hashes);
-      },
+      recheck: recheckTorrents,
 
-      async reannounce(hashes: string[]): Promise<OperationResponse> {
-        return reannounceTorrents(hashes);
-      },
+      reannounce: reannounceTorrents,
 
-      async setForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return setForceStart(hashes, value);
-      },
+      setForceStart,
 
-      async setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return setTorrentDownloadLimit(hashes, limit);
-      },
+      setDownloadLimit: setTorrentDownloadLimit,
 
-      async setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return setTorrentUploadLimit(hashes, limit);
-      },
+      setUploadLimit: setTorrentUploadLimit,
 
-      async setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
-        return setFilePriority(hash, ids, priority);
-      },
+      setFilePriority,
 
-      async getProperties(hash: string): Promise<TorrentPropertiesResponse> {
-        return getTorrentProperties(hash);
-      },
+      getProperties: getTorrentProperties,
 
-      async getTrackers(hash: string): Promise<TorrentTrackersResponse> {
-        return getTorrentTrackers(hash);
-      },
+      getTrackers: getTorrentTrackers,
 
-      async getFiles(hash: string): Promise<TorrentFilesResponse> {
-        return getTorrentFiles(hash);
-      },
+      getFiles: getTorrentFiles,
 
-      async addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
-        return addTorrent(options);
-      },
+      addTorrent,
 
-      async addTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return addTrackers(hash, urls);
-      },
+      addTrackers,
 
-      async editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return editTracker(hash, origUrl, newUrl);
-      },
+      editTracker,
 
-      async removeTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return removeTrackers(hash, urls);
-      },
+      removeTrackers,
 
-      async setCategory(hashes: string[], category: string): Promise<OperationResponse> {
-        return setCategory(hashes, category);
-      },
+      setCategory,
 
-      async addTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return addTags(hashes, tags);
-      },
+      addTags,
 
-      async removeTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return removeTags(hashes, tags);
-      },
+      removeTags,
 
-      async setName(hash: string, name: string): Promise<OperationResponse> {
-        return setTorrentName(hash, name);
-      },
+      setName: setTorrentName,
 
-      async setLocation(hashes: string[], location: string): Promise<OperationResponse> {
-        return setTorrentLocation(hashes, location);
-      },
+      setLocation: setTorrentLocation,
 
-      async increasePriority(hashes: string[]): Promise<OperationResponse> {
-        return increasePriority(hashes);
-      },
+      increasePriority,
 
-      async decreasePriority(hashes: string[]): Promise<OperationResponse> {
-        return decreasePriority(hashes);
-      },
+      decreasePriority,
 
-      async topPriority(hashes: string[]): Promise<OperationResponse> {
-        return topPriority(hashes);
-      },
+      topPriority,
 
-      async bottomPriority(hashes: string[]): Promise<OperationResponse> {
-        return bottomPriority(hashes);
-      },
+      bottomPriority,
 
-      async renameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return renameFile(hash, oldPath, newPath);
-      },
+      renameFile,
 
-      async renameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return renameFolder(hash, oldPath, newPath);
-      },
+      renameFolder,
 
-      async getDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
-        return getTorrentDownloadLimit(hashes);
-      },
+      getDownloadLimit: getTorrentDownloadLimit,
 
-      async getUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
-        return getTorrentUploadLimit(hashes);
-      },
+      getUploadLimit: getTorrentUploadLimit,
 
-      async syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
-        return syncTorrentPeers(hash, rid);
-      },
+      syncTorrentPeers,
 
-      async getWebSeeds(hash: string): Promise<TorrentWebseedsResponse> {
-        return getTorrentWebseeds(hash);
-      },
+      getWebSeeds: getTorrentWebseeds,
 
-      async addWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return bridgeAddWebSeeds(hash, urls);
-      },
+      addWebSeeds: bridgeAddWebSeeds,
 
-      async editWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return bridgeEditWebSeed(hash, origUrl, newUrl);
-      },
+      editWebSeed: bridgeEditWebSeed,
 
-      async removeWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return bridgeRemoveWebSeeds(hash, urls);
-      },
+      removeWebSeeds: bridgeRemoveWebSeeds,
 
       async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
@@ -499,105 +429,59 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
 
     // Canonical transfer namespace (desktop-aligned) — global speed limits and transfer info
     transfer: {
-      async getInfo(): Promise<TransferInfoResponse> {
-        return getTransferInfo();
-      },
+      getInfo: getTransferInfo,
 
-      async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
-        return getSpeedLimitsMode();
-      },
+      getSpeedLimitsMode,
 
-      async toggleSpeedLimitsMode(): Promise<OperationResponse> {
-        return toggleSpeedLimitsMode();
-      },
+      toggleSpeedLimitsMode,
 
-      async getDownloadLimit(): Promise<DownloadLimitResponse> {
-        return getGlobalDownloadLimit();
-      },
+      getDownloadLimit: getGlobalDownloadLimit,
 
-      async setDownloadLimit(limit: number): Promise<OperationResponse> {
-        return setGlobalDownloadLimit(limit);
-      },
+      setDownloadLimit: setGlobalDownloadLimit,
 
-      async getUploadLimit(): Promise<UploadLimitResponse> {
-        return getGlobalUploadLimit();
-      },
+      getUploadLimit: getGlobalUploadLimit,
 
-      async setUploadLimit(limit: number): Promise<OperationResponse> {
-        return setGlobalUploadLimit(limit);
-      },
+      setUploadLimit: setGlobalUploadLimit,
 
-      async banPeers(peers: string[]): Promise<OperationResponse> {
-        return banPeers(peers);
-      },
+      banPeers,
 
-      async getCookies(): Promise<unknown> {
-        return getCookies();
-      },
+      getCookies,
 
-      async setCookies(url: string, cookies: string): Promise<OperationResponse> {
-        return setCookies(url, cookies);
-      },
+      setCookies,
     },
 
     // Canonical categories namespace (desktop-aligned)
     categories: {
-      async getCategories(): Promise<CategoriesResponse> {
-        return getCategories();
-      },
+      getCategories,
 
-      async createCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return createCategory(category, savePath);
-      },
+      createCategory,
 
-      async editCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return editCategory(category, savePath);
-      },
+      editCategory,
 
-      async removeCategories(categories: string[]): Promise<OperationResponse> {
-        return removeCategories(categories);
-      },
+      removeCategories,
     },
 
     // Canonical tags namespace (desktop-aligned)
     tags: {
-      async getTags(): Promise<TagsResponse> {
-        return getTags();
-      },
+      getTags,
 
-      async createTags(tags: string[]): Promise<OperationResponse> {
-        return createTags(tags);
-      },
+      createTags,
 
-      async deleteTags(tags: string[]): Promise<OperationResponse> {
-        return deleteTags(tags);
-      },
+      deleteTags,
 
-      async addTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return addTags(hashes, tags);
-      },
+      addTorrentTags: addTags,
 
-      async removeTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return removeTags(hashes, tags);
-      },
+      removeTorrentTags: removeTags,
     },
 
     application: {
-      async getDefaultSavePath(): Promise<{ session_generation: number; server_id: string | null; path: string }> {
-        return getDefaultSavePath();
-      },
+      getDefaultSavePath,
 
-      async shutdown(): Promise<OperationResponse> {
-        return shutdown();
-      },
+      shutdown,
 
-      async getPreferences(): Promise<PreferencesResponse> {
-        return bridgeGetPreferences();
-      },
+      getPreferences: bridgeGetPreferences,
 
-      async setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
-        return bridgeSetPreferences(prefs);
-      },
+      setPreferences: bridgeSetPreferences,
     },
 
     servers: {
