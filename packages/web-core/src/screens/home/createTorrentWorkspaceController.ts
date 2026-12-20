@@ -391,7 +391,7 @@ export interface TorrentWorkspaceSidebarResult {
  * Does NOT expose sortedTorrents, filteredCount, speeds, sort state,
  * or the full filters object.
  *
- *  * The controller consumes the Rust view for status counts, sidebar view models,
+ * The controller consumes the Rust view for status counts, sidebar view models,
  * and cross-filtered totals (`view.category_counts` summed →
  * `totalFilteredForCategories`, etc.).
  */
