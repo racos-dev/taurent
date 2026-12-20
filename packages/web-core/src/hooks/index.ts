@@ -14,7 +14,6 @@ export * from './usePreferencesMutations';
 export * from './useRssMutations';
 export * from './useTransfer';
 export * from './useSettings';
-export * from './useShutdown';
 export * from './useDeleteAddedTorrentFilesPreference';
 
 export { createCategoriesHooks } from './useCategories';
