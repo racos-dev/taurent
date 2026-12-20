@@ -16,7 +16,7 @@ Public entry point and barrel for the `@taurent/web-ui` package. Re-exports all 
 
 1. Apps mount `<ThemeProvider>` at the root, which reads persisted theme from `localStorage` and applies the resolved CSS class to the document root.
 2. Screen bodies receive data (torrents, settings, search results) and callbacks from the app shell via props.
-3. Screen bodies compose layout primitives (`WorkspaceFrame`, `ScreenHeader`, `CommandBar`) and domain components (`TorrentActionsBar`, `FilterStatusList`, `SettingsSection`).
+3. Screen bodies compose layout primitives (`WorkspaceFrame`, `ScreenHeader`) and domain components (`TorrentActionsBar`, `FilterStatusList`, `SettingsSection`).
 4. User interactions bubble up via callback props — screen bodies never mutate shared state directly.
 
 ## Integration

@@ -109,5 +109,5 @@ packages/shared/src/
 
 - No Tauri-native side-effects in this package.
 - No React Query client creation here; `createQueryClient()` moved to `@taurent/web-core/query`.
-- No UI primitives (Button, Card, etc.); those live in `@taurent/web-ui`.
+- No UI primitives (Button, Input, etc.); those live in `@taurent/web-ui`.
 - Always run Zod validators before handing external data to stores or components.

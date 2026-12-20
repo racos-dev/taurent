@@ -14,4 +14,4 @@ Controlled via `checked`/`onChange`. Click calls `onChange(!checked)`. No intern
 
 ## Integration
 
-Used by `TransferSettingsPanel`, `QueueSettingsPanel`, `RemoteSettingsPanel`, `SettingsScreenBody`, `RSSScreenBody`, and `ServerConnectionFields` for boolean toggles.
+Used by `RemoteSettingsPanel`, `SettingsScreenBody`, `RSSScreenBody`, and `ServerConnectionFields` for boolean toggles.

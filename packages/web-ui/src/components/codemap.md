@@ -7,10 +7,10 @@ Domain-grouped reusable React UI components for qBittorrent applications. Higher
 ## Component Taxonomy
 
 ### primitives
-Base controls (all density-aware via `controlSizing`): `Button`, `Card`, `Checkbox`, `ContextMenu`, `Dropdown`, `DropdownMenu`, `FormField`, `FormSectionTitle`, `IconButton`, `Input`, `NumberInput`, `Pill`, `ProgressBar`, `SchemeToggle`, `SearchBar`, `Select`, `TabBar`, `ToggleSwitch`.
+Base controls (all density-aware via `controlSizing`): `Button`, `Checkbox`, `ContextMenu`, `Dropdown`, `DropdownMenu`, `IconButton`, `Input`, `NumberInput`, `Pill`, `ProgressBar`, `SearchBar`, `Select`, `TabBar`, `ToggleSwitch`.
 
 ### layout
-Workspace framing and navigation: `WorkspaceFrame`, `ScreenHeader`, `CommandBar`, `CommandBarGroup`, `ContextRailSection`, `InspectorSection`.
+Workspace framing and navigation: `WorkspaceFrame`, `ScreenHeader`, `InspectorSection`.
 
 ### dialogs
 Modal workflows: `Dialog`, `ConfirmDialog`, `InputDialog`, `NumberInputModal`, `CategorySelectionDialog`, `TagSelectionDialog`, `FilePriorityDialog`, `DeleteTorrentDialog`, `PluginInstallDialog`, `DialogActions`.
@@ -19,13 +19,13 @@ Modal workflows: `Dialog`, `ConfirmDialog`, `InputDialog`, `NumberInputModal`, `
 Lists and admin UI: `Composer`, `FilterListItem`, `FilterStatusList`, `FilterTagSection`, `FilterCategorySection`, `FilterTrackerSection`, `ManageCategories`, `ManageTags`.
 
 ### server-setup
-Connection/onboarding: `ServerConnectionFields`, `LoginForm`, `AddServerForm`, `AddTorrentScreenBody`, `AuthLoadingScreen`, `StepIndicator`, `TestConnectionFeedback`.
+Connection/onboarding: `ServerConnectionFields`, `AddServerForm`, `AddTorrentScreenBody`, `AuthLoadingScreen`, `StepIndicator`, `TestConnectionFeedback`.
 
 ### settings
-Preference panels: `SettingsSection`, `SettingsRow`, `SettingsCard`, `ThemeSettingsPanel`, `TransferSettingsPanel`, `QueueSettingsPanel`, `RemoteSettingsPanel`, `ServerOverviewSettingsPanel`.
+Preference panels: `SettingsSection`, `SettingsRow`, `SettingsCard`, `ThemeSettingsPanel`, `RemoteSettingsPanel`, `ServerOverviewSettingsPanel`.
 
 ### shared
-Cross-domain presentation: `StateCard`, `StateSurface`, `StatusPanel`, `RemoteSectionContainer`, `SettingToggle`, `InfoRow`, `SkeletonBlock`, `Spinner`, `RetryButton`, `SurfaceList`, `SurfaceListItem`, `MetadataList`, `MetadataRow`, `MetricCard`, `MutationErrorBanner`, `Toaster`/`toast`.
+Cross-domain presentation: `StateCard`, `StateSurface`, `StatusPanel`, `SettingToggle`, `InfoRow`, `SkeletonBlock`, `Spinner`, `RetryButton`, `SurfaceList`, `MetadataList`, `MetadataRow`, `MutationErrorBanner`, `Toaster`/`toast`.
 
 ### torrents
 Torrent detail/action: `TorrentDetailHeader`, `TorrentActions` (`ActionButton`, `ActionChip`, `TorrentActionsBar`), `TorrentDetailsSections`.
