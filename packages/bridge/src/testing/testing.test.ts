@@ -3,6 +3,14 @@ import { createMaindataState, createTorrent } from './fixtures/torrent';
 import { computeWorkspaceView } from './workspaceView';
 import { createSessionEventListener, emitSessionChanged } from './mockTauriTransport';
 import type { SessionChangedEvent } from '../events';
+import {
+  buildMockSnapshot,
+  CREDENTIAL_MISSING_SERVER,
+  DEFAULT_SERVER,
+  getSavedCredentialError,
+  mergeMockServerUpdate,
+  normalizeMockServerUrl,
+} from './mockSession';
 import type { WorkspaceViewRequest } from '../types';
 
 const request: WorkspaceViewRequest = {
@@ -48,5 +56,25 @@ describe('shared automation transport registry', () => {
     await unlisten();
     emitSessionChanged(event);
     expect(seen).toEqual([event]);
+  });
+});
+
+describe('shared mock session and server behavior', () => {
+  it('merges a password update into a credential-error server', () => {
+    const { updated, clearedCredentialError } = mergeMockServerUpdate(CREDENTIAL_MISSING_SERVER, {
+      id: CREDENTIAL_MISSING_SERVER.id,
+      password: 'secret',
+      remember_password: false,
+    });
+    expect(clearedCredentialError).toBe(true);
+    expect(updated.credential_status).toBe('session_only');
+    expect(getSavedCredentialError(updated)).toBeNull();
+    expect(() => mergeMockServerUpdate(undefined, { id: 'x' })).toThrow('Server not found');
+  });
+
+  it('builds deterministic snapshots and normalizes URLs', () => {
+    expect(buildMockSnapshot('connected', DEFAULT_SERVER)).toEqual(buildMockSnapshot('connected', DEFAULT_SERVER));
+    expect(buildMockSnapshot('disconnected', null).api_version).toBeNull();
+    expect(normalizeMockServerUrl({ url: 'host:8080/api/v2/' })).toEqual({ normalized: 'http://host:8080' });
   });
 });
