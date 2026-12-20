@@ -17,8 +17,6 @@ export type {
   ResolveResult,
 } from '../contracts/interfaces';
 import type {
-  SessionSnapshot,
-  SessionStatus,
   OperationResponse,
   TorrentListResponse,
   TorrentListParams,
@@ -37,20 +35,7 @@ import type {
   DownloadLimitResponse,
   UploadLimitResponse,
   DefaultSavePathResponse,
-  SavedServerSummary,
   PathMapping,
-  AddServerInput,
-  UpdateServerInput,
-  RSSItemsResponse,
-  RSSRulesResponse,
-  RssRuleInput,
-  MaindataSnapshotResponse,
-  MaindataSyncHealth,
-  WorkspaceView,
-  WorkspaceViewRequest,
-  SearchPlugin,
-  SearchResults,
-  SearchStatus,
 } from '../types';
 import type { Preferences } from '@taurent/shared/types/qbittorrent';
 import { DESKTOP_CAPABILITIES } from '../contracts/capabilities';
@@ -79,63 +64,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
   const qb = createQbClientHelpers(t);
   const sync = createSyncHelpers(t);
   const workspaceView = createWorkspaceViewHelpers(t);
-
-  // Session commands
-  async function getSessionSnapshot(): Promise<SessionSnapshot> {
-    return session.getSessionSnapshot();
-  }
-
-  async function sessionConnectById(serverId: string): Promise<number> {
-    return session.sessionConnectById(serverId);
-  }
-
-  async function sessionDisconnect(): Promise<number> {
-    return session.sessionDisconnect();
-  }
-
-  async function sessionReconnect(): Promise<number> {
-    return session.sessionReconnect();
-  }
-
-  async function sessionSwitchServer(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function sessionSwitchServerById(serverId: string): Promise<number> {
-    return session.sessionSwitchServerById(serverId);
-  }
-
-  async function sessionSetError(error: string): Promise<number> {
-    return session.sessionSetError(error);
-  }
-
-  async function sessionClearError(): Promise<number> {
-    return session.sessionClearError();
-  }
-
-  async function sessionSetConnecting(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function getSessionGeneration(): Promise<number> {
-    return session.getSessionGeneration();
-  }
-
-  async function getSessionStatus(): Promise<SessionStatus> {
-    return session.getSessionStatus();
-  }
 
   // Torrent commands (cmd_* prefixed)
   async function cmdGetTorrentList(params?: TorrentListParams): Promise<TorrentListResponse> {
@@ -384,10 +312,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     return t.invoke<OperationResponse>('set_cookies', { url, cookies });
   }
 
-  async function cmdLogout(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('logout');
-  }
-
   // Category commands
   async function cmdGetCategories(): Promise<CategoriesResponse> {
     return t.invoke('get_categories');
@@ -435,80 +359,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     return t.invoke<OperationResponse>('shutdown_server');
   }
 
-  // Search commands
-  async function cmdStartSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-    return t.invoke<{ id: number }>('start_search', { query, plugins, category });
-  }
-
-  async function cmdStopSearch(id: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('stop_search', { id });
-  }
-
-  async function cmdGetSearchStatus(id?: number): Promise<SearchStatus[]> {
-    return t.invoke<SearchStatus[]>('get_search_status', { id: id ?? null });
-  }
-
-  async function cmdGetSearchResults(
-    id: number,
-    limit?: number,
-    offset?: number,
-  ): Promise<SearchResults> {
-    return t.invoke<SearchResults>('get_search_results', {
-      id,
-      limit: limit ?? null,
-      offset: offset ?? null,
-    });
-  }
-
-  async function cmdDeleteSearch(id: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('delete_search', { id });
-  }
-
-  async function cmdGetSearchPlugins(): Promise<SearchPlugin[]> {
-    return t.invoke<SearchPlugin[]>('get_search_plugins');
-  }
-
-  async function cmdInstallSearchPlugin(sources: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('install_search_plugin', { sources });
-  }
-
-  async function cmdUninstallSearchPlugin(names: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('uninstall_search_plugin', { names });
-  }
-
-  async function cmdEnableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('enable_search_plugin', { names, enable });
-  }
-
-  async function cmdUpdateSearchPlugins(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('update_search_plugins');
-  }
-
-  // Server management commands (unprefixed)
-  async function listServers(): Promise<SavedServerSummary[]> {
-    return servers.listServers();
-  }
-
-  async function getActiveServer(): Promise<SavedServerSummary | null> {
-    return servers.getActiveServer();
-  }
-
-  async function addServer(input: AddServerInput): Promise<SavedServerSummary> {
-    return servers.addServer(input);
-  }
-
-  async function updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-    return servers.updateServer(input);
-  }
-
-  async function removeServer(serverId: string): Promise<void> {
-    return servers.removeServer(serverId);
-  }
-
-  async function selectServer(serverId: string): Promise<void> {
-    return servers.selectServer(serverId);
-  }
-
   async function getPathMappings(serverId: string): Promise<PathMapping[]> {
     return t.invoke<PathMapping[]>('get_path_mappings', { serverId });
   }
@@ -521,25 +371,7 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
   return {
     capabilities: DESKTOP_CAPABILITIES,
 
-    async getSessionSnapshot(): Promise<SessionSnapshot> {
-      return getSessionSnapshot();
-    },
-
-    async sessionConnectById(serverId: string): Promise<number> {
-      return sessionConnectById(serverId);
-    },
-
-    async sessionDisconnect(): Promise<number> {
-      return sessionDisconnect();
-    },
-
-    async sessionReconnect(): Promise<number> {
-      return sessionReconnect();
-    },
-
-    async sessionHealthCheck(): Promise<boolean> {
-      return session.sessionHealthCheck();
-    },
+    ...session,
 
     async checkForUpdate(): Promise<AppUpdateInfo | null> {
       const updater = await import('../desktop/updater');
@@ -554,46 +386,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     async relaunchApp(): Promise<void> {
       const updater = await import('../desktop/updater');
       return updater.relaunchApp();
-    },
-
-    async sessionSwitchServer(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async sessionSwitchServerById(serverId: string): Promise<number> {
-      return sessionSwitchServerById(serverId);
-    },
-
-    async sessionSetError(error: string): Promise<number> {
-      return sessionSetError(error);
-    },
-
-    async sessionClearError(): Promise<number> {
-      return sessionClearError();
-    },
-
-    async sessionSetConnecting(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async getSessionGeneration(): Promise<number> {
-      return getSessionGeneration();
-    },
-
-    async getSessionStatus(): Promise<SessionStatus> {
-      return getSessionStatus();
     },
 
     torrents: {
@@ -890,96 +682,9 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     },
 
     qBClient: {
-      async getMaindataSnapshot(): Promise<MaindataSnapshotResponse> {
-        return sync.getMaindataSnapshot();
-      },
-      async getMaindataSyncStatus(): Promise<MaindataSyncHealth> {
-        return sync.getMaindataSyncStatus();
-      },
-      async startMaindataSync(): Promise<void> {
-        return sync.startMaindataSync();
-      },
-      async stopMaindataSync(serverId: string): Promise<void> {
-        return sync.stopMaindataSync(serverId);
-      },
-      addMaindataSyncListener(handler) {
-        return sync.addMaindataSyncListener(handler);
-      },
-      async setWorkspaceView(request: WorkspaceViewRequest): Promise<WorkspaceView> {
-        return workspaceView.setWorkspaceView(request);
-      },
-      async getWorkspaceView(): Promise<WorkspaceView | null> {
-        return workspaceView.getWorkspaceView();
-      },
-      addWorkspaceViewListener(handler) {
-        return workspaceView.addWorkspaceViewListener(handler);
-      },
-      async getRssItems(): Promise<RSSItemsResponse> {
-        return qb.getRssItems();
-      },
-      async getRssRules(): Promise<RSSRulesResponse> {
-        return qb.getRssRules();
-      },
-      async addRssFeed(path: string, url: string): Promise<OperationResponse> {
-        return qb.addRssFeed(path, url);
-      },
-      async setRssFeedUrl(path: string, url: string): Promise<OperationResponse> {
-        return qb.setRssFeedUrl(path, url);
-      },
-      async removeRssItem(path: string): Promise<OperationResponse> {
-        return qb.removeRssItem(path);
-      },
-      async setRssRule(ruleName: string, rule: RssRuleInput): Promise<OperationResponse> {
-        return qb.setRssRule(ruleName, rule);
-      },
-      async renameRssRule(ruleName: string, newRuleName: string): Promise<OperationResponse> {
-        return qb.renameRssRule(ruleName, newRuleName);
-      },
-      async removeRssRule(ruleName: string): Promise<OperationResponse> {
-        return qb.removeRssRule(ruleName);
-      },
-      async logout(): Promise<OperationResponse> {
-        return cmdLogout();
-      },
-      async startSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-        return cmdStartSearch(query, plugins, category);
-      },
-
-      async stopSearch(id: number): Promise<OperationResponse> {
-        return cmdStopSearch(id);
-      },
-
-      async getSearchStatus(id?: number): Promise<SearchStatus[]> {
-        return cmdGetSearchStatus(id);
-      },
-
-      async getSearchResults(id: number, limit?: number, offset?: number): Promise<SearchResults> {
-        return cmdGetSearchResults(id, limit, offset);
-      },
-
-      async deleteSearch(id: number): Promise<OperationResponse> {
-        return cmdDeleteSearch(id);
-      },
-
-      async getSearchPlugins(): Promise<SearchPlugin[]> {
-        return cmdGetSearchPlugins();
-      },
-
-      async installSearchPlugin(sources: string): Promise<OperationResponse> {
-        return cmdInstallSearchPlugin(sources);
-      },
-
-      async uninstallSearchPlugin(names: string): Promise<OperationResponse> {
-        return cmdUninstallSearchPlugin(names);
-      },
-
-      async enableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-        return cmdEnableSearchPlugin(names, enable);
-      },
-
-      async updateSearchPlugins(): Promise<OperationResponse> {
-        return cmdUpdateSearchPlugins();
-      },
+      ...qb,
+      ...sync,
+      ...workspaceView,
     },
 
     async exitApp(): Promise<void> {
@@ -1035,34 +740,8 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     },
 
     servers: {
-      async listServers(): Promise<SavedServerSummary[]> {
-        return listServers();
-      },
-
-      async getActiveServer(): Promise<SavedServerSummary | null> {
-        return getActiveServer();
-      },
-
-      async addServer(input: AddServerInput): Promise<SavedServerSummary> {
-        return addServer(input);
-      },
-
-      async updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-        return updateServer(input);
-      },
-
-      async removeServer(serverId: string): Promise<void> {
-        return removeServer(serverId);
-      },
-
-      async selectServer(serverId: string): Promise<void> {
-        return selectServer(serverId);
-      },
-
-      async sessionSwitchServerById(serverId: string): Promise<number> {
-        return sessionSwitchServerById(serverId);
-      },
-
+      ...servers,
+      sessionSwitchServerById: session.sessionSwitchServerById,
       async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
         return t.invoke('normalize_server_url_cmd', { input });
       },

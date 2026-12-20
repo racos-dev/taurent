@@ -18,7 +18,7 @@ packages/bridge/src/
 ├── events.ts                   # Normalized events (SessionChanged, ResourceInvalidated, OperationFailed, ThemeChanged, MaindataSyncChanged)
 ├── platform.ts                 # Platform abstraction types
 ├── web.ts                      # Web placeholder (throws if used)
-├── sharedBridge.ts             # Shared helper factories (createSessionHelpers, createServerHelpers, createQbClientHelpers, createSyncHelpers, generic invoke factories)
+├── sharedBridge.ts             # Shared helper factories (createSessionHelpers, createServerHelpers, createQbClientHelpers, createSyncHelpers, createWorkspaceViewHelpers, generic invoke factories)
 ├── logging.ts                  # setupTauriLogging() via @tauri-apps/plugin-log
 ├── operationNotifications.ts   # Runtime-agnostic operation-failed notification registration
 ├── desktop.ts                  # Re-export: adapters/desktop
@@ -43,8 +43,8 @@ packages/bridge/src/
 ## Design Patterns
 
 - **Transport abstraction**: `transport/transport.ts` defines the minimal `Transport` interface (`invoke` + `listen`). `transport/tauriTransport.ts` is the only runtime implementation; `@tauri-apps/api` usage is confined here.
-- **Factory + adapter**: `adapters/desktop.ts` and `adapters/mobile-tauri.ts` export bridge factories returning `DesktopBridge`/`MobileBridge`. They compose sub-bridges (torrents, transfer, servers, application, qBClient) as thin wrappers over `transport.invoke`.
-- **Shared helper factories** (`sharedBridge.ts`): `createSessionHelpers`, `createServerHelpers`, `createQbClientHelpers`, and `createSyncHelpers` are used by both adapters. `probeEndpoint` normalizes try/catch → tri-state `ProbeResult`. `makeInvoke`/`makeInvokeNoArgs` provide generic invoke wrappers for shared helper composition.
+- **Factory + adapter**: `adapters/desktop.ts` and `adapters/mobile-tauri.ts` export bridge factories returning `DesktopBridge`/`MobileBridge`. They compose sub-bridges (torrents, transfer, servers, application, qBClient) as thin wrappers over `transport.invoke`. Session helpers are spread at the bridge root; `qBClient` spreads the `qb`, `sync` and `workspaceView` helpers; `servers` spreads the server helpers plus `session.sessionSwitchServerById`.
+- **Shared helper factories** (`sharedBridge.ts`): `createSessionHelpers`, `createServerHelpers`, `createQbClientHelpers`, `createSyncHelpers`, and `createWorkspaceViewHelpers` are used by both adapters. `makeInvoke`/`makeInvokeNoArgs` provide generic invoke wrappers for shared helper composition.
 - **Session lifecycle at root**: Both `DesktopBridge` and `MobileBridge` extend `SessionLifecycleBridge` — session methods live at the root of the bridge object, not under a nested `session` property.
 - **Canonical vs compatibility**: Desktop uses direct `transport.invoke` calls (previously `cmd_*` prefixed, now unified unprefixed names); mobile uses unprefixed names. Both map to the same Tauri command names.
 - **Local add behavior**: `AddTorrentOptions.deleteSourceFilesAfterAdd` is a Taurent-only flag mapped to the native add command; it is not forwarded to qBittorrent's Web API.
@@ -56,7 +56,7 @@ packages/bridge/src/
 ## Flow
 
 1. Consumer imports `createDesktopBridge` or `createMobileTauriBridge`.
-2. Factory assembles a `Transport` (default: `createTauriTransport()`), creates shared helpers (`createSessionHelpers`, `createServerHelpers`, `createQbClientHelpers`, `createSyncHelpers`), and returns bridge object.
+2. Factory assembles a `Transport` (default: `createTauriTransport()`), creates shared helpers (`createSessionHelpers`, `createServerHelpers`, `createQbClientHelpers`, `createSyncHelpers`, `createWorkspaceViewHelpers`), and returns bridge object.
 3. Consumer calls bridge method (e.g., `bridge.torrents.getList(params)`).
 4. Adapter calls `transport.invoke<T>(cmd, args)` directly or via shared helpers.
 5. `createTauriTransport.invoke` delegates to `@tauri-apps/api/core.invoke` via `tauriInvoke`/`invokeWrap`.
@@ -74,7 +74,7 @@ packages/bridge/src/
 
 - `SessionLifecycleBridge` — root-level session/lifecycle contract (connect, disconnect, getSessionSnapshot, sessionHealthCheck)
 - `DesktopBridge` — extends `SessionLifecycleBridge` with `capabilities`, `torrents`, `transfer`, `categories`, `tags`, `application`, `qBClient`, `servers`, `syncMenuState`, `exitApp`, `getPendingNativeUiActions`, `getPathMappings`/`setPathMappings`, `resolveLocalPath`, `openLocalPath`/`revealLocalItem`, download completion notifications
-- `MobileBridge` — extends `SessionLifecycleBridge` with `capabilities`, `torrents` (full parity with desktop), `transfer`, `categories`, `tags`, `application`, `servers` (with `normalizeServerUrl`/`probeServerScheme`), `qBClient` (with `request` for raw qB API)
+- `MobileBridge` — extends `SessionLifecycleBridge` with `capabilities`, `torrents` (full parity with desktop), `transfer`, `categories`, `tags`, `application`, `servers` (with `normalizeServerUrl`), `qBClient` (with `request` for raw qB API)
 - `NativeMenuState` — macOS menu state (`can_*`, `view_*`, `in_window_menubar`, tray fields)
 - `NativeUiAction` — serializable UI-open actions (`'settings' | 'about' | 'add-torrent' | { type: 'nav'; route: 'search' | 'rss' } | { type: 'add-torrent-source'; source: 'file' | 'link' } | { type: 'set-global-speed-limits' }`)
 - `ResolveResult` — union type for server-to-local path resolution (`{ kind: 'resolved'; localPath } | { kind: 'unmapped'; serverPath }`)
