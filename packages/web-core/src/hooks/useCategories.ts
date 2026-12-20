@@ -9,7 +9,7 @@
 // The hook owns the query lifecycle but does NOT own connection lifecycle.
 
 import { useQuery } from '@tanstack/react-query';
-import type { QueryScope, HydratedQueryScope } from '../query/scope';
+import type { QueryScope } from '../query/scope';
 import { categoriesKey } from '../query/keys';
 import { DEFAULT_STALE_TIME } from '../query/scope';
 
@@ -49,37 +49,6 @@ export function useCategories<TCategories extends Record<string, unknown>>({
     queryKey: categoriesKey(scope),
     queryFn,
     enabled: isConnected && serverId !== null,
-    staleTime,
-  });
-
-  return {
-    categories: result.data,
-    isLoading: result.isLoading,
-    isError: result.isError,
-    error: result.error,
-    refetch: result.refetch,
-  };
-}
-
-/**
- * Variant that blocks until the session is hydrated.
- * Use when the component must not render until scope is available.
- */
-export function useCategoriesHydrated<TCategories extends Record<string, unknown>>({
-  scope,
-  queryFn,
-  staleTime = DEFAULT_STALE_TIME,
-}: {
-  scope: HydratedQueryScope;
-  queryFn: () => Promise<TCategories>;
-  staleTime?: number;
-}): UseCategoriesResult<TCategories> {
-  const { isConnected, isHydrated, serverId } = scope;
-
-  const result = useQuery<TCategories, Error>({
-    queryKey: categoriesKey(scope),
-    queryFn,
-    enabled: isConnected && isHydrated && serverId !== null,
     staleTime,
   });
 

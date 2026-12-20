@@ -1,5 +1,4 @@
-// Bridge interfaces for future web support
-// These define the contract that any platform bridge must implement
+// Bridge interfaces shared by the desktop and mobile bridges
 
 export type ResolveResult =
   | { kind: 'resolved'; localPath: string }

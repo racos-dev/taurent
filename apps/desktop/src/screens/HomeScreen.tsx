@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useQBClient } from '../connection';
-import { useTorrentWorkspaceListController } from '../hooks';
+import { useTorrentWorkspaceListController } from '@taurent/web-core/screens';
 import { Button, RetryButton, Spinner, StateSurface, StateCard } from '@taurent/web-ui';
 import { TorrentContextMenu } from '../components/TorrentContextMenu';
 import { Filter } from '@taurent/shared';

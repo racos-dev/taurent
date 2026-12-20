@@ -37,7 +37,6 @@ export {
   useSetGlobalUploadLimit,
   useToggleSpeedLimitsMode,
 } from './useSettings';
-export { useFilterState, type FilterState } from './useFilterState';
 export type { TorrentFilterType } from '@taurent/shared';
 export {
   useCategories,
@@ -54,11 +53,9 @@ export {
   useRemoveTorrentTags,
 } from './useTags';
 export { useFiltersFormState } from '@taurent/web-core/hooks';
-export { useFilterSummary } from '@taurent/web-core/hooks';
 
 // Screen-model hooks — compose useQBClient + BridgeAdapter + web-core model
 export { useSearchScreen } from './useSearchScreen';
 export { useRssScreen } from './useRssScreen';
 export { useTorrentDetailMutations } from './useTorrentDetailMutations';
 export type { UseTorrentDetailMutationsOptions } from './useTorrentDetailMutations';
-export { useRemoteShutdownMutation } from './useRemoteShutdown';

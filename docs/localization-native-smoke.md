@@ -1,7 +1,6 @@
 # Localization Native Smoke Signoff
 
-This checklist is the final hands-on acceptance gate for the English/Romanian
-localization release. Run it against a worktree or packaged binary containing the
+The owner waived these manual checks for PR #95. They remain available for release testing. Run it against a worktree or packaged binary containing the
 localization changes. Renderer Playwright tests do not count as native signoff.
 
 Record the tester, date, commit, operating-system version, CPU architecture, and
@@ -94,10 +93,3 @@ Run on macOS, Windows, and Linux:
       backend English as primary UI copy.
 - [ ] Unsupported Search/RSS capabilities and updater failures are localized.
 - [ ] Restoring the catalog and restarting returns to the stored preference normally.
-
-## Closing the gate
-
-After all three platform rows are `Pass`, update
-`docs/localization-completion-plan.md`: mark Phase 8 **Complete**, add the three signoff
-records to its completion evidence, and run `pnpm i18n:audit:ci`, `pnpm lint`, and
-`git diff --check` once more. Only then is the localization goal complete.

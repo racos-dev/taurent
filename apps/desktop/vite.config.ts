@@ -82,7 +82,7 @@ export default defineConfig(async () => ({
             // `window.__TAURENT_AUTOMATION__` actually runs.
             { find: '@taurent/bridge/adapters/desktop', replacement: path.resolve(__dirname, './src/testing/mockDesktopBridge.ts') },
             { find: '@taurent/bridge/desktop/notification', replacement: path.resolve(__dirname, './src/testing/mockNativeNotification.ts') },
-            { find: '@taurent/bridge/transport/tauri', replacement: path.resolve(__dirname, './src/testing/mockTauriTransport.ts') },
+            { find: '@taurent/bridge/transport/tauri', replacement: path.resolve(__dirname, '../../packages/bridge/src/testing/mockTauriTransport.ts') },
             // `setupTauriLogging` in the real bridge pulls in
             // `@tauri-apps/plugin-log` and the Tauri `isTauri()` probe,
             // neither of which can resolve under the headless Chromium

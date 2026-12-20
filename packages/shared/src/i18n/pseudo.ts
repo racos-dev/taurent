@@ -9,8 +9,7 @@ const ACCENTS: Record<string, string> = {
   s: 'š', t: 'ţ', u: 'ü', v: 'ṽ', w: 'ŵ', x: 'ẍ', y: 'ý', z: 'ž',
 };
 
-const PROTECTED_TOKEN = /({{[^{}]+}}|<\/?[A-Za-z][^>]*>)/g;
-const PROTECTED_TOKEN_EXACT = /^({{[^{}]+}}|<\/?[A-Za-z][^>]*>)$/;
+const PROTECTED_TOKEN = /({{[^{}]+}}|<\/?[A-Za-z][^<>]*>)/g;
 
 function transformSegment(segment: string): string {
   const accented = [...segment].map((character) => ACCENTS[character] ?? character).join('');
@@ -24,8 +23,8 @@ function transformSegment(segment: string): string {
  */
 export function pseudoLocalizeText(value: string): string {
   const parts = value.split(PROTECTED_TOKEN);
-  const transformed = parts.map((part) => (
-    PROTECTED_TOKEN_EXACT.test(part) ? part : transformSegment(part)
+  const transformed = parts.map((part, index) => (
+    index % 2 === 1 ? part : transformSegment(part)
   ));
   return `［${transformed.join('')}］`;
 }

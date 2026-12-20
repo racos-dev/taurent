@@ -24,8 +24,7 @@ pub use dto::{
 };
 pub use error::{BackendError, BackendResult};
 pub use server::{
-    ActiveServerSummary, AddServerInput, AuthCredentials, CredentialStatus,
-    NormalizeServerUrlInput, NormalizeServerUrlOutput, SavedServerSummary, ServerCredentialsInput,
-    ServerRecord, ServerValidationResult, UpdateServerInput,
+    AddServerInput, AuthCredentials, CredentialStatus, NormalizeServerUrlInput,
+    NormalizeServerUrlOutput, SavedServerSummary, ServerValidationResult, UpdateServerInput,
 };
 pub use session::{SafeServerSummary, ServerIdentity, SessionManager, SessionState, SessionStatus};

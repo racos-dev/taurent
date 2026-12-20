@@ -13,6 +13,10 @@ describe('pseudo localization', () => {
     expect(result.length).toBeGreaterThan('Delete {{count}} <strong>torrents</strong>'.length);
   });
 
+  it('transforms incomplete tags before valid markup', () => {
+    expect(pseudoLocalizeText('<bad<strong>')).toBe('［<ƀåð~<strong>］');
+  });
+
   it('creates a new complete catalog without mutating English', () => {
     const pseudo = createPseudoCatalog(englishCatalogs);
 
@@ -22,4 +26,3 @@ describe('pseudo localization', () => {
     expect(Object.keys(pseudo)).toEqual(Object.keys(englishCatalogs));
   });
 });
-

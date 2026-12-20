@@ -261,6 +261,12 @@ describe('mockMobileBridge', () => {
       expect(view.is_filtered).toBe(false);
     });
 
+    it('setWorkspaceView sorts an unknown field like name', async () => {
+      const sortBy = async (field: string) =>
+        (await bridge.qBClient.setWorkspaceView(makeRequest({ sort: { field, direction: 'desc' } }))).sorted_hashes;
+      expect(await sortBy('bogus')).toEqual(await sortBy('name'));
+    });
+
     it('getWorkspaceView returns the static view before any setWorkspaceView call', async () => {
       const view = await bridge.qBClient.getWorkspaceView();
       expect(view).not.toBeNull();

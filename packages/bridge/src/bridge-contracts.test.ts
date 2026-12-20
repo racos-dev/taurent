@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 import { createDesktopBridge } from './adapters/desktop';
 import { createMobileTauriBridge } from './adapters/mobile-tauri';
 import { createSessionHelpers } from './sharedBridge';
-import { createTransportWithFactory, type Transport } from './transport/transport';
+import type { Transport } from './transport/transport';
 import type { NativeMenuState, NativeUiAction } from './contracts/interfaces';
 import type { Torrent, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 
@@ -26,17 +26,6 @@ function createMockTransport(implementation?: (cmd: string, args?: Record<string
 describe('bridge contract coverage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it('returns a transport and factory pair', () => {
-    const { transport } = createMockTransport();
-    const factory = vi.fn(() => transport);
-
-    const result = createTransportWithFactory(factory);
-
-    expect(factory).toHaveBeenCalledTimes(1);
-    expect(result.transport).toBe(transport);
-    expect(result.factory).toBe(factory);
   });
 
   it('uses the expected session command names and payloads', async () => {
@@ -1516,5 +1505,126 @@ describe('bridge contract coverage', () => {
     // `torrents` is intentionally not narrowed to `Torrent[]` on the
     // bridge boundary; see `packages/bridge/src/types.ts` `SyncMainData`.
     expect(snapshot.maindata.tags).toEqual(['tag-a', 'tag-b']);
+  });
+
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ])('%s adapter composes shared session, server, RSS, logout and search helpers', async (_name, create) => {
+    const { transport, invoke } = createMockTransport();
+    const bridge = create(transport);
+
+    await bridge.sessionSwitchServer('s', 'n', 'u', 'user', 'pw');
+    await bridge.servers.sessionSwitchServerById('srv-2');
+    await bridge.servers.normalizeServerUrl({ url: 'a.b' });
+    const input = { name: 'n' } as never;
+    await bridge.servers.listServers();
+    await bridge.servers.getActiveServer();
+    await bridge.servers.addServer(input);
+    await bridge.servers.updateServer(input);
+    await bridge.servers.removeServer('srv-3');
+    await bridge.servers.selectServer('srv-4');
+    await bridge.qBClient.setRssRule('r', { enabled: true } as never);
+    await bridge.qBClient.logout();
+    await bridge.qBClient.getSearchStatus();
+    await bridge.qBClient.getSearchResults(3);
+
+    expect(invoke.mock.calls).toEqual([
+      ['session_switch_server', { serverId: 's', serverName: 'n', serverUrl: 'u', serverUsername: 'user', serverPassword: 'pw' }],
+      ['session_switch_server_by_id', { serverId: 'srv-2' }],
+      ['normalize_server_url_cmd', { input: { url: 'a.b' } }],
+      ['list_servers'],
+      ['get_active_server'],
+      ['add_server', { input }],
+      ['update_server', { input }],
+      ['remove_server', { serverId: 'srv-3' }],
+      ['select_server', { serverId: 'srv-4' }],
+      ['set_rss_rule', { ruleName: 'r', ruleDef: JSON.stringify({ enabled: true }) }],
+      ['logout'],
+      ['get_search_status', { id: null }],
+      ['get_search_results', { id: 3, limit: null, offset: null }],
+    ]);
+  });
+
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ])('%s adapter forwards workspace view, RSS, search and plugin payloads', async (_name, create) => {
+    const { transport, invoke, listen } = createMockTransport();
+    const unlisten = vi.fn();
+    listen.mockResolvedValue(unlisten as never);
+    const bridge = create(transport);
+    const q = bridge.qBClient;
+
+    const request = { view: 'x' } as never;
+    await q.setWorkspaceView(request);
+    await q.getWorkspaceView();
+    await q.getRssItems();
+    await q.getRssRules();
+    await q.addRssFeed('p', 'u');
+    await q.setRssFeedUrl('p', 'u2');
+    await q.removeRssItem('p');
+    await q.renameRssRule('a', 'b');
+    await q.removeRssRule('a');
+    await q.startSearch('q', 'all', 'movies');
+    await q.stopSearch(1);
+    await q.deleteSearch(1);
+    await q.getSearchPlugins();
+    await q.installSearchPlugin('src');
+    await q.uninstallSearchPlugin('n');
+    await q.enableSearchPlugin('n', true);
+    await q.updateSearchPlugins();
+
+    expect(invoke.mock.calls).toEqual([
+      ['set_workspace_view', { request }],
+      ['get_workspace_view'],
+      ['get_rss_items'],
+      ['get_rss_rules'],
+      ['add_rss_feed', { path: 'p', url: 'u' }],
+      ['set_rss_feed_url', { path: 'p', url: 'u2' }],
+      ['remove_rss_item', { path: 'p' }],
+      ['rename_rss_rule', { ruleName: 'a', newRuleName: 'b' }],
+      ['remove_rss_rule', { ruleName: 'a' }],
+      ['start_search', { query: 'q', plugins: 'all', category: 'movies' }],
+      ['stop_search', { id: 1 }],
+      ['delete_search', { id: 1 }],
+      ['get_search_plugins'],
+      ['install_search_plugin', { sources: 'src' }],
+      ['uninstall_search_plugin', { names: 'n' }],
+      ['enable_search_plugin', { names: 'n', enable: true }],
+      ['update_search_plugins'],
+    ]);
+
+    const wsHandler = vi.fn();
+    const maindataHandler = vi.fn();
+    const unsubWs = q.addWorkspaceViewListener(wsHandler);
+    const unsubMaindata = q.addMaindataSyncListener(maindataHandler);
+    expect(listen).toHaveBeenCalledWith('workspace-view-changed', wsHandler);
+    expect(listen).toHaveBeenCalledWith('maindata-sync-changed', maindataHandler);
+    await Promise.resolve();
+    await Promise.resolve();
+    unsubWs();
+    unsubMaindata();
+    expect(unlisten).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ] as const)('%s forwards zero-, multi- and optional-argument calls unchanged', async (_name, create) => {
+    const { transport, invoke } = createMockTransport(() => ({ ok: true }));
+    const bridge = create(transport);
+
+    await bridge.transfer.toggleSpeedLimitsMode();
+    await bridge.torrents.setShareLimits(['h'], 1.5, 30);
+    await bridge.torrents.syncTorrentPeers('h');
+    await bridge.torrents.syncTorrentPeers('h', 4);
+
+    expect(invoke.mock.calls).toEqual([
+      ['toggle_speed_limits_mode'],
+      ['set_share_limits', { hashes: ['h'], ratioLimit: 1.5, seedingTimeLimit: 30 }],
+      ['sync_torrent_peers', { hash: 'h', rid: null }],
+      ['sync_torrent_peers', { hash: 'h', rid: 4 }],
+    ]);
   });
 });

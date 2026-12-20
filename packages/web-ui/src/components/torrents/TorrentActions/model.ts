@@ -29,11 +29,6 @@ interface SpeedLimitMutation {
   mutateAsync: (vars: { hashes: string[]; limit: number }) => Promise<unknown>;
 }
 
-interface ForceStartMutation {
-  isPending: boolean;
-  mutateAsync: (vars: { hashes: string[]; value: boolean }) => Promise<unknown>;
-}
-
 interface CategoryMutation {
   isPending: boolean;
   mutateAsync: (vars: { hashes: string[]; category: string }) => Promise<unknown>;
@@ -259,83 +254,4 @@ export function buildSecondaryBatchActions(
   }
 
   return result;
-}
-
-/**
- * Builds single-torrent action descriptors for the torrent detail screen.
- * These actions operate on a single hash rather than a batch.
- */
-export function buildDetailActions(
-  actions: {
-    pause: HashListMutation;
-    resume: HashListMutation;
-    delete: DeleteMutation;
-    recheck: HashListMutation;
-    reannounce: HashListMutation;
-    forceStart: ForceStartMutation;
-    setDownloadLimit?: SpeedLimitMutation;
-    setUploadLimit?: SpeedLimitMutation;
-    rename?: { isPending: boolean; mutate: (vars: { hash: string; name: string }) => void };
-    relocate?: { isPending: boolean; mutate: (vars: { hashes: string[]; newLocation: string }) => void };
-    increasePriority?: HashListMutation;
-    decreasePriority?: HashListMutation;
-  },
-  hash: string,
-  isPaused: boolean,
-  isActionPending: boolean,
-  t: TaurentTFunction,
-): {
-  pauseResume: TorrentActionDescriptor;
-  delete: TorrentActionDescriptor;
-  secondary: TorrentActionDescriptor[];
-} {
-  const hashes = [hash];
-
-  const pauseResumeDescriptor = buildHashListAction(
-    'pause-resume',
-    isPaused ? 'play' : 'pause',
-    isPaused ? t('actions.resume') : t('actions.pause'),
-    isPaused ? t('actions.resuming') : t('actions.pausing'),
-    'primary',
-    isPaused ? actions.resume.isPending : actions.pause.isPending,
-    isActionPending,
-    () => void (isPaused ? actions.resume : actions.pause).mutateAsync(hashes)
-  );
-
-  const deleteDescriptor: TorrentActionDescriptor = {
-    key: 'delete',
-    icon: 'trash',
-    label: actions.delete.isPending ? t('actions.deleting') : t('actions.delete'),
-    tone: 'danger',
-    disabled: isActionPending,
-    isPending: actions.delete.isPending,
-    onClick: () => {}, // Caller provides via delete action
-  };
-
-  const secondary: TorrentActionDescriptor[] = [
-    {
-      key: 'force-start',
-      icon: 'zap',
-      label: actions.forceStart.isPending
-        ? t('actions.setting')
-        : t('actions.forceStart'),
-      disabled: isActionPending,
-      isPending: actions.forceStart.isPending,
-      onClick: () => {},
-    },
-    buildHashListAction(
-      'recheck', 'refresh', t('actions.recheck'), t('actions.rechecking'), undefined,
-      actions.recheck.isPending,
-      isActionPending,
-      () => void actions.recheck.mutateAsync(hashes)
-    ),
-    buildHashListAction(
-      'reannounce', 'globe', t('actions.announce'), t('actions.announcing'), undefined,
-      actions.reannounce.isPending,
-      isActionPending,
-      () => void actions.reannounce.mutateAsync(hashes)
-    ),
-  ];
-
-  return { pauseResume: pauseResumeDescriptor, delete: deleteDescriptor, secondary };
 }

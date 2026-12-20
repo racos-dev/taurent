@@ -1,7 +1,7 @@
 # Localization Completion Plan
 
-Status: Active  
-Created: 2026-08-21  
+Status: Complete with manual verification waived
+Created: 2026-08-21
 Scope: Complete English and Romanian localization for every Taurent desktop,
 mobile, shared-renderer, auxiliary-window, and native user-facing surface.
 
@@ -133,7 +133,7 @@ useful throughout the migration.
 | 5 | Application and remote settings | Complete | Phase audit zero; 352 findings remain; full Romanian remote catalog and settings control E2E pass |
 | 6 | Management, dialogs, statistics, search, and RSS | Complete | Phase audit zero; 46 findings remain; Romanian secondary-route E2E and all phase gates pass |
 | 7 | Platform shells, errors, notifications, and accessibility | Complete | Zero production findings; localized shell/error/a11y/native-sync tests and gates pass |
-| 8 | Full audit, regression suite, builds, and native release smoke | In progress | Automated validation complete; native platform smoke pending |
+| 8 | Full audit, regression suite, builds, and native release smoke | Complete | Owner waived native interaction checks for PR #95 |
 
 ## Phase 0 — Inventory and enforcement
 
@@ -649,11 +649,8 @@ All platforms:
   manifests/lockfiles, CI and release workflows, and repository guidance, but no production UI
   source. No catalog adjustment was required: the audit remained at zero with a zero baseline.
   The merged dependency set passes all gates above plus 125 desktop browser tests.
-- The remaining Phase 8 gate is hands-on native release smoke on macOS, Windows, and Linux. It
-  cannot be replaced by renderer mocks and must be signed off on each target platform before the
-  phase and overall localization plan are marked complete. The native smoke checklist records that
-  an arm64 development build launched on macOS 26.6, but UI interaction could not be inspected
-  because this host has not granted Accessibility or Screen Recording permission.
+- For PR #95 the owner waived hands-on native checks on macOS, Windows, and Linux.
+  Menu, tray, and window interactions remain unverified on all three platforms.
 
 ## Risks and mitigations
 

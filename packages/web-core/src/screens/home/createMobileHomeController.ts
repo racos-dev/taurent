@@ -101,7 +101,6 @@ export function createMobileHomeController(
     const resultCount = torrents.length;
 
     // ─── Filter summary chips ─────────────────────────────────────
-    // Mirror the derivation that HomeScreen currently does inline via useFilterSummary.
     // The controller accepts the raw filter values and produces the formatted summary items.
     const summaryItems = useMemo(() => {
       const items: Array<{ label: string; tone?: 'default' | 'primary' | 'info' | 'success' | 'warning' | 'danger' }> = [];

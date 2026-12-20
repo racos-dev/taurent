@@ -2,12 +2,8 @@ export { ThemeProvider, useTheme, type ThemeProviderProps } from './theme';
 export type { ThemeMode, ThemeConfig, ThemeContextValue } from './theme';
 export { ServerConnectionFields } from './components/server-setup/ServerConnectionFields';
 export type { ServerConnectionFieldsProps } from './components/server-setup/ServerConnectionFields';
-export { FormSectionTitle } from './components/primitives/FormSectionTitle';
-export type { FormSectionTitleProps } from './components/primitives/FormSectionTitle';
 export { AddTorrentScreenBody } from './components/server-setup/AddTorrentScreenBody';
 export type { AddTorrentScreenBodyProps, AddTorrentFileItem } from './components/server-setup/AddTorrentScreenBody';
-export { LoginFormBody } from './components/server-setup/LoginForm';
-export type { LoginFormBodyProps } from './components/server-setup/LoginForm';
 export { AddServerForm } from './components/server-setup/AddServerForm';
 export type { AddServerFormProps } from './components/server-setup/AddServerForm';
 export {
@@ -64,8 +60,6 @@ export { DialogActions } from './components/dialogs/DialogActions';
 export type { DialogAction, DialogActionsProps } from './components/dialogs/DialogActions';
 export { ToggleSwitch } from './components/primitives/ToggleSwitch';
 export type { ToggleSwitchProps } from './components/primitives/ToggleSwitch';
-export { SchemeToggle } from './components/primitives/SchemeToggle';
-export type { SchemeToggleProps } from './components/primitives/SchemeToggle';
 export { StateCard } from './components/shared/StateCard';
 export type { StateCardProps } from './components/shared/StateCard';
 export { ManageTagsBody } from './components/management/ManageTags';
@@ -80,8 +74,6 @@ export { SettingsCard } from './components/settings/SettingsCard';
 export type { SettingsCardProps } from './components/settings/SettingsCard';
 export { StatusPanel } from './components/shared/StatusPanel';
 export type { StatusPanelProps } from './components/shared/StatusPanel';
-export { RemoteSectionContainer } from './components/shared/RemoteSectionContainer';
-export type { RemoteSectionContainerProps } from './components/shared/RemoteSectionContainer';
 export { SettingToggle } from './components/shared/SettingToggle';
 export type { SettingToggleProps } from './components/shared/SettingToggle';
 export { InfoRow } from './components/shared/InfoRow';
@@ -118,10 +110,6 @@ export { ThemeSettingsPanel } from './components/settings/ThemeSettingsPanel';
 export type { ThemeSettingsPanelProps } from './components/settings/ThemeSettingsPanel';
 export { LanguageSettingsPanel } from './components/settings/LanguageSettingsPanel';
 export type { LanguageSettingsPanelProps } from './components/settings/LanguageSettingsPanel';
-export { TransferSettingsPanel } from './components/settings/TransferSettingsPanel';
-export type { TransferSettingsPanelProps } from './components/settings/TransferSettingsPanel';
-export { QueueSettingsPanel } from './components/settings/QueueSettingsPanel';
-export type { QueueSettingsPanelProps } from './components/settings/QueueSettingsPanel';
 export { CategorySelectionDialog } from './components/dialogs/CategorySelectionDialog';
 export type { CategorySelectionDialogProps } from './components/dialogs/CategorySelectionDialog';
 export { TagSelectionDialog } from './components/dialogs/TagSelectionDialog';
@@ -173,15 +161,6 @@ export type {
   InputWebProps,
   InputNativeProps,
 } from './components/primitives/Input';
-export { Card } from './components/primitives/Card';
-export type {
-  CardVariant,
-  CardPadding,
-  CardRadius,
-  CardBaseProps,
-  CardWebProps,
-  CardNativeProps,
-} from './components/primitives/Card';
 export { ProgressBar } from './components/primitives/ProgressBar';
 export type {
   ProgressBarVariant,
@@ -216,10 +195,6 @@ export { TorrentDetailScreenBody } from './screens/TorrentDetailScreen';
 export type { TorrentDetailScreenBodyProps } from './screens/TorrentDetailScreen';
 export { WorkspaceFrame } from './components/layout/WorkspaceFrame';
 export type { WorkspaceFrameProps } from './components/layout/WorkspaceFrame';
-export { CommandBar, CommandBarGroup } from './components/layout/CommandBar';
-export type { CommandBarProps, CommandBarGroupProps } from './components/layout/CommandBar';
-export { ContextRailSection } from './components/layout/ContextRailSection';
-export type { ContextRailSectionProps } from './components/layout/ContextRailSection';
 export { InspectorSection } from './components/layout/InspectorSection';
 export type { InspectorSectionProps } from './components/layout/InspectorSection';
 export { StateSurface } from './components/shared/StateSurface';
@@ -234,16 +209,10 @@ export { RetryButton } from './components/shared/RetryButton';
 export type { RetryButtonProps } from './components/shared/RetryButton';
 export { SurfaceList } from './components/shared/SurfaceList';
 export type { SurfaceListProps } from './components/shared/SurfaceList';
-export { SurfaceListItem } from './components/shared/SurfaceListItem';
-export type { SurfaceListItemProps } from './components/shared/SurfaceListItem';
 export { MetadataList } from './components/shared/MetadataList';
 export type { MetadataListProps } from './components/shared/MetadataList';
 export { MetadataRow } from './components/shared/MetadataRow';
 export type { MetadataRowProps } from './components/shared/MetadataRow';
-export { MetricCard } from './components/shared/MetricCard';
-export type { MetricCardProps, MetricCardTone } from './components/shared/MetricCard';
-export { FormField } from './components/primitives/FormField';
-export type { FormFieldProps } from './components/primitives/FormField';
 export { StatisticsScreenBody } from './screens/StatisticsScreen';
 export type { StatisticsScreenBodyProps, ServerStatistics } from './screens/StatisticsScreen';
 export { MutationErrorBanner } from './components/shared/MutationErrorBanner/MutationErrorBanner';

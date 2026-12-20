@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import type { ColumnDefinition } from '@/stores';
-import { createTorrent } from '../../testing/fixtures/torrent';
+import { createTorrent } from '@taurent/bridge/testing/fixtures/torrent';
 import { TorrentTableRow } from './TorrentTableRow';
 
 vi.mock('@taurent/web-ui', () => ({

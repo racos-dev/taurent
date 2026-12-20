@@ -12,8 +12,6 @@ import {
   createWorkspaceViewHelpers,
 } from '../sharedBridge';
 import type {
-  SessionSnapshot,
-  SessionStatus,
   OperationResponse,
   TorrentListResponse,
   TorrentListParams,
@@ -31,21 +29,8 @@ import type {
   SpeedLimitsModeResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
-  SavedServerSummary,
-  AddServerInput,
-  UpdateServerInput,
   SyncTorrentPeers,
-  RSSItemsResponse,
-  RSSRulesResponse,
-  RssRuleInput,
   TorrentWebseedsResponse,
-  MaindataSnapshotResponse,
-  MaindataSyncHealth,
-  WorkspaceView,
-  WorkspaceViewRequest,
-  SearchPlugin,
-  SearchResults,
-  SearchStatus,
 } from '../types';
 import type { Preferences } from '@taurent/shared/types/qbittorrent';
 
@@ -53,8 +38,7 @@ import type { Preferences } from '@taurent/shared/types/qbittorrent';
  * Creates a mobile Tauri bridge adapter with an optional injected transport.
  * If no transport is provided, uses the default Tauri transport.
  *
- * This factory pattern allows future web runtimes to inject a different
- * transport (e.g., fetch-based) without rewriting bridge logic.
+ * Injection lets tests pass a mock transport.
  */
 export function createMobileTauriBridge(transport?: Transport): MobileBridge {
   const t = transport ?? createTauriTransport();
@@ -81,67 +65,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
 
   async function banPeers(peers: string[]): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('ban_peers', { peers });
-  }
-
-  // Session commands
-  async function getSessionSnapshot(): Promise<SessionSnapshot> {
-    return session.getSessionSnapshot();
-  }
-
-  async function sessionConnectById(serverId: string): Promise<number> {
-    return session.sessionConnectById(serverId);
-  }
-
-  async function sessionDisconnect(): Promise<number> {
-    return session.sessionDisconnect();
-  }
-
-  async function sessionReconnect(): Promise<number> {
-    return session.sessionReconnect();
-  }
-
-  async function sessionSwitchServer(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function sessionSwitchServerById(serverId: string): Promise<number> {
-    return session.sessionSwitchServerById(serverId);
-  }
-
-  async function sessionSetError(error: string): Promise<number> {
-    return session.sessionSetError(error);
-  }
-
-  async function sessionClearError(): Promise<number> {
-    return session.sessionClearError();
-  }
-
-  async function sessionSetConnecting(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number> {
-    return session.sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-  }
-
-  async function getSessionGeneration(): Promise<number> {
-    return session.getSessionGeneration();
-  }
-
-  async function getSessionStatus(): Promise<SessionStatus> {
-    return session.getSessionStatus();
-  }
-
-  async function sessionHealthCheck(): Promise<boolean> {
-    return session.sessionHealthCheck();
   }
 
   // Torrent commands (unprefixed)
@@ -297,10 +220,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('set_cookies', { url, cookies });
   }
 
-  async function logout(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('logout');
-  }
-
   async function getCategories(): Promise<CategoriesResponse> {
     return t.invoke<CategoriesResponse>('get_categories');
   }
@@ -399,276 +318,82 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('set_preferences', { prefs });
   }
 
-  // Server management commands
-  async function listServers(): Promise<SavedServerSummary[]> {
-    return servers.listServers();
-  }
-
-  async function getActiveServer(): Promise<SavedServerSummary | null> {
-    return servers.getActiveServer();
-  }
-
-  async function addServer(input: AddServerInput): Promise<SavedServerSummary> {
-    return servers.addServer(input);
-  }
-
-  async function updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-    return servers.updateServer(input);
-  }
-
-  async function removeServer(serverId: string): Promise<void> {
-    return servers.removeServer(serverId);
-  }
-
-  async function selectServer(serverId: string): Promise<void> {
-    return servers.selectServer(serverId);
-  }
-
-  // Search commands
-  async function startSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-    return qb.startSearch(query, plugins, category);
-  }
-
-  async function stopSearch(id: number): Promise<OperationResponse> {
-    return qb.stopSearch(id);
-  }
-
-  async function getSearchStatus(id?: number): Promise<SearchStatus[]> {
-    return qb.getSearchStatus(id);
-  }
-
-  async function getSearchResults(id: number, limit?: number, offset?: number): Promise<SearchResults> {
-    return qb.getSearchResults(id, limit, offset);
-  }
-
-  async function deleteSearch(id: number): Promise<OperationResponse> {
-    return qb.deleteSearch(id);
-  }
-
-  async function getSearchPlugins(): Promise<SearchPlugin[]> {
-    return qb.getSearchPlugins();
-  }
-
-  async function installSearchPlugin(sources: string): Promise<OperationResponse> {
-    return qb.installSearchPlugin(sources);
-  }
-
-  async function uninstallSearchPlugin(names: string): Promise<OperationResponse> {
-    return qb.uninstallSearchPlugin(names);
-  }
-
-  async function enableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-    return qb.enableSearchPlugin(names, enable);
-  }
-
-  async function updateSearchPlugins(): Promise<OperationResponse> {
-    return qb.updateSearchPlugins();
-  }
-
   // Return the adapter object
   return {
     capabilities: MOBILE_CAPABILITIES,
 
-    async getSessionSnapshot(): Promise<SessionSnapshot> {
-      return getSessionSnapshot();
-    },
-
-    async sessionConnectById(serverId: string): Promise<number> {
-      return sessionConnectById(serverId);
-    },
-
-    async sessionDisconnect(): Promise<number> {
-      return sessionDisconnect();
-    },
-
-    async sessionReconnect(): Promise<number> {
-      return sessionReconnect();
-    },
-
-    async sessionSwitchServer(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSwitchServer(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async sessionSwitchServerById(serverId: string): Promise<number> {
-      return sessionSwitchServerById(serverId);
-    },
-
-    async sessionSetError(error: string): Promise<number> {
-      return sessionSetError(error);
-    },
-
-    async sessionClearError(): Promise<number> {
-      return sessionClearError();
-    },
-
-    async sessionSetConnecting(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string
-    ): Promise<number> {
-      return sessionSetConnecting(serverId, serverName, serverUrl, serverUsername, serverPassword);
-    },
-
-    async getSessionGeneration(): Promise<number> {
-      return getSessionGeneration();
-    },
-
-    async getSessionStatus(): Promise<SessionStatus> {
-      return getSessionStatus();
-    },
-
-    async sessionHealthCheck(): Promise<boolean> {
-      return sessionHealthCheck();
-    },
+    ...session,
 
     torrents: {
-      async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
-        return getTorrentList(params);
-      },
+      getList: getTorrentList,
 
-      async pause(hashes: string[]): Promise<OperationResponse> {
-        return pauseTorrents(hashes);
-      },
+      pause: pauseTorrents,
 
-      async resume(hashes: string[]): Promise<OperationResponse> {
-        return resumeTorrents(hashes);
-      },
+      resume: resumeTorrents,
 
-      async delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-        return deleteTorrents(hashes, deleteFiles);
-      },
+      delete: deleteTorrents,
 
-      async recheck(hashes: string[]): Promise<OperationResponse> {
-        return recheckTorrents(hashes);
-      },
+      recheck: recheckTorrents,
 
-      async reannounce(hashes: string[]): Promise<OperationResponse> {
-        return reannounceTorrents(hashes);
-      },
+      reannounce: reannounceTorrents,
 
-      async setForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return setForceStart(hashes, value);
-      },
+      setForceStart,
 
-      async setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return setTorrentDownloadLimit(hashes, limit);
-      },
+      setDownloadLimit: setTorrentDownloadLimit,
 
-      async setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return setTorrentUploadLimit(hashes, limit);
-      },
+      setUploadLimit: setTorrentUploadLimit,
 
-      async setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
-        return setFilePriority(hash, ids, priority);
-      },
+      setFilePriority,
 
-      async getProperties(hash: string): Promise<TorrentPropertiesResponse> {
-        return getTorrentProperties(hash);
-      },
+      getProperties: getTorrentProperties,
 
-      async getTrackers(hash: string): Promise<TorrentTrackersResponse> {
-        return getTorrentTrackers(hash);
-      },
+      getTrackers: getTorrentTrackers,
 
-      async getFiles(hash: string): Promise<TorrentFilesResponse> {
-        return getTorrentFiles(hash);
-      },
+      getFiles: getTorrentFiles,
 
-      async addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
-        return addTorrent(options);
-      },
+      addTorrent,
 
-      async addTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return addTrackers(hash, urls);
-      },
+      addTrackers,
 
-      async editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return editTracker(hash, origUrl, newUrl);
-      },
+      editTracker,
 
-      async removeTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return removeTrackers(hash, urls);
-      },
+      removeTrackers,
 
-      async setCategory(hashes: string[], category: string): Promise<OperationResponse> {
-        return setCategory(hashes, category);
-      },
+      setCategory,
 
-      async addTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return addTags(hashes, tags);
-      },
+      addTags,
 
-      async removeTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return removeTags(hashes, tags);
-      },
+      removeTags,
 
-      async setName(hash: string, name: string): Promise<OperationResponse> {
-        return setTorrentName(hash, name);
-      },
+      setName: setTorrentName,
 
-      async setLocation(hashes: string[], location: string): Promise<OperationResponse> {
-        return setTorrentLocation(hashes, location);
-      },
+      setLocation: setTorrentLocation,
 
-      async increasePriority(hashes: string[]): Promise<OperationResponse> {
-        return increasePriority(hashes);
-      },
+      increasePriority,
 
-      async decreasePriority(hashes: string[]): Promise<OperationResponse> {
-        return decreasePriority(hashes);
-      },
+      decreasePriority,
 
-      async topPriority(hashes: string[]): Promise<OperationResponse> {
-        return topPriority(hashes);
-      },
+      topPriority,
 
-      async bottomPriority(hashes: string[]): Promise<OperationResponse> {
-        return bottomPriority(hashes);
-      },
+      bottomPriority,
 
-      async renameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return renameFile(hash, oldPath, newPath);
-      },
+      renameFile,
 
-      async renameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return renameFolder(hash, oldPath, newPath);
-      },
+      renameFolder,
 
-      async getDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
-        return getTorrentDownloadLimit(hashes);
-      },
+      getDownloadLimit: getTorrentDownloadLimit,
 
-      async getUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
-        return getTorrentUploadLimit(hashes);
-      },
+      getUploadLimit: getTorrentUploadLimit,
 
-      async syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
-        return syncTorrentPeers(hash, rid);
-      },
+      syncTorrentPeers,
 
-      async getWebSeeds(hash: string): Promise<TorrentWebseedsResponse> {
-        return getTorrentWebseeds(hash);
-      },
+      getWebSeeds: getTorrentWebseeds,
 
-      async addWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return bridgeAddWebSeeds(hash, urls);
-      },
+      addWebSeeds: bridgeAddWebSeeds,
 
-      async editWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return bridgeEditWebSeed(hash, origUrl, newUrl);
-      },
+      editWebSeed: bridgeEditWebSeed,
 
-      async removeWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return bridgeRemoveWebSeeds(hash, urls);
-      },
+      removeWebSeeds: bridgeRemoveWebSeeds,
 
       async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
@@ -703,232 +428,73 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
 
     // Canonical transfer namespace (desktop-aligned) — global speed limits and transfer info
     transfer: {
-      async getInfo(): Promise<TransferInfoResponse> {
-        return getTransferInfo();
-      },
+      getInfo: getTransferInfo,
 
-      async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
-        return getSpeedLimitsMode();
-      },
+      getSpeedLimitsMode,
 
-      async toggleSpeedLimitsMode(): Promise<OperationResponse> {
-        return toggleSpeedLimitsMode();
-      },
+      toggleSpeedLimitsMode,
 
-      async getDownloadLimit(): Promise<DownloadLimitResponse> {
-        return getGlobalDownloadLimit();
-      },
+      getDownloadLimit: getGlobalDownloadLimit,
 
-      async setDownloadLimit(limit: number): Promise<OperationResponse> {
-        return setGlobalDownloadLimit(limit);
-      },
+      setDownloadLimit: setGlobalDownloadLimit,
 
-      async getUploadLimit(): Promise<UploadLimitResponse> {
-        return getGlobalUploadLimit();
-      },
+      getUploadLimit: getGlobalUploadLimit,
 
-      async setUploadLimit(limit: number): Promise<OperationResponse> {
-        return setGlobalUploadLimit(limit);
-      },
+      setUploadLimit: setGlobalUploadLimit,
 
-      async banPeers(peers: string[]): Promise<OperationResponse> {
-        return banPeers(peers);
-      },
+      banPeers,
 
-      async getCookies(): Promise<unknown> {
-        return getCookies();
-      },
+      getCookies,
 
-      async setCookies(url: string, cookies: string): Promise<OperationResponse> {
-        return setCookies(url, cookies);
-      },
+      setCookies,
     },
 
     // Canonical categories namespace (desktop-aligned)
     categories: {
-      async getCategories(): Promise<CategoriesResponse> {
-        return getCategories();
-      },
+      getCategories,
 
-      async createCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return createCategory(category, savePath);
-      },
+      createCategory,
 
-      async editCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return editCategory(category, savePath);
-      },
+      editCategory,
 
-      async removeCategories(categories: string[]): Promise<OperationResponse> {
-        return removeCategories(categories);
-      },
+      removeCategories,
     },
 
     // Canonical tags namespace (desktop-aligned)
     tags: {
-      async getTags(): Promise<TagsResponse> {
-        return getTags();
-      },
+      getTags,
 
-      async createTags(tags: string[]): Promise<OperationResponse> {
-        return createTags(tags);
-      },
+      createTags,
 
-      async deleteTags(tags: string[]): Promise<OperationResponse> {
-        return deleteTags(tags);
-      },
+      deleteTags,
 
-      async addTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return addTags(hashes, tags);
-      },
+      addTorrentTags: addTags,
 
-      async removeTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return removeTags(hashes, tags);
-      },
+      removeTorrentTags: removeTags,
     },
 
     application: {
-      async getDefaultSavePath(): Promise<{ session_generation: number; server_id: string | null; path: string }> {
-        return getDefaultSavePath();
-      },
+      getDefaultSavePath,
 
-      async shutdown(): Promise<OperationResponse> {
-        return shutdown();
-      },
+      shutdown,
 
-      async getPreferences(): Promise<PreferencesResponse> {
-        return bridgeGetPreferences();
-      },
+      getPreferences: bridgeGetPreferences,
 
-      async setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
-        return bridgeSetPreferences(prefs);
-      },
+      setPreferences: bridgeSetPreferences,
     },
 
     servers: {
-      async listServers(): Promise<SavedServerSummary[]> {
-        return listServers();
-      },
-
-      async getActiveServer(): Promise<SavedServerSummary | null> {
-        return getActiveServer();
-      },
-
-      async addServer(input: AddServerInput): Promise<SavedServerSummary> {
-        return addServer(input);
-      },
-
-      async updateServer(input: UpdateServerInput): Promise<SavedServerSummary> {
-        return updateServer(input);
-      },
-
-      async removeServer(serverId: string): Promise<void> {
-        return removeServer(serverId);
-      },
-
-      async selectServer(serverId: string): Promise<void> {
-        return selectServer(serverId);
-      },
-
-      async sessionSwitchServerById(serverId: string): Promise<number> {
-        return sessionSwitchServerById(serverId);
-      },
-
+      ...servers,
+      sessionSwitchServerById: session.sessionSwitchServerById,
       async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
         return t.invoke('normalize_server_url_cmd', { input });
       },
     },
 
     qBClient: {
-      async getMaindataSnapshot(): Promise<MaindataSnapshotResponse> {
-        return sync.getMaindataSnapshot();
-      },
-      async getMaindataSyncStatus(): Promise<MaindataSyncHealth> {
-        return sync.getMaindataSyncStatus();
-      },
-      async startMaindataSync(): Promise<void> {
-        return sync.startMaindataSync();
-      },
-      async stopMaindataSync(serverId: string): Promise<void> {
-        return sync.stopMaindataSync(serverId);
-      },
-      addMaindataSyncListener(handler) {
-        return sync.addMaindataSyncListener(handler);
-      },
-      async setWorkspaceView(request: WorkspaceViewRequest): Promise<WorkspaceView> {
-        return workspaceView.setWorkspaceView(request);
-      },
-      async getWorkspaceView(): Promise<WorkspaceView | null> {
-        return workspaceView.getWorkspaceView();
-      },
-      addWorkspaceViewListener(handler) {
-        return workspaceView.addWorkspaceViewListener(handler);
-      },
-      async getRssItems(): Promise<RSSItemsResponse> {
-        return qb.getRssItems();
-      },
-      async getRssRules(): Promise<RSSRulesResponse> {
-        return qb.getRssRules();
-      },
-      async addRssFeed(path: string, url: string): Promise<OperationResponse> {
-        return qb.addRssFeed(path, url);
-      },
-      async setRssFeedUrl(path: string, url: string): Promise<OperationResponse> {
-        return qb.setRssFeedUrl(path, url);
-      },
-      async removeRssItem(path: string): Promise<OperationResponse> {
-        return qb.removeRssItem(path);
-      },
-      async setRssRule(ruleName: string, rule: RssRuleInput): Promise<OperationResponse> {
-        return qb.setRssRule(ruleName, rule);
-      },
-      async renameRssRule(ruleName: string, newRuleName: string): Promise<OperationResponse> {
-        return qb.renameRssRule(ruleName, newRuleName);
-      },
-      async removeRssRule(ruleName: string): Promise<OperationResponse> {
-        return qb.removeRssRule(ruleName);
-      },
-      async logout(): Promise<OperationResponse> {
-        return logout();
-      },
-      async startSearch(query: string, plugins: string, category: string): Promise<{ id: number }> {
-        return startSearch(query, plugins, category);
-      },
-
-      async stopSearch(id: number): Promise<OperationResponse> {
-        return stopSearch(id);
-      },
-
-      async getSearchStatus(id?: number): Promise<SearchStatus[]> {
-        return getSearchStatus(id);
-      },
-
-      async getSearchResults(id: number, limit?: number, offset?: number): Promise<SearchResults> {
-        return getSearchResults(id, limit, offset);
-      },
-
-      async deleteSearch(id: number): Promise<OperationResponse> {
-        return deleteSearch(id);
-      },
-
-      async getSearchPlugins(): Promise<SearchPlugin[]> {
-        return getSearchPlugins();
-      },
-
-      async installSearchPlugin(sources: string): Promise<OperationResponse> {
-        return installSearchPlugin(sources);
-      },
-
-      async uninstallSearchPlugin(names: string): Promise<OperationResponse> {
-        return uninstallSearchPlugin(names);
-      },
-
-      async enableSearchPlugin(names: string, enable: boolean): Promise<OperationResponse> {
-        return enableSearchPlugin(names, enable);
-      },
-
-      async updateSearchPlugins(): Promise<OperationResponse> {
-        return updateSearchPlugins();
-      },
+      ...qb,
+      ...sync,
+      ...workspaceView,
     },
   };
 }

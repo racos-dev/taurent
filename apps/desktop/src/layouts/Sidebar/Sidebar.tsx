@@ -9,7 +9,7 @@ import {
   Moon,
   AlertCircle,
 } from '@taurent/shared';
-import { useTorrentWorkspaceSidebarController } from '@/hooks';
+import { useTorrentWorkspaceSidebarController } from '@taurent/web-core/screens';
 import { useQBClient } from '@/connection/useQBClientHooks';
 import { FILTER_TYPE_TO_STATUS, type TorrentFilterType } from '@taurent/shared';
 import { SidebarFilterItem } from '@taurent/web-ui';

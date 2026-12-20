@@ -26,9 +26,10 @@
     "./desktop/notification": "./src/desktop/notification.ts",
     "./desktop/updater": "./src/desktop/updater.ts",
     "./adapters/mobile-tauri": "./src/adapters/mobile-tauri.ts",
-    "./platform": "./src/platform.ts",
-    "./web": "./src/web.ts",
-    "./logging": "./src/logging.ts"
+    "./logging": "./src/logging.ts",
+    "./testing/mockTauriTransport": "./src/testing/mockTauriTransport.ts",
+    "./testing/fixtures/torrent": "./src/testing/fixtures/torrent.ts",
+    "./testing/workspaceView": "./src/testing/workspaceView.ts"
   },
   "scripts": {
     "test": "vitest run",

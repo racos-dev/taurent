@@ -330,6 +330,12 @@ describe('mockDesktopBridge', () => {
       expect(view.total_count).toBeGreaterThan(0);
     });
 
+    it('setWorkspaceView sorts an unknown field like added_on', async () => {
+      const sortBy = async (field: string) =>
+        (await bridge.qBClient.setWorkspaceView(makeRequest({ sort: { field, direction: 'desc' } }))).sorted_hashes;
+      expect(await sortBy('bogus')).toEqual(await sortBy('added_on'));
+    });
+
     it('getWorkspaceView returns a view computed from state before any setWorkspaceView call', async () => {
       const view = await bridge.qBClient.getWorkspaceView();
       expect(view).not.toBeNull();

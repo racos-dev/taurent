@@ -107,13 +107,6 @@ export function torrentWebseedsKey(scope: QueryScope, hash: string): (string | n
   return [RESOURCE.TORRENT_WEBSEEDS, scope.serverId, scope.sessionGeneration, hash];
 }
 
-/** Transfer query key. Optional detail segments distinguish transfer resources. */
-export function transferInfoKey(scope: QueryScope, detail?: string): (string | null | number)[] {
-  return detail !== undefined
-    ? [RESOURCE.TRANSFER, scope.serverId, scope.sessionGeneration, detail]
-    : [RESOURCE.TRANSFER, scope.serverId, scope.sessionGeneration];
-}
-
 /**
  * Convenience: build the full categories queryKey matching what useCategories
  * produces — useful in useMutation onSuccess handlers.

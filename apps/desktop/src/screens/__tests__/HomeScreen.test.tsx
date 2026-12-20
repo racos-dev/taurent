@@ -31,7 +31,7 @@ import type {
   WorkspaceViewBridge,
 } from '@taurent/web-core/sync/useWorkspaceView';
 import {
-  createTorrentWorkspaceListController,
+  useTorrentWorkspaceListController,
   createTorrentWorkspaceViewProvider,
 } from '@taurent/web-core/screens';
 
@@ -123,8 +123,7 @@ function renderController(opts: RenderOptions) {
   const liveTorrentProvider = opts.liveTorrentProvider;
 
   const TorrentWorkspaceViewProvider = createTorrentWorkspaceViewProvider(bridge, liveTorrentProvider);
-  const useListController = createTorrentWorkspaceListController(bridge, liveTorrentProvider);
-  const Probe = makeProbe(useListController);
+  const Probe = makeProbe(useTorrentWorkspaceListController);
 
   const queryClient = makeQueryClient();
 
@@ -136,7 +135,7 @@ function renderController(opts: RenderOptions) {
     ),
   );
 
-  return { ...view, queryClient, TorrentWorkspaceViewProvider, useListController };
+  return { ...view, queryClient, TorrentWorkspaceViewProvider };
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────────

@@ -45,14 +45,14 @@
     "ci:local:full": "pnpm ci:local && pnpm ci:rust && pnpm --filter taurent build && pnpm --filter taurent-mobile build && pnpm desktop:renderer:e2e && pnpm mobile:renderer:e2e",
     "ci:pre-commit": "node scripts/ci/check-versions.mjs && pnpm codegen:capabilities && node apps/desktop/scripts/icons/sync-tray-rgba.mjs && cargo fmt --all --check && pnpm lint",
     "ci:pre-push": "pnpm ci:local",
-    "test:scripts": "node --test scripts/version-app.test.mjs scripts/ci/check-versions.test.mjs scripts/release/prepare-release-assets.test.mjs scripts/codegen/capabilities.test.mjs scripts/i18n/audit.test.mjs",
+    "test:scripts": "node --test scripts/version-app.test.mjs scripts/ci/check-versions.test.mjs scripts/ci/agent-workflow.test.mjs scripts/release/prepare-release-assets.test.mjs scripts/codegen/capabilities.test.mjs scripts/i18n/audit.test.mjs",
     "version:app": "node scripts/version-app.mjs",
     "postinstall": "node scripts/codegen/capabilities.mjs && simple-git-hooks"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@iarna/toml": "^2.2.5",
-    "eslint": "^10.6.0",
+    "eslint": "^10.8.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",

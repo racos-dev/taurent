@@ -14,7 +14,6 @@ export * from './usePreferencesMutations';
 export * from './useRssMutations';
 export * from './useTransfer';
 export * from './useSettings';
-export * from './useShutdown';
 export * from './useDeleteAddedTorrentFilesPreference';
 
 export { createCategoriesHooks } from './useCategories';
@@ -31,8 +30,6 @@ export { createTrackerEntriesHook } from './useTrackerEntries';
 export type { UseTrackerEntriesResult } from './useTrackerEntries';
 export { useFiltersFormState } from './useFiltersFormState';
 export type { UseFiltersFormStateOptions, UseFiltersFormStateResult } from './useFiltersFormState';
-export { useFilterSummary } from './useFilterSummary';
-export type { FilterSummaryItem, UseFilterSummaryOptions } from './useFilterSummary';
 export { createServerStatisticsHook } from './useServerStatistics';
 export type { ServerStatistics, UseServerStatisticsResult } from './useServerStatistics';
 export { useOperationNotifications } from './useOperationNotifications';

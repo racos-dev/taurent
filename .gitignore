@@ -61,7 +61,8 @@ apps/desktop/src-tauri/gen/
 .continue/
 
 # Local agent/tooling state
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 .codex/
 .hyper/
 .opencode/

@@ -33,7 +33,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { createTorrentList } from '../../testing/fixtures/torrent';
+import { createTorrentList } from '@taurent/bridge/testing/fixtures/torrent';
 import type { Torrent } from '@taurent/shared/types/qbittorrent';
 import type { SortField, SortDirection } from '@taurent/shared/stores';
 import { flushCounters } from '@taurent/shared/utils/perfAudit';

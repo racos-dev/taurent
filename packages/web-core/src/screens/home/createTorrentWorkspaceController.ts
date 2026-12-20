@@ -18,14 +18,10 @@
 //   - shell chrome / shortcuts / settings window handling
 //   - category/tag/tracker management actions and dialog wiring
 //
-// Usage (desktop HomeScreen):
-//   const controller = useTorrentWorkspaceController();
+// The shared provider (createTorrentWorkspaceViewProvider) takes a bridge adapter
+// and optional live torrent provider; the hooks below read its context.
 //
-// Factory form accepts a bridge adapter and a scope provider so desktop
-// can wire in `BridgeAdapter` and `useQBClient` from app code
-// (matching the createAddTorrentHook / createTorrentsHook pattern).
-//
-// The controller subscribes to the Rust-owned `workspace-view-changed` event
+// The provider subscribes to the Rust-owned `workspace-view-changed` event
 // and derives the sorted torrent list, sidebar facets, counts, and totals from
 // the engine view.
 //
@@ -340,55 +336,6 @@ export function createTorrentWorkspaceViewProvider(
   };
 }
 
-/**
- * Headless hook for the desktop torrent workspace.
- *
- * Platform-agnostic — does not import @tauri-apps/* or produce UI.
- * Reads filter/sort state from the shared torrent store.
- *
- * The controller derives the sorted torrent list, status counts, total
- * transfer speeds, sidebar aggregates, and the `isFiltered` flag from the Rust
- * `workspace-view-changed` event.
- *
- * @param bridge - Platform bridge adapter (consumed for capability flag +
- *   workspace view commands). Apps pass the `BridgeAdapter` singleton.
- * @param liveTorrentProvider - Returns the current Torrent[] list. Desktop injects
- *   the live maindata-backed list to avoid full-array Zustand subscription.
- *   Defaults to reading from useTorrentStore.getState().torrents.
- */
-export function createTorrentWorkspaceController(
-  _bridge: WorkspaceViewBridge,
-  _liveTorrentProvider: LiveTorrentProvider = () => useTorrentStore.getState().torrents,
-) {
-  return function useTorrentWorkspaceController(): TorrentWorkspaceControllerResult {
-    const workspace = useSharedTorrentWorkspaceView();
-    return {
-      sortedTorrents: workspace.sortedTorrents,
-      isLoading: workspace.isLoading,
-      totalCount: workspace.totalCount,
-      filteredCount: workspace.filteredCount,
-      isFiltered: workspace.isFiltered,
-      statusCounts: workspace.statusCounts,
-      totalDLSpeed: workspace.totalDLSpeed,
-      totalULSpeed: workspace.totalULSpeed,
-      filters: workspace.filters,
-      setStatusFilter: workspace.setStatusFilter,
-      setCategoryFilter: workspace.setCategoryFilter,
-      setTagFilter: workspace.setTagFilter,
-      setTrackerFilter: workspace.setTrackerFilter,
-      setSearchFilter: workspace.setSearchFilter,
-      clearFilters: workspace.clearFilters,
-      sortField: workspace.sortField,
-      sortDirection: workspace.sortDirection,
-      setSortField: workspace.setSortField,
-      toggleSortDirection: workspace.toggleSortDirection,
-      sidebarCategories: workspace.sidebarCategories,
-      sidebarTags: workspace.sidebarTags,
-      sidebarTrackers: workspace.sidebarTrackers,
-    };
-  };
-}
-
 // ─── Sidebar-only controller ───────────────────────────────────────────────────
 
 export interface TorrentWorkspaceSidebarActiveFilters {
@@ -442,44 +389,30 @@ export interface TorrentWorkspaceSidebarResult {
  * Does NOT expose sortedTorrents, filteredCount, speeds, sort state,
  * or the full filters object.
  *
- * Reuses the same canonical derivation as the full controller so
- * semantics stay identical (uncategorized '' preserved, tags trimmed/deduped,
- * trackers sorted by count then hostname).
- *
  * The controller consumes the Rust view for status counts, sidebar view models,
  * and cross-filtered totals (`view.category_counts` summed →
  * `totalFilteredForCategories`, etc.).
- *
- * @param bridge - Platform bridge adapter (consumed for capability flag +
- *   workspace view commands). Apps pass the `BridgeAdapter` singleton.
- * @param liveTorrentProvider - Returns the current Torrent[] list. Desktop injects
- *   the live maindata-backed list to avoid full-array Zustand subscription.
  */
-export function createTorrentWorkspaceSidebarController(
-  _bridge: WorkspaceViewBridge,
-  _liveTorrentProvider: LiveTorrentProvider = () => useTorrentStore.getState().torrents,
-) {
-  return function useTorrentWorkspaceSidebarController(): TorrentWorkspaceSidebarResult {
-    const workspace = useSharedTorrentWorkspaceView();
-    return {
-      activeFilters: {
-        status: workspace.filters.status,
-        category: workspace.filters.category,
-        tag: workspace.filters.tag,
-        tracker: workspace.filters.tracker,
-      },
-      setStatusFilter: workspace.setStatusFilter,
-      setCategoryFilter: workspace.setCategoryFilter,
-      setTagFilter: workspace.setTagFilter,
-      setTrackerFilter: workspace.setTrackerFilter,
-      statusCounts: workspace.statusCounts,
-      sidebarCategories: workspace.sidebarCategories,
-      sidebarTags: workspace.sidebarTags,
-      sidebarTrackers: workspace.sidebarTrackers,
-      totalFilteredForCategories: workspace.totalFilteredForCategories,
-      totalFilteredForTags: workspace.totalFilteredForTags,
-      totalFilteredForTrackers: workspace.totalFilteredForTrackers,
-    };
+export function useTorrentWorkspaceSidebarController(): TorrentWorkspaceSidebarResult {
+  const workspace = useSharedTorrentWorkspaceView();
+  return {
+    activeFilters: {
+      status: workspace.filters.status,
+      category: workspace.filters.category,
+      tag: workspace.filters.tag,
+      tracker: workspace.filters.tracker,
+    },
+    setStatusFilter: workspace.setStatusFilter,
+    setCategoryFilter: workspace.setCategoryFilter,
+    setTagFilter: workspace.setTagFilter,
+    setTrackerFilter: workspace.setTrackerFilter,
+    statusCounts: workspace.statusCounts,
+    sidebarCategories: workspace.sidebarCategories,
+    sidebarTags: workspace.sidebarTags,
+    sidebarTrackers: workspace.sidebarTrackers,
+    totalFilteredForCategories: workspace.totalFilteredForCategories,
+    totalFilteredForTags: workspace.totalFilteredForTags,
+    totalFilteredForTrackers: workspace.totalFilteredForTrackers,
   };
 }
 
@@ -508,28 +441,18 @@ export interface TorrentWorkspaceListResult {
  *
  * Derives the sorted list from the Rust view's `sorted_hashes`. Does NOT expose
  * sidebar aggregates, speeds, counts, or status counts.
- *
- * @param bridge - Platform bridge adapter (consumed for capability flag +
- *   workspace view commands). Apps pass the `BridgeAdapter` singleton.
- * @param liveTorrentProvider - Returns the current Torrent[] list. Desktop injects
- *   the live maindata-backed list to avoid full-array Zustand subscription.
  */
-export function createTorrentWorkspaceListController(
-  _bridge: WorkspaceViewBridge,
-  _liveTorrentProvider: LiveTorrentProvider = () => useTorrentStore.getState().torrents,
-) {
-  return function useTorrentWorkspaceListController(): TorrentWorkspaceListResult {
-    const workspace = useSharedTorrentWorkspaceView();
-    return {
-      sortedTorrents: workspace.sortedTorrents,
-      isLoading: workspace.isLoading,
-      filters: workspace.filters,
-      clearFilters: workspace.clearFilters,
-      sortField: workspace.sortField,
-      sortDirection: workspace.sortDirection,
-      setSortField: workspace.setSortField,
-      toggleSortDirection: workspace.toggleSortDirection,
-    };
+export function useTorrentWorkspaceListController(): TorrentWorkspaceListResult {
+  const workspace = useSharedTorrentWorkspaceView();
+  return {
+    sortedTorrents: workspace.sortedTorrents,
+    isLoading: workspace.isLoading,
+    filters: workspace.filters,
+    clearFilters: workspace.clearFilters,
+    sortField: workspace.sortField,
+    sortDirection: workspace.sortDirection,
+    setSortField: workspace.setSortField,
+    toggleSortDirection: workspace.toggleSortDirection,
   };
 }
 
@@ -548,22 +471,12 @@ export interface TorrentWorkspaceSummaryResult {
  *
  * Consumes `view.filtered_count`, `view.total_count`, and `view.is_filtered`
  * from the Rust engine.
- *
- * @param bridge - Platform bridge adapter (consumed for capability flag +
- *   workspace view commands). Apps pass the `BridgeAdapter` singleton.
- * @param liveTorrentProvider - Returns the current Torrent[] list. Desktop injects
- *   the live maindata-backed list to avoid full-array Zustand subscription.
  */
-export function createTorrentWorkspaceSummaryController(
-  _bridge: WorkspaceViewBridge,
-  _liveTorrentProvider: LiveTorrentProvider = () => useTorrentStore.getState().torrents,
-) {
-  return function useTorrentWorkspaceSummaryController(): TorrentWorkspaceSummaryResult {
-    const workspace = useSharedTorrentWorkspaceView();
-    return {
-      totalCount: workspace.totalCount,
-      filteredCount: workspace.filteredCount,
-      isFiltered: workspace.isFiltered,
-    };
+export function useTorrentWorkspaceSummaryController(): TorrentWorkspaceSummaryResult {
+  const workspace = useSharedTorrentWorkspaceView();
+  return {
+    totalCount: workspace.totalCount,
+    filteredCount: workspace.filteredCount,
+    isFiltered: workspace.isFiltered,
   };
 }
