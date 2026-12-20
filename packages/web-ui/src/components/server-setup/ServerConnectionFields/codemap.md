@@ -14,4 +14,4 @@ All field state controlled via props. No internal state.
 
 ## Integration
 
-Shared between `LoginFormBody`, `AddServerFormBody`, and `ServerOverviewSettingsPanel` for consistent server connection forms.
+Shared between `AddServerFormBody` and `ServerOverviewSettingsPanel` for consistent server connection forms.

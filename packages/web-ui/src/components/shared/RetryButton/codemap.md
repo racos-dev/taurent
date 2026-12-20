@@ -14,4 +14,4 @@ Click calls `onClick`. No internal state.
 
 ## Integration
 
-Used by `RemoteSectionContainer`, `RSSScreenBody`, and error state UIs.
+Used by `RSSScreenBody` and error state UIs.
