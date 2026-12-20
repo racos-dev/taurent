@@ -48,7 +48,7 @@ createDesktopBridge(transport?)
         ├── transfer: { getInfo, getSpeedLimitsMode, toggleSpeedLimitsMode, getCookies, ... }
         ├── categories: { getCategories, createCategory, ... }
         ├── tags: { getTags, createTags, addTorrentTags, ... }
-        ├── application: { getPreferences, setPreferences, getVersion, probeSearch, probeRss, getServerCapabilities, ... }
+        ├── application: { getPreferences, setPreferences, probeSearch, probeRss, getServerCapabilities, ... }
         ├── qBClient: { getMaindataSnapshot, getMaindataSyncStatus, startMaindataSync, addMaindataSyncListener, getRssItems, ... }
         ├── servers: { listServers, getActiveServer, addServer, normalizeServerUrl, probeServerScheme, sessionSwitchServerById, ... }
         └── desktop-only: syncMenuState, exitApp, getPathMappings, resolveLocalPath, openLocalPath, revealLocalItem, getDownloadCompletionNotificationsEnabled, ...
