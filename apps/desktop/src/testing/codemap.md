@@ -17,14 +17,14 @@ Provides mock implementations of Tauri-specific APIs and the desktop bridge for 
 - **mockDesktopBridge.ts** — Full `DesktopBridge` mock with scenario selection, delta injection, mutation recording, and sync fault simulation. Also includes concrete torrent detail fixtures (properties, trackers, files) and maindata sync listener management.
 - **mockTauriCore.ts** — No-op mock for `@tauri-apps/api/core` (`invoke`, `transformImage`). Prevents the production bridge's import from breaking Vite module resolution before the mock bridge can install `window.__TAURENT_AUTOMATION__`.
 - **mockTauriLogging.ts** — No-op mock for `@taurent/bridge/logging` (`setupTauriLogging`). Replaces the production logging bootstrap that imports `@tauri-apps/plugin-log`, which cannot resolve under headless Chromium. Preserves the required bootstrap order in `main.tsx` without pulling Tauri plugin code into the browser runtime.
-- **mockTauriTransport.ts** — No-op transport and in-memory event listener factories (`createSessionEventListener`, `createResourceInvalidatedListener`, `emitResourceInvalidated`, `emitSessionChanged`, `emitMaindataSyncChanged`).
+- **mockTauriTransport.ts** — Moved to `packages/bridge/src/testing/mockTauriTransport.ts` (shared with mobile); the Vite automation alias and the mock bridge resolve the same module and event registry.
 - **mockTauriEvent.ts** — In-memory `listen`/`emit` event bus with `window.__TAURENT_TAURI_EVENTS__` control surface.
 - **mockTauriWebviewWindow.ts** — Mock `WebviewWindow` class with `show`/`hide`/`close` and `window.__TAURENT_TAURI_WEBVIEWS__` control surface.
 - **mockTauriWindow.ts** — Mock `getCurrentWindow()` with label resolution from pathname and close-request handling.
 - **mockTauriWindowState.ts** — No-op `restoreStateCurrent` and `StateFlags`.
 - **mockTauriDpi.ts** — Stub `LogicalSize` and `LogicalPosition` classes.
 - **mockNativeNotification.ts** — No-op native notification permission and send.
-- **fixtures/torrent.ts** — Deterministic torrent/maindata fixture factories (`createTorrent`, `createTorrentList`, `createMaindataState`, `createDeltaMaindata`).
+- **fixtures/torrent.ts** — Moved to `packages/bridge/src/testing/fixtures/torrent.ts` (`@taurent/bridge/testing/fixtures/torrent`).
 
 ## Flow
 
@@ -37,5 +37,5 @@ Provides mock implementations of Tauri-specific APIs and the desktop bridge for 
 
 - Aliased in `apps/desktop/vite.config.ts` and `apps/desktop/playwright.config.ts`.
 - Used by Playwright E2E tests and Vitest browser-mode tests.
-- `fixtures/torrent.ts` provides deterministic data for both mock bridge and direct test consumption.
+- Shared `@taurent/bridge/testing/fixtures/torrent` and `workspaceView` provide deterministic data and workspace derivation for the mock bridge and direct tests.
 - `mockTauriCore.ts` and `mockTauriLogging.ts` are critical for automation bootstrap — without them, the production bridge's imports of Tauri native modules fail before the mock bridge can install its control surface.

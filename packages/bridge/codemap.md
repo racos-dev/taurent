@@ -36,8 +36,9 @@ packages/bridge/src/
 │   ├── desktop.ts              # createDesktopBridge: DesktopBridge factory (direct invoke calls, shared helper composition)
 │   ├── mobile-tauri.ts         # createMobileTauriBridge: MobileBridge factory (unprefixed commands, full torrent parity with desktop)
 │   └── index.ts                # Re-exports
-└── desktop/
-    └── notification.ts         # Desktop notification helper via @tauri-apps/plugin-notification
+├── desktop/
+│   └── notification.ts         # Desktop notification helper via @tauri-apps/plugin-notification
+└── testing/                    # Test/automation-only (never imported by production code): mockTauriTransport.ts (mock transport + event registry), fixtures/torrent.ts, workspaceView.ts (computeWorkspaceView); shared by desktop and mobile Vite automation aliases
 ```
 
 ## Design Patterns

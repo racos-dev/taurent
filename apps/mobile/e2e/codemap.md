@@ -34,10 +34,10 @@ Playwright E2E tests for the mobile renderer running in `VITE_AUTOMATION=1` brow
 ## Integration
 
 - **src/testing/mockMobileBridge.ts** — Full mock bridge consumed at runtime in automation mode.
-- **src/testing/mockTauriTransport.ts** — Mock Tauri event transport.
+- **packages/bridge/src/testing/mockTauriTransport.ts** — Shared mock Tauri event transport.
 - **src/testing/mockTauriPluginStore.ts** — In-memory Store stub.
 - **src/testing/mockTauriPluginDialog.ts** — Stub file picker.
 - **src/testing/mockTauriLogging.ts** — No-op logging setup.
-- **src/testing/fixtures/torrent.ts** — Deterministic torrent/maindata state builders.
+- **packages/bridge/src/testing/fixtures/torrent.ts** — Shared deterministic torrent/maindata state builders.
 - **vite.config.ts** — Vite resolve aliases for `VITE_AUTOMATION=1` mode.
 - **Playwright config**: `apps/mobile/playwright.config.ts` (Chromium, `VITE_AUTOMATION=1` env).

@@ -116,5 +116,5 @@ apps/mobile/src/
 - Test locations:
   - `src/session/__tests__/useSessionBootstrap.test.ts` — Session/bootstrap routing tests.
   - `src/auth/__tests__/AuthBoundary.test.tsx` — Integration smoke for auth boundary.
-- **Test infra** (`src/testing/`): Mock bridge (`mockMobileBridge.ts`, 1435 lines), mock transport, mock plugin stubs (store, dialog, logging), and fixtures (`fixtures/torrent.ts`).
+- **Test infra** (`src/testing/`): Mock bridge (`mockMobileBridge.ts`, 1435 lines), mock transport, mock plugin stubs (store, dialog, logging), and shared fixtures from `@taurent/bridge/testing`.
 - **E2E tests** (`e2e/`): 6 files — `bootstrap.spec.ts` (5 tests), `add-torrent.spec.ts` (3 tests), `settings.spec.ts` (1 test), `search.spec.ts` (1 test), `rss.spec.ts` (1 test), `helpers/mobile.ts` (101 lines).

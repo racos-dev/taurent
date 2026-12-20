@@ -7,7 +7,7 @@ Test infrastructure for the mobile app in `VITE_AUTOMATION=1` browser automation
 ## Key Files
 
 - **mockMobileBridge.ts** — Full mock implementation of the `MobileBridge` interface. Implements all bridge methods (session, torrents, transfer, categories, tags, application, servers, qBClient) with in-memory state. Supports scenario selection (empty, small-100, large-1000, stress-5000) and app-state scenarios (connected, no-saved-servers, saved-server-disconnected, saved-server-unavailable, saved-server-credential-missing). Maintains a representative in-memory qBittorrent preferences object: `application.getPreferences()` returns the current state, `application.setPreferences()` merges partial updates and emits a `preferences` invalidation, and automation reset restores deterministic defaults. Handles `MaindataSyncChangedEvent` for backend sync path compatibility. Exposes `window.__TAURENT_AUTOMATION__` control API for Playwright (injectDelta, injectCustomDelta, getPreferences, resetPreferences, setNextMutationFailure, reset, etc.). Records all bridge calls for test assertions.
-- **mockTauriTransport.ts** — Mock Tauri transport (`createTauriTransport`) that returns no-op `invoke`/`listen` functions. Also provides in-memory listener registrars and emit functions (`emitSessionChanged`, `emitResourceInvalidated`, `emitOperationFailed`, `emitThemeChanged`) for simulating Tauri events in tests. Includes `patchPointerEventsForHeadless()` to fix DnD Kit's `PointerSensor` in headless Chromium.
+- **mockTauriTransport.ts** — Moved to `packages/bridge/src/testing/mockTauriTransport.ts` (shared with desktop); the Vite alias and mock bridge resolve the same event registry.
 - **mockTauriPluginDialog.ts** — Stub for `@tauri-apps/plugin-dialog` `open()` function. Always returns `null` (no real file picker in headless mode).
 - **mockTauriPluginStore.ts** — In-memory `Store` class mirroring `@tauri-apps/plugin-store`'s constructor and static `Store.load()` APIs. Uses a shared `Map<string, Map<string, unknown>>` keyed by label. Instance `load()` and `save()` are no-ops.
 - **mockTauriLogging.ts** — No-op stub for `setupTauriLogging()`. There is no real Tauri logging backend in automation mode.
@@ -27,7 +27,7 @@ Test infrastructure for the mobile app in `VITE_AUTOMATION=1` browser automation
 1. `vite.config.ts` detects `VITE_AUTOMATION=1` and aliases Tauri imports to the mock modules.
 2. `main.tsx` calls `setupTauriLogging()` which is a no-op in automation mode.
 3. `QBClientProvider` and other providers use the mocked `BridgeAdapter` (from `mockMobileBridge.ts`) instead of the real Tauri bridge.
-4. `sessionAdapter.ts` uses the mocked transport and listener factories from `mockTauriTransport.ts`.
+4. `sessionAdapter.ts` uses the mocked transport and listener factories from the shared `@taurent/bridge/testing/mockTauriTransport`.
 5. `platform/index.ts` uses the mocked `Store` (from `mockTauriPluginStore.ts`) and `open()` (from `mockTauriPluginDialog.ts`).
 6. Playwright tests control the mock state via `window.__TAURENT_AUTOMATION__` API.
 
@@ -38,5 +38,5 @@ Test infrastructure for the mobile app in `VITE_AUTOMATION=1` browser automation
 - **@taurent/bridge/contracts/capabilities** — `MOBILE_CAPABILITIES` constant used by the mock.
 - **@taurent/bridge/types** — All bridge-related types (`SessionSnapshot`, `SyncMainData`, `OperationResponse`, etc.).
 - **@taurent/bridge/events** — Event types (`SessionChangedEvent`, `ResourceInvalidatedEvent`).
-- **./fixtures/torrent** — `createMaindataState`, `createDeltaMaindata` for building deterministic test data.
+- **@taurent/bridge/testing/fixtures/torrent** — `createMaindataState` and related builders; `@taurent/bridge/testing/workspaceView` provides `computeWorkspaceView`.
 - **Playwright E2E tests** — Consume `window.__TAURENT_AUTOMATION__` for test control.
