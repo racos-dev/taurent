@@ -2,7 +2,7 @@
 //
 // Consumes the Rust `workspace-view-changed` event and returns the latest
 // computed view. The hook is designed to be called from inside a React
-// component factory (e.g. `createTorrentWorkspaceController`).
+// component factory (e.g. `createTorrentWorkspaceViewProvider`).
 //
 // The hook does not gate on the bridge capability itself — callers must
 // do that themselves and only call this hook when the capability is
