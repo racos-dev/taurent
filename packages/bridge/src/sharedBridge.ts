@@ -1,22 +1,24 @@
-// Shared bridge helpers — extracted from desktop.ts and mobile-tauri.ts
-// These are pure invoke wrappers with no platform-specific logic.
-//
-// Key extraction rationale:
-// - Session lifecycle helpers are ~100% identical across both platforms
-// - Torrent/transfer/category/tag/search/server wrappers differ only in naming prefix
-//   (cmd_* on desktop, unprefixed on mobile)
-// - Add-torrent payload normalization is Rust-owned (T156); the bridge
-//   passes the typed frontend intent directly without null-filling or
-//   qBittorrent field-name translation.
-//
-// The two add-torrent payload builders that used to live here were removed
-// in T156.2 — the only remaining field mapping (torrentFiles → torrent_files)
-// is a TypeScript-to-Rust struct naming convention, not qBittorrent
-// serialization ownership.
-
+import type { Preferences } from '@taurent/shared/types/qbittorrent';
 import type { Transport } from './transport';
 import type {
   OperationResponse,
+  AddTorrentOptions,
+  TorrentListParams,
+  TorrentListResponse,
+  TorrentPropertiesEnvelope,
+  TorrentPropertiesResponse,
+  TorrentTrackersEnvelope,
+  TorrentTrackersResponse,
+  TorrentWebseedsResponse,
+  SyncTorrentPeers,
+  TransferInfoResponse,
+  SpeedLimitsModeResponse,
+  DownloadLimitResponse,
+  UploadLimitResponse,
+  CategoriesResponse,
+  TagsResponse,
+  PreferencesResponse,
+  DefaultSavePathResponse,
   SavedServerSummary,
   AddServerInput,
   UpdateServerInput,
@@ -95,6 +97,214 @@ export function createSessionHelpers(t: Transport): SessionHelpers {
     getSessionGeneration: () => t.invoke<number>('get_session_generation'),
     getSessionStatus: () => t.invoke<import('./types').SessionStatus>('get_session_status'),
     sessionHealthCheck: () => t.invoke<boolean>('session_health_check'),
+  };
+}
+
+export function createCommonCommandHelpers(t: Transport) {
+  return {
+    torrents: {
+      async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
+        return t.invoke<TorrentListResponse>('get_torrent_list', {
+          query: {
+            filter: params?.filter ?? null,
+            category: params?.category ?? null,
+            tag: params?.tag ?? null,
+            sort: params?.sort ?? null,
+            reverse: params?.reverse ?? null,
+            limit: params?.limit ?? null,
+            offset: params?.offset ?? null,
+            hashes: params?.hashes ?? null,
+          },
+        });
+      },
+      async pause(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('pause_torrents', { hashes });
+      },
+      async resume(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('resume_torrents', { hashes });
+      },
+      async delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('delete_torrents', { hashes, deleteFiles });
+      },
+      async recheck(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('recheck_torrents', { hashes });
+      },
+      async reannounce(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('reannounce_torrents', { hashes });
+      },
+      async setForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_force_start', { hashes, value });
+      },
+      async setName(hash: string, name: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_name', { hash, name });
+      },
+      async setLocation(hashes: string[], location: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_location', { hashes, location });
+      },
+      async increasePriority(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('increase_priority', { hashes });
+      },
+      async decreasePriority(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('decrease_priority', { hashes });
+      },
+      async topPriority(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('top_priority', { hashes });
+      },
+      async bottomPriority(hashes: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('bottom_priority', { hashes });
+      },
+      async setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_download_limit', { hashes, limit });
+      },
+      async setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_upload_limit', { hashes, limit });
+      },
+      async setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_file_priority', { hash, ids, priority });
+      },
+      async addTrackers(hash: string, urls: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('add_trackers', { hash, urls });
+      },
+      async editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('edit_tracker', { hash, origUrl, newUrl });
+      },
+      async removeTrackers(hash: string, urls: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('remove_trackers', { hash, urls });
+      },
+      async getWebSeeds(hash: string): Promise<TorrentWebseedsResponse> {
+        return t.invoke<TorrentWebseedsResponse>('get_torrent_webseeds', { hash });
+      },
+      async addWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('add_webseeds', { hash, urls });
+      },
+      async editWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('edit_webseed', { hash, origUrl, newUrl });
+      },
+      async removeWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('remove_webseeds', { hash, urls });
+      },
+      async renameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('rename_file', { hash, oldPath, newPath });
+      },
+      async renameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('rename_folder', { hash, oldPath, newPath });
+      },
+      async getDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
+        return t.invoke<DownloadLimitResponse>('get_torrent_download_limit', { hashes });
+      },
+      async getUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
+        return t.invoke<UploadLimitResponse>('get_torrent_upload_limit', { hashes });
+      },
+      async syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
+        return t.invoke<SyncTorrentPeers>('sync_torrent_peers', { hash, rid: rid ?? null });
+      },
+      async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
+      },
+      async setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_share_limits', { hashes, ratioLimit, seedingTimeLimit });
+      },
+      async setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_sequential_download', { hashes, value });
+      },
+      async setFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_first_last_piece_priority', { hashes, value });
+      },
+      async setSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_super_seeding', { hashes, value });
+      },
+      async exportTorrent(hash: string, savePath: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('export_torrent', { hash, savePath });
+      },
+      async getProperties(hash: string): Promise<TorrentPropertiesResponse> {
+        const response = await t.invoke<TorrentPropertiesEnvelope>('get_torrent_properties', { hash });
+        return response.properties;
+      },
+      async getTrackers(hash: string): Promise<TorrentTrackersResponse> {
+        const response = await t.invoke<TorrentTrackersEnvelope>('get_torrent_trackers', { hash });
+        return response.trackers;
+      },
+    },
+    transfer: {
+      async getInfo(): Promise<TransferInfoResponse> {
+        return t.invoke('get_transfer_info');
+      },
+      async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
+        return t.invoke('get_speed_limits_mode');
+      },
+      async toggleSpeedLimitsMode(): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('toggle_speed_limits_mode');
+      },
+      async banPeers(peers: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('ban_peers', { peers });
+      },
+      async getCookies(): Promise<unknown> {
+        return t.invoke('get_cookies');
+      },
+      async setCookies(url: string, cookies: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_cookies', { url, cookies });
+      },
+    },
+    categories: {
+      async getCategories(): Promise<CategoriesResponse> {
+        return t.invoke('get_categories');
+      },
+      async editCategory(category: string, savePath: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('edit_category', { category, savePath });
+      },
+      async removeCategories(categories: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('remove_categories', { categories });
+      },
+    },
+    tags: {
+      async getTags(): Promise<TagsResponse> {
+        return t.invoke('get_tags');
+      },
+      async createTags(tags: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('create_tags', { tags });
+      },
+      async deleteTags(tags: string[]): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('delete_tags', { tags });
+      },
+    },
+    application: {
+      async getPreferences(): Promise<PreferencesResponse> {
+        return t.invoke('get_preferences');
+      },
+      async setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_preferences', { prefs });
+      },
+      async getDefaultSavePath(): Promise<DefaultSavePathResponse> {
+        return t.invoke('get_default_save_path');
+      },
+      async shutdown(): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('shutdown_server');
+      },
+    },
+  };
+}
+
+// Map frontend option names to the Rust IPC struct fields.
+export function toNativeAddTorrentOptions(options: AddTorrentOptions) {
+  return {
+    urls: options.urls,
+    torrent_files: options.torrentFiles,
+    delete_source_files_after_add: options.deleteSourceFilesAfterAdd,
+    savepath: options.savepath,
+    category: options.category,
+    tags: options.tags,
+    skip_checking: options.skip_checking,
+    paused: options.paused,
+    root_folder: options.root_folder,
+    sequential_download: options.sequential_download,
+    rename: options.rename,
+    up_limit: options.up_limit,
+    dl_limit: options.dl_limit,
+    auto_tmm: options.auto_tmm,
+    first_last_piece_prio: options.first_last_piece_prio,
+    content_layout: options.content_layout,
+    stop_condition: options.stop_condition,
+    add_to_top: options.add_to_top,
   };
 }
 

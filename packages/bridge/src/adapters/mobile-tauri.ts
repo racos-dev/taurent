@@ -1,38 +1,26 @@
-// Mobile Tauri bridge adapter - preserves existing API with unprefixed commands
+// Mobile Tauri bridge adapter
 import { createTauriTransport } from '../transport/tauriTransport';
 import type { Transport } from '../transport/transport';
 import type { MobileBridge } from '../contracts/interfaces';
 
 import { MOBILE_CAPABILITIES } from '../contracts/capabilities';
 import {
+  createCommonCommandHelpers,
   createSessionHelpers,
   createServerHelpers,
   createQbClientHelpers,
   createSyncHelpers,
   createWorkspaceViewHelpers,
+  toNativeAddTorrentOptions,
 } from '../sharedBridge';
 import type {
   OperationResponse,
-  TorrentListResponse,
-  TorrentListParams,
-  TorrentPropertiesResponse,
-  TorrentTrackersResponse,
   TorrentFilesResponse,
-  TorrentPropertiesEnvelope,
-  TorrentTrackersEnvelope,
   TorrentFilesEnvelope,
   AddTorrentOptions,
-  PreferencesResponse,
-  CategoriesResponse,
-  TagsResponse,
-  TransferInfoResponse,
-  SpeedLimitsModeResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
-  SyncTorrentPeers,
-  TorrentWebseedsResponse,
 } from '../types';
-import type { Preferences } from '@taurent/shared/types/qbittorrent';
 
 /**
  * Creates a mobile Tauri bridge adapter with an optional injected transport.
@@ -44,208 +32,26 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
   const t = transport ?? createTauriTransport();
 
   // Shared helpers
+  const common = createCommonCommandHelpers(t);
   const session = createSessionHelpers(t);
   const servers = createServerHelpers(t);
   const qb = createQbClientHelpers(t);
   const sync = createSyncHelpers(t);
   const workspaceView = createWorkspaceViewHelpers(t);
 
-  // Transfer commands (canonical namespace — desktop-aligned)
-  async function getTransferInfo(): Promise<TransferInfoResponse> {
-    return t.invoke<TransferInfoResponse>('get_transfer_info');
-  }
-
-  async function getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
-    return t.invoke<SpeedLimitsModeResponse>('get_speed_limits_mode');
-  }
-
-  async function toggleSpeedLimitsMode(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('toggle_speed_limits_mode');
-  }
-
-  async function banPeers(peers: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('ban_peers', { peers });
-  }
-
-  // Torrent commands (unprefixed)
-  async function getTorrentList(params?: TorrentListParams): Promise<TorrentListResponse> {
-    return t.invoke<TorrentListResponse>('get_torrent_list', {
-      query: {
-        filter: params?.filter ?? null,
-        category: params?.category ?? null,
-        tag: params?.tag ?? null,
-        sort: params?.sort ?? null,
-        reverse: params?.reverse ?? null,
-        limit: params?.limit ?? null,
-        offset: params?.offset ?? null,
-        hashes: params?.hashes ?? null,
-      },
-    });
-  }
-
-  async function pauseTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('pause_torrents', { hashes });
-  }
-
-  async function resumeTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('resume_torrents', { hashes });
-  }
-
-  async function deleteTorrents(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('delete_torrents', { hashes, deleteFiles });
-  }
-
-  async function recheckTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('recheck_torrents', { hashes });
-  }
-
-  async function reannounceTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('reannounce_torrents', { hashes });
-  }
-
-  async function setForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_force_start', { hashes, value });
-  }
-
-  async function setTorrentDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_download_limit', { hashes, limit });
-  }
-
-  async function setTorrentUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_upload_limit', { hashes, limit });
-  }
-
-  async function setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_file_priority', { hash, ids, priority });
-  }
-
-  // torrent-detail commands — Rust returns a typed session envelope; the
-  // adapter unwraps it to expose the plain typed payload to consumers.
-  async function getTorrentProperties(hash: string): Promise<TorrentPropertiesResponse> {
-    const response = await t.invoke<TorrentPropertiesEnvelope>('get_torrent_properties', { hash });
-    return response.properties;
-  }
-
-  async function getTorrentTrackers(hash: string): Promise<TorrentTrackersResponse> {
-    const response = await t.invoke<TorrentTrackersEnvelope>('get_torrent_trackers', { hash });
-    return response.trackers;
-  }
-
   async function getTorrentFiles(hash: string): Promise<TorrentFilesResponse> {
     const response = await t.invoke<TorrentFilesEnvelope>('get_torrent_files', { hash });
     return response.files;
   }
 
-  async function addTrackers(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_trackers', { hash, urls });
-  }
-
-  async function editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_tracker', { hash, origUrl, newUrl });
-  }
-
-  async function removeTrackers(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_trackers', { hash, urls });
-  }
-
   async function addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('add_torrent', {
-      options: {
-        urls: options.urls,
-        torrent_files: options.torrentFiles,
-        delete_source_files_after_add: options.deleteSourceFilesAfterAdd,
-        savepath: options.savepath,
-        category: options.category,
-        tags: options.tags,
-        skip_checking: options.skip_checking,
-        paused: options.paused,
-        root_folder: options.root_folder,
-        sequential_download: options.sequential_download,
-        rename: options.rename,
-        up_limit: options.up_limit,
-        dl_limit: options.dl_limit,
-        auto_tmm: options.auto_tmm,
-        first_last_piece_prio: options.first_last_piece_prio,
-        content_layout: options.content_layout,
-        stop_condition: options.stop_condition,
-        add_to_top: options.add_to_top,
-      },
+      options: toNativeAddTorrentOptions(options),
     });
-  }
-
-  async function renameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('rename_file', { hash, oldPath, newPath });
-  }
-
-  async function renameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('rename_folder', { hash, oldPath, newPath });
-  }
-
-  async function getTorrentDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
-    return t.invoke<DownloadLimitResponse>('get_torrent_download_limit', { hashes });
-  }
-
-  async function getTorrentUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
-    return t.invoke<UploadLimitResponse>('get_torrent_upload_limit', { hashes });
-  }
-
-  async function syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
-    // Rust (qb_core::parse_sync_torrent_peers) owns the validation boundary; the raw
-    // response shape is returned directly. Retain SyncTorrentPeersSchema in
-    // @taurent/shared as a compatibility/parity artifact — it is not invoked here.
-    return t.invoke<SyncTorrentPeers>('sync_torrent_peers', { hash, rid: rid ?? null });
-  }
-
-  async function getTorrentWebseeds(hash: string): Promise<TorrentWebseedsResponse> {
-    return t.invoke<TorrentWebseedsResponse>('get_torrent_webseeds', { hash });
-  }
-
-  async function bridgeAddWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_webseeds', { hash, urls });
-  }
-
-  async function bridgeEditWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_webseed', { hash, origUrl, newUrl });
-  }
-
-  async function bridgeRemoveWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_webseeds', { hash, urls });
-  }
-
-  async function getCookies(): Promise<unknown> {
-    return t.invoke('get_cookies');
-  }
-
-  async function setCookies(url: string, cookies: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_cookies', { url, cookies });
-  }
-
-  async function getCategories(): Promise<CategoriesResponse> {
-    return t.invoke<CategoriesResponse>('get_categories');
-  }
-
-  async function getTags(): Promise<TagsResponse> {
-    return t.invoke<TagsResponse>('get_tags');
   }
 
   async function createCategory(name: string, savePath?: string): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('create_category', { name, savePath: savePath ?? null });
-  }
-
-  async function editCategory(category: string, savePath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_category', { category, savePath });
-  }
-
-  async function removeCategories(categories: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_categories', { categories });
-  }
-
-  async function createTags(tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('create_tags', { tags });
-  }
-
-  async function deleteTags(tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('delete_tags', { tags });
   }
 
   async function setGlobalDownloadLimit(limit: number): Promise<OperationResponse> {
@@ -276,48 +82,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('remove_tags', { hashes, tags: tags.join(',') });
   }
 
-  async function setTorrentName(hash: string, name: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_name', { hash, name });
-  }
-
-  async function setTorrentLocation(hashes: string[], location: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_location', { hashes, location });
-  }
-
-  async function increasePriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('increase_priority', { hashes });
-  }
-
-  async function decreasePriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('decrease_priority', { hashes });
-  }
-
-  async function topPriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('top_priority', { hashes });
-  }
-
-  async function bottomPriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('bottom_priority', { hashes });
-  }
-
-  async function getDefaultSavePath(): Promise<{ session_generation: number; server_id: string | null; path: string }> {
-    return t.invoke<{ session_generation: number; server_id: string | null; path: string }>('get_default_save_path');
-  }
-
-  async function shutdown(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('shutdown_server');
-  }
-
-  // Shared preferences — canonical surface is application.*.
-  // qBittorrent API has a single /api/v2/app/getPreferences endpoint used by both desktop and mobile.
-  async function bridgeGetPreferences(): Promise<PreferencesResponse> {
-    return t.invoke<PreferencesResponse>('get_preferences');
-  }
-
-  async function bridgeSetPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_preferences', { prefs });
-  }
-
   // Return the adapter object
   return {
     capabilities: MOBILE_CAPABILITIES,
@@ -325,162 +89,35 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     ...session,
 
     torrents: {
-      getList: getTorrentList,
-
-      pause: pauseTorrents,
-
-      resume: resumeTorrents,
-
-      delete: deleteTorrents,
-
-      recheck: recheckTorrents,
-
-      reannounce: reannounceTorrents,
-
-      setForceStart,
-
-      setDownloadLimit: setTorrentDownloadLimit,
-
-      setUploadLimit: setTorrentUploadLimit,
-
-      setFilePriority,
-
-      getProperties: getTorrentProperties,
-
-      getTrackers: getTorrentTrackers,
-
+      ...common.torrents,
       getFiles: getTorrentFiles,
-
       addTorrent,
-
-      addTrackers,
-
-      editTracker,
-
-      removeTrackers,
-
       setCategory,
-
       addTags,
-
       removeTags,
-
-      setName: setTorrentName,
-
-      setLocation: setTorrentLocation,
-
-      increasePriority,
-
-      decreasePriority,
-
-      topPriority,
-
-      bottomPriority,
-
-      renameFile,
-
-      renameFolder,
-
-      getDownloadLimit: getTorrentDownloadLimit,
-
-      getUploadLimit: getTorrentUploadLimit,
-
-      syncTorrentPeers,
-
-      getWebSeeds: getTorrentWebseeds,
-
-      addWebSeeds: bridgeAddWebSeeds,
-
-      editWebSeed: bridgeEditWebSeed,
-
-      removeWebSeeds: bridgeRemoveWebSeeds,
-
-      async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
-      },
-
-      async setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_share_limits', { hashes, ratioLimit, seedingTimeLimit });
-      },
-
-      async setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_sequential_download', { hashes, value });
-      },
-
-      async setFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_first_last_piece_priority', { hashes, value });
-      },
-
-      async setSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_super_seeding', { hashes, value });
-      },
-
-      async exportTorrent(hash: string, savePath: string): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('export_torrent', { hash, savePath });
-      },
     },
 
-    // NOTE: getCookies/setCookies are NOT exposed under torrents.* on mobile.
-    // Canonical surface is transfer.* (desktop-aligned). Cookie management
-    // for torrent operations (addTorrent, etc.) uses the underlying
-    // Tauri commands directly in the torrent command implementations.
-    // Cookies are exposed under transfer.* instead.
-
-    // Canonical transfer namespace (desktop-aligned) — global speed limits and transfer info
     transfer: {
-      getInfo: getTransferInfo,
-
-      getSpeedLimitsMode,
-
-      toggleSpeedLimitsMode,
-
+      ...common.transfer,
       getDownloadLimit: getGlobalDownloadLimit,
-
       setDownloadLimit: setGlobalDownloadLimit,
-
       getUploadLimit: getGlobalUploadLimit,
-
       setUploadLimit: setGlobalUploadLimit,
-
-      banPeers,
-
-      getCookies,
-
-      setCookies,
     },
 
-    // Canonical categories namespace (desktop-aligned)
     categories: {
-      getCategories,
-
+      ...common.categories,
       createCategory,
-
-      editCategory,
-
-      removeCategories,
     },
 
-    // Canonical tags namespace (desktop-aligned)
     tags: {
-      getTags,
-
-      createTags,
-
-      deleteTags,
-
+      ...common.tags,
       addTorrentTags: addTags,
-
       removeTorrentTags: removeTags,
     },
 
     application: {
-      getDefaultSavePath,
-
-      shutdown,
-
-      getPreferences: bridgeGetPreferences,
-
-      setPreferences: bridgeSetPreferences,
+      ...common.application,
     },
 
     servers: {
