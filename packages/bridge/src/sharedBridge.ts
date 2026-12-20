@@ -34,23 +34,6 @@ import type {
 } from './types';
 
 // -----------------------------------------------------------------------------
-// Generic invoke factory
-// -----------------------------------------------------------------------------
-
-/** Creates a simple invoke wrapper bound to a transport. */
-export function makeInvoke<TArgs extends Record<string, unknown>, TResponse>(
-  t: Transport,
-  cmd: string
-): (args: TArgs) => Promise<TResponse> {
-  return (args: TArgs) => t.invoke<TResponse>(cmd, args);
-}
-
-/** Creates a no-args invoke wrapper. */
-export function makeInvokeNoArgs<TResponse>(t: Transport, cmd: string): () => Promise<TResponse> {
-  return () => t.invoke<TResponse>(cmd);
-}
-
-// -----------------------------------------------------------------------------
 // Session lifecycle helpers
 // These are ~100% identical between desktop and mobile.
 // Extract once; both adapters import and call with their transport.
