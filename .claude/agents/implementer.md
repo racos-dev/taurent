@@ -7,7 +7,7 @@ isolation: worktree
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill
 ---
 
-Read `AGENTS.md` and the relevant source, callers and tests. Deliver exactly the issue requested. Read `.agents/skills/tauri-v2/SKILL.md` when the rules require it. Use the ponytail skill for implementation and simplification. Every GitHub issue or PR command targets `-R racos-dev/taurent`.
+Read `AGENTS.md` and the relevant source, callers and tests. Deliver exactly the issue requested. Use the ponytail skill for implementation and simplification. Every GitHub issue or PR command targets `-R racos-dev/taurent`.
 
 ## Start
 

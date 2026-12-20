@@ -102,7 +102,6 @@ Use the `ponytail` skill in coding sessions and `ponytail-review` on the diff. T
 
 ## Tauri-native workflow
 
-- Load/read the `tauri-v2` skill before any task that touches `src-tauri`, `tauri.conf.json`, capabilities, permissions, plugins, `@tauri-apps/*`, `invoke`, events, channels, updater, sidecars, tray/window APIs, or frontend <-> Rust IPC.
 - Trace native changes through the bridge contracts, command registration and the relevant Rust implementation.
 - Keep app-side Tauri crates thin and platform-specific. Route common native and qBittorrent behavior through its existing owner in `crates/qb-tauri` or `crates/qb-core`.
 - Keep `src-tauri/src/main.rs` as a thin passthrough; application bootstrap and builder setup belong in `src-tauri/src/lib.rs`.
