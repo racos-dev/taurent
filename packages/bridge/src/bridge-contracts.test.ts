@@ -1507,4 +1507,30 @@ describe('bridge contract coverage', () => {
     // bridge boundary; see `packages/bridge/src/types.ts` `SyncMainData`.
     expect(snapshot.maindata.tags).toEqual(['tag-a', 'tag-b']);
   });
+
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ])('%s adapter composes shared session, server, RSS, logout and search helpers', async (_name, create) => {
+    const { transport, invoke } = createMockTransport();
+    const bridge = create(transport);
+
+    await bridge.sessionSwitchServer('s', 'n', 'u', 'user', 'pw');
+    await bridge.servers.sessionSwitchServerById('srv-2');
+    await bridge.servers.normalizeServerUrl({ url: 'a.b' });
+    await bridge.qBClient.setRssRule('r', { enabled: true } as never);
+    await bridge.qBClient.logout();
+    await bridge.qBClient.getSearchStatus();
+    await bridge.qBClient.getSearchResults(3);
+
+    expect(invoke.mock.calls).toEqual([
+      ['session_switch_server', { serverId: 's', serverName: 'n', serverUrl: 'u', serverUsername: 'user', serverPassword: 'pw' }],
+      ['session_switch_server_by_id', { serverId: 'srv-2' }],
+      ['normalize_server_url_cmd', { input: { url: 'a.b' } }],
+      ['set_rss_rule', { ruleName: 'r', ruleDef: JSON.stringify({ enabled: true }) }],
+      ['logout'],
+      ['get_search_status', { id: null }],
+      ['get_search_results', { id: 3, limit: null, offset: null }],
+    ]);
+  });
 });

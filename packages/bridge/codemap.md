@@ -43,7 +43,7 @@ packages/bridge/src/
 ## Design Patterns
 
 - **Transport abstraction**: `transport/transport.ts` defines the minimal `Transport` interface (`invoke` + `listen`). `transport/tauriTransport.ts` is the only runtime implementation; `@tauri-apps/api` usage is confined here.
-- **Factory + adapter**: `adapters/desktop.ts` and `adapters/mobile-tauri.ts` export bridge factories returning `DesktopBridge`/`MobileBridge`. They compose sub-bridges (torrents, transfer, servers, application, qBClient) as thin wrappers over `transport.invoke`.
+- **Factory + adapter**: `adapters/desktop.ts` and `adapters/mobile-tauri.ts` export bridge factories returning `DesktopBridge`/`MobileBridge`. They compose sub-bridges (torrents, transfer, servers, application, qBClient) as thin wrappers over `transport.invoke`. Session helpers are spread at the bridge root; `qBClient` spreads the `qb`, `sync` and `workspaceView` helpers; `servers` spreads the server helpers plus `session.sessionSwitchServerById`.
 - **Shared helper factories** (`sharedBridge.ts`): `createSessionHelpers`, `createServerHelpers`, `createQbClientHelpers`, and `createSyncHelpers` are used by both adapters. `probeEndpoint` normalizes try/catch → tri-state `ProbeResult`. `makeInvoke`/`makeInvokeNoArgs` provide generic invoke wrappers for shared helper composition.
 - **Session lifecycle at root**: Both `DesktopBridge` and `MobileBridge` extend `SessionLifecycleBridge` — session methods live at the root of the bridge object, not under a nested `session` property.
 - **Canonical vs compatibility**: Desktop uses direct `transport.invoke` calls (previously `cmd_*` prefixed, now unified unprefixed names); mobile uses unprefixed names. Both map to the same Tauri command names.
