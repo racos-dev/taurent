@@ -44,7 +44,7 @@ packages/web-core/src/
 │   ├── useTorrentTrackers.ts   # Torrent trackers query
 │   ├── useTorrentMutations.ts  # Torrent action mutations
 │   ├── useTrackerEntries.ts    # Tracker entry factory (derives from maindata)
-│   ├── useTransfer.ts          # Global transfer info query
+│   ├── useTransfer.ts          # Speed-mode toggle and peer ban/add mutations
 │   ├── useCategories.ts        # Category query hooks
 │   ├── useCategoryMutations.ts # Category CRUD mutations
 │   ├── useTags.ts              # Tag query hooks
