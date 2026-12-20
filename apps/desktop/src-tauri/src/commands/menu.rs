@@ -156,14 +156,14 @@ mod menu_handles {
     }
 
     pub(super) trait TextSettable: Send + Sync {
-        fn set_text(&self, text: &str);
+        fn set_text(&self, text: &str) -> tauri::Result<()>;
     }
 
     macro_rules! impl_text_settable {
         ($type:ident) => {
             impl<R: tauri::Runtime> TextSettable for $type<R> {
-                fn set_text(&self, text: &str) {
-                    let _ = $type::set_text(self, text);
+                fn set_text(&self, text: &str) -> tauri::Result<()> {
+                    $type::set_text(self, text)
                 }
             }
         };
@@ -226,11 +226,12 @@ mod menu_handles {
         }
     }
 
-    pub(super) fn apply_texts(labels: &[&str]) {
+    pub(super) fn apply_texts(labels: &[&str]) -> tauri::Result<()> {
         let items = text_handles().lock().unwrap_or_else(|e| e.into_inner());
         for (item, label) in items.iter().zip(labels) {
-            item.set_text(label);
+            item.set_text(label)?;
         }
+        Ok(())
     }
 }
 
@@ -607,7 +608,7 @@ pub fn apply_menu_state<R: tauri::Runtime>(_app: &AppHandle<R>, _state: &MenuSta
 }
 
 #[cfg(target_os = "macos")]
-pub fn apply_native_ui_labels(labels: &NativeUiLabels) {
+fn apply_native_ui_labels(labels: &NativeUiLabels) -> tauri::Result<()> {
     menu_handles::apply_texts(&[
         &labels.menu_about,
         &labels.menu_settings,
@@ -649,11 +650,8 @@ pub fn apply_native_ui_labels(labels: &NativeUiLabels) {
         &labels.menu_view,
         &labels.menu_tools,
         &labels.menu_help,
-    ]);
+    ])
 }
-
-#[cfg(not(target_os = "macos"))]
-pub fn apply_native_ui_labels(_labels: &NativeUiLabels) {}
 
 // ---------------------------------------------------------------------------
 // Event handling
@@ -785,9 +783,11 @@ pub fn sync_native_ui_labels(
     state: tauri::State<'_, NativeUiLabelsState>,
 ) -> Result<(), String> {
     state.replace(labels.clone());
-    apply_native_ui_labels(&labels);
-    if app.try_state::<crate::tray::TrayStateHandle>().is_some() {
-        crate::tray::apply_native_labels(&app, &labels);
+    #[cfg(target_os = "macos")]
+    apply_native_ui_labels(&labels).map_err(|_| "Failed to update native menu labels")?;
+    if let Some(tray) = app.try_state::<crate::tray::TrayStateHandle>() {
+        tray.apply_native_labels(&labels)
+            .map_err(|_| "Failed to update tray labels")?;
     }
     Ok(())
 }

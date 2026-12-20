@@ -179,7 +179,7 @@ impl TrayStateHandle {
         self.update_alt_speed_checked(state.alt_speed_active);
     }
 
-    pub fn apply_native_labels(&self, labels: &NativeUiLabels) {
+    pub fn apply_native_labels(&self, labels: &NativeUiLabels) -> tauri::Result<()> {
         let mut inner = self.inner.lock().unwrap();
         inner.show_label.clone_from(&labels.tray_show);
         inner.hide_label.clone_from(&labels.tray_hide);
@@ -189,20 +189,21 @@ impl TrayStateHandle {
             &labels.tray_show
         };
         if let Some(item) = inner.show_hide_item.get_mut().unwrap().as_ref() {
-            let _ = item.set_text(visibility);
+            item.set_text(visibility)?;
         }
         if let Some(item) = inner.add_torrent_item.get_mut().unwrap().as_ref() {
-            let _ = item.set_text(&labels.tray_add_torrent);
+            item.set_text(&labels.tray_add_torrent)?;
         }
         if let Some(item) = inner.alt_speed_item.get_mut().unwrap().as_ref() {
-            let _ = item.set_text(&labels.tray_alternative_speed);
+            item.set_text(&labels.tray_alternative_speed)?;
         }
         if let Some(item) = inner.global_speed_item.get_mut().unwrap().as_ref() {
-            let _ = item.set_text(&labels.tray_global_speed_limits);
+            item.set_text(&labels.tray_global_speed_limits)?;
         }
         if let Some(item) = inner.quit_item.get_mut().unwrap().as_ref() {
-            let _ = item.set_text(&labels.tray_quit);
+            item.set_text(&labels.tray_quit)?;
         }
+        Ok(())
     }
 }
 
@@ -446,12 +447,6 @@ pub fn update_tray_state(app_handle: &AppHandle, state: TrayMenuState, from_rend
     state_handle.set_state(state.clone(), from_renderer);
     // Update both dynamic items in-place (show/hide label + alt-speed checked state)
     state_handle.update_stored_item_states(&state);
-}
-
-pub fn apply_native_labels(app_handle: &AppHandle, labels: &NativeUiLabels) {
-    app_handle
-        .state::<TrayStateHandle>()
-        .apply_native_labels(labels);
 }
 
 /// Refresh the tray menu label after a visibility change.
