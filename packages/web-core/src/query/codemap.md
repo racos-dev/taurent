@@ -10,7 +10,7 @@ Core React Query infrastructure: query key factories, query scope definitions, i
 - `keys.ts` — Query key factories for all resources; exports `RESOURCE` constants and `TorrentListKeyParams`
 - `scope.ts` — `QueryScope` interface (serverId, sessionGeneration, isConnected) and `HydratedQueryScope`; `DEFAULT_STALE_TIME` = 60s
 - `invalidation.ts` — Invalidation helper functions for each resource type; mutations trigger sync-maindata refetch to avoid waiting for next poll interval
-- `optimistic-updates.ts` — Optimistic update helpers for preferences, torrents, and transfer info
+- `optimistic-updates.ts` — Optimistic update helpers for preferences
 - `query-client.ts` — QueryClient configuration with error logging, retry strategy, and stale/gc times; integrates with `protectedRequestHealth` for connected-server outage detection
 
 ## Design Patterns
@@ -20,7 +20,7 @@ Core React Query infrastructure: query key factories, query scope definitions, i
 - **Detail keys**: Torrent properties, trackers, files, peers use hash as detail identifier
 - **sync-maindata as primary source**: Torrent list, categories, and tags are read from accumulated maindata state; mutations trigger immediate sync refetch
 - **DEFAULT_STALE_TIME**: 60 seconds for categories/tags/preferences
-- **Optimistic updates**: Preferences use `createPreferencesOptimisticUpdate` for instant UI feedback; torrents use `createTorrentOptimisticUpdate`
+- **Optimistic updates**: Preferences use `createPreferencesOptimisticUpdate` for instant UI feedback
 - **Query client integration**: `createQueryClient()` wires `QueryCache.onError` to `reportProtectedFailure` and `onSuccess` to `reportProtectedSuccess`
 
 ## Flow
