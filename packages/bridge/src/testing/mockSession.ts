@@ -133,7 +133,9 @@ export function mergeMockServerUpdate(
 
 export function normalizeMockServerUrl(input: { url: string; defaultScheme?: string }): { normalized: string } {
   const scheme = input.defaultScheme ?? 'http';
-  const stripped = input.url.replace(/\/+$/, '').replace(/\/api\/v2\/?$/, '');
+  let end = input.url.length;
+  while (end > 0 && input.url[end - 1] === '/') end--;
+  const stripped = input.url.slice(0, end).replace(/\/api\/v2$/, '');
   return { normalized: /^[a-z]+:\/\//.test(stripped) ? stripped : `${scheme}://${stripped}` };
 }
 
