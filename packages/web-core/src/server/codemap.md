@@ -9,7 +9,7 @@ Headless server manager controller for CRUD operations on saved qBittorrent serv
 - `index.ts` — Barrel export
 - `controller.ts` — Main controller hook with full CRUD operations; defines `ServerBridgeInterface`, `toServer` converter, `SessionEventListenerFactory`; subscribes to `session-changed` to refresh server list on server switches (cross-window sync)
 - `useTestServerConnection.ts` — Hook for testing server connections with loading/error state
-- `ServerManagerContextType.ts` — `ServerManagerState` and `ServerManagerContextType` interface (extends state with CRUD + test/switch/refresh methods)
+- `ServerManagerContextType.ts` — type-only re-export of the canonical `ServerManagerState` and `ServerManagerContextType` from `@taurent/shared/types/server`; `ServerManagerController` extends the context type with `selectServer`
 
 ## Design Patterns
 
