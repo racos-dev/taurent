@@ -8,7 +8,7 @@ Reusable UI component library and screen bodies for qBittorrent desktop and mobi
 
 ```
 packages/web-ui/src/
-├── index.ts                    # Public barrel (263 lines) — all component + screen exports
+├── index.ts                    # Public barrel — all component + screen exports
 ├── codemap.md                  # This file
 ├── controlSizing/              # Cross-cutting density system for desktop/mobile control sizing
 │   ├── ControlDensityProvider.tsx  # React context provider + useControlDensity() hook
@@ -35,18 +35,15 @@ packages/web-ui/src/
 │   ├── codemap.md              # Component taxonomy and design patterns
 │   ├── primitives/             # Base controls (all density-aware via controlSizing)
 │   │   ├── Button/             # Button (variant: desktop|mobile, density-aware sizing)
-│   │   ├── Card/               # Card (variant, padding, radius)
 │   │   ├── Checkbox/           # Checkbox (density-aware touch target)
 │   │   ├── ContextMenu/        # ContextMenu + ContextMenuPanel + submenu (forwardRef)
 │   │   ├── Dropdown/           # DropdownPanel + useDropdownPanel hook
 │   │   ├── DropdownMenu/       # DropdownMenu with menu items
-│   │   ├── FormField/
 │   │   ├── IconButton/         # Icon-only button (variant, tone, active, loading)
 │   │   ├── Input/              # Input (variant: desktop|mobile, density-aware sizing)
 │   │   ├── NumberInput/
 │   │   ├── Pill/               # Inline tag/pill (tone prop)
 │   │   ├── ProgressBar/        # ProgressBar (variant, size)
-│   │   ├── SchemeToggle/       # Light/dark mode toggle
 │   │   ├── SearchBar/          # Search input wrapper (auto-focus, clear-on-empty)
 │   │   ├── Select/             # Select (density-aware trigger sizing)
 │   │   ├── TabBar/             # Tab navigation (density-aware item sizing)
@@ -54,8 +51,6 @@ packages/web-ui/src/
 │   ├── layout/                 # Layout primitives
 │   │   ├── ScreenHeader/
 │   │   ├── WorkspaceFrame/
-│   │   ├── CommandBar/         # CommandBar + CommandBarGroup
-│   │   ├── ContextRailSection/
 │   │   └── InspectorSection/
 │   ├── dialogs/                # Modal workflows
 │   │   ├── Dialog/             # Base Dialog
@@ -78,7 +73,6 @@ packages/web-ui/src/
 │   │   ├── FilterTrackerSection/
 │   │   └── Composer/
 │   ├── server-setup/           # Onboarding/connection flows
-│   │   ├── LoginForm/
 │   │   ├── AddServerForm/
 │   │   ├── AddTorrentScreenBody/
 │   │   ├── ServerConnectionFields/
@@ -90,25 +84,20 @@ packages/web-ui/src/
 │   │   ├── SettingsRow/
 │   │   ├── SettingsCard/
 │   │   ├── ThemeSettingsPanel/
-│   │   ├── TransferSettingsPanel/
-│   │   ├── QueueSettingsPanel/
 │   │   ├── RemoteSettingsPanel/
 │   │   └── ServerOverviewSettingsPanel/
 │   ├── shared/                 # Cross-domain helpers
 │   │   ├── StateCard/
 │   │   ├── StateSurface/
 │   │   ├── StatusPanel/
-│   │   ├── RemoteSectionContainer/
 │   │   ├── SettingToggle/
 │   │   ├── InfoRow/
 │   │   ├── SkeletonBlock/
 │   │   ├── Spinner/
 │   │   ├── RetryButton/
 │   │   ├── SurfaceList/
-│   │   ├── SurfaceListItem/
 │   │   ├── MetadataList/
 │   │   ├── MetadataRow/
-│   │   ├── MetricCard/
 │   │   ├── MutationErrorBanner/
 │   │   ├── Toast/              # Sonner-based toast system
 │   │   └── codemap.md
@@ -127,9 +116,9 @@ packages/web-ui/src/
 
 - **Domain grouping**: Components organized by purpose — `primitives`, `layout`, `dialogs`, `management`, `server-setup`, `settings`, `shared`, `torrents`.
 - **Control density system**: `controlSizing/` provides a cross-cutting `ControlDensity` context (`'desktop' | 'mobile'`) and static Tailwind class maps for every covered primitive. Desktop is the default (compact sizing); mobile opts in via `<ControlDensityProvider value="mobile">` at the app shell. All covered primitives call `useControlDensity()` to select appropriate sizing classes.
-- **Primitive-first composition**: Higher-level domains build on primitive controls (Button, Card, Input, IconButton, SearchBar, etc.) rather than reimplementing them.
+- **Primitive-first composition**: Higher-level domains build on primitive controls (Button, Input, IconButton, SearchBar, etc.) rather than reimplementing them.
 - **Screen bodies as presentation layer**: `src/screens/` exports `*ScreenBody` components that consume props from web-core screen controllers. Controllers are headless; bodies handle layout and presentation.
-- **Platform variants**: Selected primitives accept `variant: 'desktop' | 'mobile'` when platform layout diverges (Button, Card, Input, ProgressBar). Density-aware sizing supplements platform variants by adjusting touch targets, padding, and text sizes.
+- **Platform variants**: Selected primitives accept `variant: 'desktop' | 'mobile'` when platform layout diverges (Button, Input, ProgressBar). Density-aware sizing supplements platform variants by adjusting touch targets, padding, and text sizes.
 - **Public barrels**: Each leaf folder exposes `index.ts` and co-located `types.ts`. `src/index.ts` is the only package-level export surface.
 - **Tailwind CSS**: Uses semantic tokens (`bg-surface`, `text-text-primary`, etc.) from `@taurent/shared/theme`. No literal color classes.
 - **Controlled inputs**: All form components are fully controlled, accepting `value` + `onChange` props.

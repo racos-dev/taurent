@@ -23,7 +23,7 @@ These types are authoritative for serialisation/deserialisation boundaries and f
   - `CredentialStatus` — union: `stored | session_only | missing | unavailable | not_requested | unknown`.
   - `TestConnectionResult` — `{ success: boolean; error?: string }`.
   - `ServerManagerState` — `{ servers, currentServer, loading, error }`.
-  - `ServerManagerContextType` — state + async CRUD APIs: `addServer`, `removeServer`, `updateServer`, `updateServerCredentials`, `testServerConnection`, `testSavedServerConnection`, `refreshServers`, `switchServer`.
+  - `ServerManagerContextType` — state + async CRUD APIs: `addServer`, `removeServer`, `updateServer`, optional `updateServerCredentials`, `refreshServers`, `switchServer`. Canonical source; web-core re-exports it.
 
 - `auth.ts` — Authentication primitives (18 lines):
   - `LoginCredentials` — credentials input DTO (username, password, optional baseUrl).

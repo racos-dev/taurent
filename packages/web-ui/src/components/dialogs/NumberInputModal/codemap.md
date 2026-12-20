@@ -14,4 +14,4 @@ Always open. `onSubmit(parsedInt)` fires on confirm. `onCancel` dismisses. Optio
 
 ## Integration
 
-Used by `HomeScreenBody` (speed limit editing), `TransferSettingsPanel`, `QueueSettingsPanel`, and `RemoteSettingsPanel` for numeric preference editing.
+Used by `HomeScreenBody` (speed limit editing) and `RemoteSettingsPanel` for numeric preference editing.

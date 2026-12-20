@@ -14,4 +14,4 @@ Controlled via `value`/`onChange`. Step buttons modify the value and fire `onCha
 
 ## Integration
 
-Used by `NumberInputModal`, `TransferSettingsPanel`, `QueueSettingsPanel`, `RemoteSettingsPanel`, and `AddTorrentScreenBody` for numeric inputs.
+Used by `NumberInputModal`, `RemoteSettingsPanel`, and `AddTorrentScreenBody` for numeric inputs.

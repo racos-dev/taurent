@@ -14,4 +14,4 @@ Click calls `onPress`. No internal state.
 
 ## Integration
 
-Used by `TransferSettingsPanel`, `QueueSettingsPanel`, `RemoteSettingsPanel`, and `SettingsScreenBody` for mobile settings rows.
+Used by `RemoteSettingsPanel` and `SettingsScreenBody` for mobile settings rows.

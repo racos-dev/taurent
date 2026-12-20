@@ -4,7 +4,11 @@
 // server bridge implementations without duplicating request/response shapes.
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import type { Server } from '@taurent/shared/types/server';
+import type {
+  Server,
+  ServerManagerContextType,
+  ServerManagerState,
+} from '@taurent/shared/types/server';
 import type {
   SavedServerSummary,
   AddServerInput,
@@ -28,38 +32,8 @@ export interface ServerBridgeInterface {
   sessionSwitchServerById(serverId: string): Promise<number>;
 }
 
-export interface ServerManagerState {
-  servers: Server[];
-  currentServer: Server | null;
-  loading: boolean;
-  error: string | null;
-}
-
-export interface ServerManagerController extends ServerManagerState {
-  addServer: (
-    name: string,
-    url: string,
-    username: string,
-    password: string,
-    rememberPassword?: boolean,
-    apiKey?: string,
-  ) => Promise<Server>;
-  removeServer: (serverId: string) => Promise<void>;
+export interface ServerManagerController extends ServerManagerContextType {
   selectServer: (serverId: string) => Promise<void>;
-  updateServer: (
-    serverId: string,
-    updates: {
-      name?: string;
-      url?: string;
-      username?: string;
-      password?: string;
-      rememberPassword?: boolean;
-      apiKey?: string | null;
-    },
-  ) => Promise<void>;
-  updateServerCredentials?: (serverId: string, url: string, username: string, password: string) => Promise<void>;
-  refreshServers: () => Promise<void>;
-  switchServer: (serverId: string) => Promise<void>;
 }
 
 // Map SavedServerSummary (bridge DTO) to safe Server type (no password)
