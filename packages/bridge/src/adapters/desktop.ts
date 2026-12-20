@@ -52,8 +52,7 @@ import type { SyncTorrentPeers, TorrentWebseedsResponse } from '../types';
  * Creates a desktop bridge adapter with an optional injected transport.
  * If no transport is provided, uses the default Tauri transport.
  *
- * This factory pattern allows future web runtimes to inject a different
- * transport (e.g., fetch-based) without rewriting bridge logic.
+ * Injection lets tests pass a mock transport.
  */
 export function createDesktopBridge(transport?: Transport): DesktopBridge {
   const t = transport ?? createTauriTransport();
