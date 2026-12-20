@@ -1,0 +1,37 @@
+name: Implementation
+description: A bounded, independently verifiable Taurent change
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What to build
+      description: The outcome, affected platform and why it matters.
+    validations:
+      required: true
+  - type: input
+    id: context
+    attributes:
+      label: Repository context
+      description: Relevant source, documentation or existing feature.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable outcomes and the renderer, Rust or native checks needed to verify them.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Blocked by
+      description: Issues that must merge first. Also add them as native blocked-by relationships.
+  - type: dropdown
+    id: route
+    attributes:
+      label: Delivery
+      description: The owner adds the appropriate label after triage.
+      options:
+        - afk (agents may implement)
+        - hitl (requires owner action or real-device verification)
+    validations:
+      required: true
