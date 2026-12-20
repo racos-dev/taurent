@@ -20,13 +20,13 @@ Core shared React Query hooks for data fetching, mutations, and lightweight deri
   - `createTorrentDetailHooks.ts` — Creates `useTorrentProperties`/Trackers/Files/Peers/WebSeeds wired to BridgeAdapter with RID-based incremental peer sync and adaptive polling intervals
   - `createTrackerEntriesHook.ts` — Factory for tracker entries from maindata
   - `createServerStatisticsHook.ts` — Factory for server statistics from maindata server_state
-  - Hydrated variants for preferences, categories, and tags that wait until session state is ready
+  - Hydrated variant for preferences that waits until session state is ready
 
 ## Design Patterns
 
 - **Injected functions**: Hooks receive `queryFn`/`mutationFn` parameters instead of importing transport directly
 - **Scope-based keys**: Query keys include `serverId` + `sessionGeneration` for cache isolation and reconnect-safe invalidation
-- **Hydrated variants**: Some hooks expose `*Hydrated` guards so screens wait until session state is ready
+- **Hydrated variants**: `usePreferencesHydrated` guards so screens wait until session state is ready
 - **Automatic invalidation**: Mutations invalidate the relevant scoped queries on success
 - **Factory pattern**: Factory functions accept a BridgeAdapter and scopeProvider and return typed hook objects
 - **Layer boundary**: Screen controllers/models compose these hooks into feature-specific view models; hooks stay small and reusable

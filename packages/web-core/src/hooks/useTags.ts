@@ -7,7 +7,7 @@
 //   });
 
 import { useQuery } from '@tanstack/react-query';
-import type { QueryScope, HydratedQueryScope } from '../query/scope';
+import type { QueryScope } from '../query/scope';
 import { tagsKey } from '../query/keys';
 import { DEFAULT_STALE_TIME } from '../query/scope';
 
@@ -40,33 +40,6 @@ export function useTags({
     queryKey: tagsKey(scope),
     queryFn,
     enabled: isConnected && serverId !== null,
-    staleTime,
-  });
-
-  return {
-    tags: result.data,
-    isLoading: result.isLoading,
-    isError: result.isError,
-    error: result.error,
-    refetch: result.refetch,
-  };
-}
-
-export function useTagsHydrated({
-  scope,
-  queryFn,
-  staleTime = DEFAULT_STALE_TIME,
-}: {
-  scope: HydratedQueryScope;
-  queryFn: () => Promise<string[]>;
-  staleTime?: number;
-}): UseTagsResult {
-  const { isConnected, isHydrated, serverId } = scope;
-
-  const result = useQuery<string[], Error>({
-    queryKey: tagsKey(scope),
-    queryFn,
-    enabled: isConnected && isHydrated && serverId !== null,
     staleTime,
   });
 
