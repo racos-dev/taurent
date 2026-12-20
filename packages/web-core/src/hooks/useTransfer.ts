@@ -1,7 +1,7 @@
 // Shared transfer hooks — renderer-only, bridge-agnostic.
 //
-// These hooks own the React Query query/mutation lifecycle and invalidation
-// logic. They accept injected query/mutation functions so callers provide the
+// These hooks own the React Query mutation lifecycle and invalidation
+// logic. They accept injected mutation functions so callers provide the
 // bridge adapter at the call site.
 //
 //   const { toggleSpeedLimitsMode } = useToggleSpeedLimitsMode({
