@@ -1,15 +1,33 @@
 # Taurent — Agent Guide
 
-Taurent is a pnpm/Rust monorepo for Tauri-based qBittorrent clients. Keep future work aligned with the existing codemaps and strict frontend/native boundaries.
+Taurent is a pnpm/Rust monorepo for Tauri-based qBittorrent clients. Build the smallest complete change a single maintainer can carry. Preserve the existing architecture and platform behavior.
 
-## Required read order
+## Find the code
 
-1. Read `codemap.md` in the repo root before any task.
-2. Read the narrow codemap for the area you will touch:
-   - Apps: `apps/codemap.md`, then `apps/desktop/codemap.md` or `apps/mobile/codemap.md`.
-   - Shared TS packages: `packages/codemap.md`, then the relevant `packages/*/codemap.md`.
-   - Rust/native work: `crates/codemap.md`, then `crates/qb-core/codemap.md`, `crates/qb-tauri/codemap.md`, or the relevant `apps/*/src-tauri/codemap.md`.
-3. Then read this file for repo-wide rules and command reminders.
+Read this guide, then inspect the affected source, imports, callers and tests with `rg` and `rg --files`. The package ownership below is the architecture guide. Keep durable behavioral constraints here or beside their implementation. Avoid hand-maintained directory inventories.
+
+## Before writing code
+
+Read the affected implementation and its callers. Trace the behavior from the UI through the bridge to Rust when relevant. Take the first answer that fully meets the requirement.
+
+1. Does this code need to exist for the current requirement? Delete unnecessary code and skip speculative features.
+2. Is the behavior already implemented here? Find and reuse the canonical function, type, component, hook, query, command or test helper.
+3. Can the standard library, React, CSS, Tauri, Rust or an existing dependency do it directly?
+4. Only then write new code. Keep the implementation and the number of files it touches as small as correctness permits.
+
+Use the `ponytail` skill in coding sessions and `ponytail-review` on the diff. These repository rules apply even when a harness lacks the plugin. Review correctness and security separately from simplification.
+
+## Coding rules
+
+- **One owner per behavior.** Fix the root cause in its existing owner and check all callers. Keep one implementation of domain rules, query keys, invalidation, capability decisions and session state. Extend the existing feature module before creating another implementation elsewhere.
+- **No abstraction before a second use.** A new shared helper, interface, trait, factory or generic needs at least two real consumers of the same behavior or a required architectural boundary. A private function may isolate a meaningful operation when it improves readability. Avoid forwarding wrappers, providers for hypothetical platforms, configuration for constants and layers that merely rename existing APIs.
+- **Keep related code together.** Put a feature's private helpers, types and view logic alongside its implementation. Use the existing domain folder and public API. Extract code when it has a clear responsibility or real reuse. Avoid new catch-all utility modules, barrels for private files and splitting code solely to meet a file-size target.
+- **Plain TypeScript and Rust.** Prefer direct functions, concrete types and straightforward control flow. Use React and Rust standard facilities before custom frameworks. Keep names descriptive and public surfaces small. Add a dependency only when existing facilities cannot meet the need simply, and explain its purpose in the PR.
+- **Use the existing UI system.** Reuse the shared primitives, domain components, semantic tokens and interaction patterns. For an actual shared behavior, improve the existing component or hook once. Retain the platform-specific presentation where desktop and mobile interactions differ. Avoid one-off copies of established controls and generic component props that have no consumer.
+- **One source of truth.** Use React Query for server-backed query state, the existing session/sync stores for live data, and local React state for interaction state. Derive values from their source. Avoid mirrored stores, effects that copy derived state, duplicate polling, ad-hoc invalidation and extra caches. Keep existing session scope and live-sync performance guarantees.
+- **One supported code path.** Reuse the existing transport, capability checks and error handling. Add retries, fallbacks, memoization or caching only for a documented requirement, observed failure or measured bottleneck. Use bounded recovery where a network operation needs it. Avoid parallel legacy paths and guessed future compatibility.
+- **Delete when replacing.** Remove superseded code, exports, branches and configuration when their last consumer goes away. Keep in-scope cleanup part of the change. Record a deliberate shortcut with a `ponytail:` comment naming the real limit and when to revisit it. Avoid unrelated migrations or refactors.
+- **Small checks for real behavior.** Use existing test suites and fixtures. For non-trivial behavior, add or extend the smallest runnable regression check that exercises the affected path and fails if the behavior breaks. A trivial edit needs no new test. Before review, ask what code can be removed or replaced with an existing facility, and resolve concrete complexity findings in scope.
 
 ## Toolchain and workspace facts
 
@@ -57,29 +75,36 @@ Taurent is a pnpm/Rust monorepo for Tauri-based qBittorrent clients. Keep future
 ## Architecture that changes where code belongs
 
 - Layering is strict: `apps/*` -> `@taurent/web-core` + `@taurent/web-ui` -> `@taurent/bridge` -> Rust crates.
-- Default new shared logic to `packages/shared`, `packages/web-core`, or `packages/web-ui`; keep `apps/*` thin and platform-specific.
-- `packages/shared` owns canonical domain types, schemas, utilities, theme tokens, icon primitives, and small stores.
+- Locate the existing owner first. Common frontend behavior belongs in the relevant shared package when both apps consume it or it defines a canonical frontend contract. Keep single-app presentation and platform glue in that app. Keep private helpers in their owning module until actual reuse warrants extraction.
+- `packages/shared` owns canonical frontend domain types, schemas, pure utilities in their domain, theme tokens, icon primitives and genuinely shared small stores.
 - `packages/web-core` owns session lifecycle, QueryClient factory/scoping, shared hooks, screen controllers, feature capability probing, and invalidation.
 - `packages/web-ui` owns reusable UI primitives, domain components, dialogs, layout components, and screen bodies. Keep it presentational.
 - `packages/bridge` owns frontend/native contracts, transport, adapters, logging, and the Tauri API dependency point.
-- Rust owns qBittorrent HTTP/auth/session behavior, DTO validation/normalization, synchronization, persistence, filesystem/network/native-platform behavior, and Tauri command implementations when that logic is not purely UI.
-- TypeScript/React owns rendering, visual state, route composition, interactions, and presentation view models.
+- `crates/qb-core` owns qBittorrent HTTP, auth, domain rules, wire validation/normalization, capability resolution and Tauri-independent logic. `crates/qb-tauri` owns shared Tauri commands, managed state, persistence, live-sync orchestration and platform integration. App native crates own their platform-specific wiring.
+- TypeScript/React owns rendering, visual state, route composition, interactions and presentation view models. Validate qBittorrent responses at the Rust DTO boundary. Keep frontend form validation and typed IPC contracts, and avoid reimplementing native domain rules in TypeScript.
 
-## Frontend boundaries
+## Frontend and session invariants
 
 - `packages/shared`, `packages/web-core`, and `packages/web-ui` must never import `@tauri-apps/*`.
 - Route native work through `@taurent/bridge` contracts/adapters or app-specific platform glue.
 - `packages/web-core` should stay headless: no UI rendering and no concrete platform imports.
 - `packages/web-ui` should not own data fetching, routing, session lifecycle, or platform behavior.
-- Apps create a single React Query client at the app shell level; do not introduce extra `QueryClient` instances.
-- Both apps initialize `setupTauriLogging()` before importing/rendering `App`; preserve that bootstrap order.
-- Renderer/backend version coupling is allowed: the React renderer ships with the Rust backend. Do not add backward-compatible IPC guards, fallback paths, or migration logic for older renderers unless explicitly requested.
+- Apps create a single React Query client at the app shell level. Scope server-backed queries by server ID and session generation. Reuse shared event-driven invalidation.
+- Both apps initialize `setupTauriLogging()` before importing/rendering `App`. Preserve that bootstrap order and the backend-owned live-sync event and snapshot recovery paths.
+- The renderer ships with its Rust backend. Change both sides of IPC contracts together. Older-renderer compatibility paths require an explicit request. Preserve support for the documented qBittorrent versions through the existing capability source.
+
+## Never simplify away
+
+- Validate untrusted data at its owning boundary. Keep typed command results, actionable errors, authentication and TLS behavior, scoped session state and native permission checks. Never swallow a failure or report success for a failed operation.
+- Preserve cancellation, concurrency and session-generation checks, optimistic rollback and synchronization guarantees. Use the existing mechanisms for stale responses, disconnects, server switches and mutations that can fail partway.
+- Preserve safe file operations and destructive-action confirmation. Keep credentials, cookies, tracker secrets, signing material and sensitive paths out of logs, errors and committed fixtures.
+- Keep accessibility, keyboard focus, touch targets, desktop/mobile behavior and supported qBittorrent versions. Test the relevant failure path and use native/device verification when the behavior depends on it. Renderer mocks exercise rendering and interaction only.
 
 ## Tauri-native workflow
 
 - Load/read the `tauri-v2` skill before any task that touches `src-tauri`, `tauri.conf.json`, capabilities, permissions, plugins, `@tauri-apps/*`, `invoke`, events, channels, updater, sidecars, tray/window APIs, or frontend <-> Rust IPC.
-- For Tauri-heavy work, also read the relevant codemap first: `apps/desktop/src-tauri/codemap.md`, `apps/mobile/src-tauri/codemap.md`, `crates/qb-tauri/codemap.md`, or `packages/bridge/codemap.md`.
-- Keep app-side Tauri crates thin and platform-specific; prefer shared native/domain logic in `crates/qb-tauri` or `crates/qb-core`.
+- Trace native changes through the bridge contracts, command registration and the relevant Rust implementation.
+- Keep app-side Tauri crates thin and platform-specific. Route common native and qBittorrent behavior through its existing owner in `crates/qb-tauri` or `crates/qb-core`.
 - Keep `src-tauri/src/main.rs` as a thin passthrough; application bootstrap and builder setup belong in `src-tauri/src/lib.rs`.
 - Register every Tauri command in `tauri::generate_handler![...]`; if the frontend invokes it, it must be wired there.
 - Add or update capability permissions before using core APIs or plugins; Tauri v2 denies by default.
@@ -127,6 +152,15 @@ export type IconSize = keyof typeof ICON_SIZES;
 The `Icon` component accepts `iconSize?: IconSize`. Direct Lucide usage should reference `ICON_SIZES` constants rather than magic numbers.
 
 
-## Repository map
+## Agent delivery
 
-The full repository map is `codemap.md` in the project root. Use it to understand architecture, entry points, directory responsibilities, and data flow before making changes. For deep work, read the nearest folder-level `codemap.md` as well.
+Taurent uses the issue-driven build workflow in `.claude/`. See [docs/delivery.md](docs/delivery.md) for setup, issue labels and workflow operation. These rules apply to autonomous delivery of GitHub issues. Interactive requests from the owner may authorize work directly.
+
+- GitHub issues define the scope and observable acceptance criteria. Read the issue and comments, this guide, the relevant source and the documentation the issue references. Reuse existing code and platform features before adding code. Keep the diff small and run a simplification pass before review.
+- Ready issues carry `afk`, have no `hitl`, `in-progress`, `stuck`, `proposed` or `epic` label, and all native GitHub blockers are closed. Codex is the default implementer for Taurent. An explicit `implementer:claude` or `implementer:codex` label wins.
+- Build each issue in an isolated worktree on `<implementer>/issue-<N>-<slug>` from current `origin/main`. Continue an existing issue PR on its branch. Do not start overlapping changes in parallel. Use `-R racos-dev/taurent` for GitHub issue and PR commands and explicit repository paths for `gh api`.
+- Always run `pnpm ci:local` and `git diff --check` before publishing. For frontend changes, run the affected app builds (`pnpm desktop:build`, `pnpm mobile:build`) and renderer E2E suites for changed interactions. For native, IPC or capability-source changes, also run `pnpm ci:rust` and affected frontend checks. Verify each issue criterion directly. Renderer E2E uses mocks. Record any required native/device checks separately. Use an unused `PLAYWRIGHT_PORT` and `CI=1` for each renderer run in a worktree.
+- Publish issue PRs using `.github/pull_request_template.md` with `Closes #<N>`, acceptance evidence, checks, screenshots for visible changes, and checks or platforms that could not be verified. Report unavailable verification accurately.
+- An independent reviewer approves a specific commit after the relevant checks pass. The merger requires the approved head, current base, and all PR CI and Code Security checks green. A changed head requires fresh review. Merge via squash with the reviewed SHA precondition.
+- A live build workflow authorizes commits, issue/PR updates and pushes to its own issue branches and gated merges. Interactive sessions commit or push only when asked. No direct pushes to main or force pushes. Releases, signing credentials, real-device requirements and scope decisions requiring the owner are `hitl` work.
+- Agents working an issue leave `.claude/`, `.agents/`, `AGENTS.md` and `CLAUDE.md` to the owner. Never commit or print passwords, cookies, private tracker URLs, signing material or other secrets. Cleanup removes only idle, clean Claude worktrees and preserves their branches.
