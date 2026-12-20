@@ -1,6 +1,7 @@
 import { useQBClient, useMaindataSelector } from '../../connection';
 import { useUIStore } from '@taurent/shared/stores';
-import { useTorrentWorkspaceSummaryController, useToggleSpeedLimitsMode } from '../../hooks';
+import { useTorrentWorkspaceSummaryController } from '@taurent/web-core/screens';
+import { useToggleSpeedLimitsMode } from '../../hooks';
 import { formatSpeed, formatBytes, cn, TorrentConnectionStatus } from '@taurent/shared';
 import { openTransferLimitDialogWindow } from '../../windows/dialogs/transferLimitDialogWindow';
 import { Gauge } from '@taurent/shared';
