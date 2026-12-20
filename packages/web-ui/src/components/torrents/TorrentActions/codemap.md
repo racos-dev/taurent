@@ -15,8 +15,7 @@ Provides reusable action UI primitives (`ActionButton`, `ActionChip`, `TorrentAc
   - `buildHashListAction()` — generic builder for hash-list mutations (pause, resume, recheck, reannounce, priority changes). Handles pending labels and batch-gating.
   - `buildPrimaryBatchActions()` — builds the Resume/Pause/Delete trio for batch selection bar.
   - `buildSecondaryBatchActions()` — builds the scrollable chips row: recheck, reannounce, DL/UL limit, category, tags, queue up/down.
-  - `buildDetailActions()` — builds single-torrent action set for the detail screen (pause/resume, delete, force start, recheck, reannounce).
-- **Decoupling** — `model.ts` defines minimal mutation shapes (`HashListMutation`, `DeleteMutation`, `SpeedLimitMutation`, `ForceStartMutation`, `CategoryMutation`, `TagsMutation`) without importing from web-core, preventing dependency cycles.
+- **Decoupling** — `model.ts` defines minimal mutation shapes (`HashListMutation`, `DeleteMutation`, `SpeedLimitMutation`, `CategoryMutation`, `TagsMutation`) without importing from web-core, preventing dependency cycles.
 
 ## Flow
 

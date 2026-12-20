@@ -228,12 +228,6 @@ pub fn create_session_state() -> SessionStateHandle {
 }
 
 #[tauri::command]
-pub fn get_session_state(state: State<'_, SessionStateHandle>) -> SessionState {
-    let session = state.lock().unwrap();
-    session.get_state().clone()
-}
-
-#[tauri::command]
 pub fn get_session_status(state: State<'_, SessionStateHandle>) -> SessionStatus {
     let session = state.lock().unwrap();
     session.get_state().status
@@ -243,129 +237,6 @@ pub fn get_session_status(state: State<'_, SessionStateHandle>) -> SessionStatus
 pub fn get_session_generation(state: State<'_, SessionStateHandle>) -> u64 {
     let session = state.lock().unwrap();
     session.get_state().session_generation
-}
-
-#[tauri::command]
-pub async fn session_connect(
-    state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
-    server_id: String,
-    server_name: String,
-    server_url: String,
-    server_username: String,
-    server_password: String,
-    api_key: Option<String>,
-) -> Result<u64, String> {
-    let mut identity = ServerIdentity {
-        id: server_id.clone(),
-        name: server_name,
-        url: server_url.clone(),
-        username: server_username.clone(),
-        password: server_password.clone(),
-        api_key: api_key.clone(),
-    };
-
-    let generation = {
-        let mut session = state.lock().unwrap();
-        session.set_connecting(identity.clone())
-    };
-
-    emit_session_changed(
-        &app,
-        generation,
-        Some(server_id.clone()),
-        SessionStatus::Connecting,
-        None,
-    );
-
-    let (parsed_url, allow_http_fallback) = parse_login_url(&server_url)?;
-    let login_result = qbittorrent_login(
-        &parsed_url,
-        allow_http_fallback,
-        api_key.as_deref(),
-        &server_username,
-        &server_password,
-    )
-    .await;
-
-    match login_result {
-        Ok((client, sid_cookie, authenticated_base_url)) => {
-            identity.url = authenticated_base_url.clone();
-            let app_version =
-                match load_app_version(&client, &authenticated_base_url, &sid_cookie, &server_id)
-                    .await
-                {
-                    Ok(app_version) => app_version,
-                    Err(error_message) => {
-                        let mut session = state.lock().unwrap();
-                        let generation = session.set_error(error_message.clone());
-                        emit_session_changed(
-                            &app,
-                            generation,
-                            Some(server_id),
-                            SessionStatus::Error,
-                            Some(error_message),
-                        );
-                        return Ok(generation);
-                    }
-                };
-
-            let (api_version, capabilities) = match load_resolved_capabilities(
-                &client,
-                &authenticated_base_url,
-                &sid_cookie,
-                &server_id,
-                &app_version,
-            )
-            .await
-            {
-                Ok(result) => result,
-                Err(error_message) => {
-                    let mut session = state.lock().unwrap();
-                    let generation = session.set_error(error_message.clone());
-                    emit_session_changed(
-                        &app,
-                        generation,
-                        Some(server_id),
-                        SessionStatus::Error,
-                        Some(error_message),
-                    );
-                    return Ok(generation);
-                }
-            };
-
-            let supports_pause_resume = capabilities.supports_pause_resume;
-
-            let mut session = state.lock().unwrap();
-            let generation = session.connect(identity, client, sid_cookie, supports_pause_resume);
-            session.set_resolved_capabilities(api_version, app_version.clone(), capabilities);
-            emit_session_changed(
-                &app,
-                generation,
-                session
-                    .get_state()
-                    .server
-                    .as_ref()
-                    .map(|server| server.id.clone()),
-                session.get_state().status,
-                session.get_state().last_error.clone(),
-            );
-            Ok(generation)
-        }
-        Err(error) => {
-            let error_message = error.to_string();
-            let mut session = state.lock().unwrap();
-            let generation = session.set_error(error_message.clone());
-            emit_session_changed(
-                &app,
-                generation,
-                Some(server_id),
-                SessionStatus::Error,
-                Some(error_message.clone()),
-            );
-            Err(error_message)
-        }
-    }
 }
 
 /// Connect to a server by ID, loading credentials from the Rust server repository.
@@ -939,12 +810,6 @@ pub fn session_clear_error(
 }
 
 #[tauri::command]
-pub fn session_teardown(state: State<'_, SessionStateHandle>) -> Result<u64, String> {
-    let mut session = state.lock().unwrap();
-    Ok(session.teardown())
-}
-
-#[tauri::command]
 pub fn session_set_connecting(
     state: State<'_, SessionStateHandle>,
     app: tauri::AppHandle,
@@ -1125,80 +990,4 @@ pub fn emit_operation_failed(
 pub fn get_session_snapshot(state: State<'_, SessionStateHandle>) -> SessionSnapshot {
     let session = state.lock().unwrap();
     SessionSnapshot::from(session.get_state())
-}
-
-#[tauri::command]
-pub fn bootstrap_session(state: State<'_, SessionStateHandle>) -> Result<SessionSnapshot, String> {
-    let session = state.lock().unwrap();
-    Ok(SessionSnapshot::from(session.get_state()))
-}
-
-#[tauri::command]
-pub fn get_bootstrap_contract() -> BootstrapContract {
-    BootstrapContract {
-        events: vec![
-            EventContract {
-                name: "session-changed".to_string(),
-                payload_type: "SessionChangedEvent".to_string(),
-                description: "Emitted when session state changes (connect, disconnect, error)"
-                    .to_string(),
-            },
-            EventContract {
-                name: "active-server-changed".to_string(),
-                payload_type: "ActiveServerChangedEvent".to_string(),
-                description: "Emitted when the active server changes".to_string(),
-            },
-            EventContract {
-                name: "resource-invalidated".to_string(),
-                payload_type: "ResourceInvalidatedEvent".to_string(),
-                description:
-                    "Emitted when a resource (torrents, categories, etc.) should be invalidated"
-                        .to_string(),
-            },
-            EventContract {
-                name: "operation-failed".to_string(),
-                payload_type: "OperationFailedEvent".to_string(),
-                description: "Emitted when an operation fails".to_string(),
-            },
-            EventContract {
-                name: "settings-saved".to_string(),
-                payload_type: "null".to_string(),
-                description: "DEPRECATED: Use resource-invalidated with 'preferences' resource"
-                    .to_string(),
-            },
-        ],
-        commands: vec![
-            CommandContract {
-                name: "get_session_snapshot".to_string(),
-                description: "Returns current session state snapshot for late-opening windows"
-                    .to_string(),
-                response_type: "SessionSnapshot".to_string(),
-            },
-            CommandContract {
-                name: "bootstrap_session".to_string(),
-                description: "Alias for get_session_snapshot for semantic clarity".to_string(),
-                response_type: "SessionSnapshot".to_string(),
-            },
-        ],
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EventContract {
-    pub name: String,
-    pub payload_type: String,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CommandContract {
-    pub name: String,
-    pub description: String,
-    pub response_type: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BootstrapContract {
-    pub events: Vec<EventContract>,
-    pub commands: Vec<CommandContract>,
 }

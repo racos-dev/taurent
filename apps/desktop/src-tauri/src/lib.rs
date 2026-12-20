@@ -640,10 +640,8 @@ pub fn run() {
         // codeql[rust/hard-coded-cryptographic-value] Tauri's handler macro emits command
         // metadata, including parameter names like "password"; no credential value is hard-coded.
         .invoke_handler(tauri::generate_handler![
-            qb_tauri::session::get_session_state,
             qb_tauri::session::get_session_status,
             qb_tauri::session::get_session_generation,
-            qb_tauri::session::session_connect,
             qb_tauri::session::session_connect_by_id,
             qb_tauri::session::session_switch_server_by_id,
             qb_tauri::session::session_disconnect,
@@ -652,11 +650,8 @@ pub fn run() {
             qb_tauri::session::session_switch_server,
             qb_tauri::session::session_set_error,
             qb_tauri::session::session_clear_error,
-            qb_tauri::session::session_teardown,
             qb_tauri::session::session_set_connecting,
             qb_tauri::session::get_session_snapshot,
-            qb_tauri::session::bootstrap_session,
-            qb_tauri::session::get_bootstrap_contract,
             servers::list_servers,
             servers::get_active_server,
             servers::add_server,
@@ -716,9 +711,6 @@ pub fn run() {
             tags::remove_torrent_tags,
             preferences::get_preferences,
             preferences::set_preferences,
-            preferences::get_version,
-            preferences::get_webapi_version,
-            preferences::get_build_info,
             preferences::get_default_save_path,
             preferences::shutdown_server,
             torrents::add_trackers,
