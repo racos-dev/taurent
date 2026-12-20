@@ -46,6 +46,9 @@ jobs:
       - name: Script tests
         run: pnpm test:scripts
 
+      - name: Localization audit
+        run: pnpm i18n:audit:ci
+
       - name: Lint
         run: pnpm lint
 
