@@ -1,15 +1,15 @@
 // Mock Tauri transport for VITE_AUTOMATION=1 browser automation.
-// Stubs all transport functions and listener factories imported by desktop code
+// Stubs all transport functions and listener factories imported by desktop and mobile code
 // from `@taurent/bridge/transport/tauri`.
-import type { Transport } from '@taurent/bridge/transport/transport';
-import type { UnlistenFn } from '@taurent/bridge/transport/transport';
+import type { Transport } from '../transport/transport';
+import type { UnlistenFn } from '../transport/transport';
 import type {
   OperationFailedEvent,
   ResourceInvalidatedEvent,
   SessionChangedEvent,
   ThemeChangedEvent,
-} from '@taurent/bridge/events';
-import type { MaindataSyncChangedEvent, WorkspaceView } from '@taurent/bridge/types';
+} from '../events';
+import type { MaindataSyncChangedEvent, WorkspaceView } from '../types';
 
 // ─── DnD Kit headless suppression ──────────────────────────────────────────
 //
@@ -68,7 +68,7 @@ function noopTransport(): Transport {
 
 export const createTauriTransport = noopTransport;
 
-export type { UnlistenFn as TauriUnlistenFn } from '@taurent/bridge/transport/transport';
+export type { UnlistenFn as TauriUnlistenFn } from '../transport/transport';
 
 const sessionListeners = new Set<(event: SessionChangedEvent) => void>();
 const resourceInvalidatedListeners = new Set<(event: ResourceInvalidatedEvent) => void>();

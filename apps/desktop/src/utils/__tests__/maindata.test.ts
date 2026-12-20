@@ -3,7 +3,7 @@ import { mergeMaindata } from '@taurent/shared/utils/maindata';
 import {
   createFullMaindataDelta,
   createMaindataState,
-} from '../../testing/fixtures/torrent';
+} from '@taurent/bridge/testing/fixtures/torrent';
 
 describe('mergeMaindata', () => {
   describe('full update', () => {

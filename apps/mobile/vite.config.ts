@@ -38,7 +38,7 @@ export default defineConfig({
       const automationAliases: Array<{ find: string; replacement: string }> = process.env.VITE_AUTOMATION === '1'
         ? [
             { find: '@taurent/bridge/adapters/mobile-tauri', replacement: path.resolve(__dirname, './src/testing/mockMobileBridge.ts') },
-            { find: '@taurent/bridge/transport/tauri', replacement: path.resolve(__dirname, './src/testing/mockTauriTransport.ts') },
+            { find: '@taurent/bridge/transport/tauri', replacement: path.resolve(__dirname, '../../packages/bridge/src/testing/mockTauriTransport.ts') },
             { find: '@taurent/bridge/logging', replacement: path.resolve(__dirname, './src/testing/mockTauriLogging.ts') },
             { find: '@tauri-apps/plugin-dialog', replacement: path.resolve(__dirname, './src/testing/mockTauriPluginDialog.ts') },
             { find: '@tauri-apps/plugin-store', replacement: path.resolve(__dirname, './src/testing/mockTauriPluginStore.ts') },

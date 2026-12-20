@@ -1,6 +1,5 @@
 // Deterministic torrent/maindata fixture factory for tests.
 // All fields required by the Torrent type are populated.
-// Copied from apps/desktop/src/testing/fixtures/torrent.ts.
 
 import type {
   Torrent,

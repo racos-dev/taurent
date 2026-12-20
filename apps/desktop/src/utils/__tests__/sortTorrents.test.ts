@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sortTorrents } from '@taurent/shared/utils/sortTorrents';
-import { createTorrent, createTorrentList } from '../../testing/fixtures/torrent';
+import { createTorrent, createTorrentList } from '@taurent/bridge/testing/fixtures/torrent';
 import type { Torrent } from '@taurent/shared/types/qbittorrent';
 
 describe('sortTorrents', () => {

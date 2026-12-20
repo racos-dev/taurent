@@ -15,7 +15,7 @@ import { act } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { useState, useEffect, useRef } from 'react';
 import { useLiveTorrentList } from './useLiveTorrentList';
-import { createMaindataState } from '../../testing/fixtures/torrent';
+import { createMaindataState } from '@taurent/bridge/testing/fixtures/torrent';
 import type { MaindataState, Torrent } from '@taurent/shared/types/qbittorrent';
 
 // ─── External store mock ──────────────────────────────────────────────────────
