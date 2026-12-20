@@ -1,21 +1,4 @@
 export {
-  type PreferenceKey,
-  type PreferenceValueType,
-  type PreferenceValidator,
-  type RemoteSettingMetadata,
-  REMOTE_SETTINGS_METADATA,
-  getRemoteSettingMetadata,
-  isRemoteOnlySetting,
-  validatePreferenceValue,
-  DESKTOP_LOCAL_SETTINGS,
-  type DesktopLocalSetting,
-  isDesktopLocalSetting,
-  MOBILE_ONLY_SETTINGS,
-  type MobileOnlySetting,
-  isMobileOnlySetting,
-} from './remoteSettings';
-
-export {
   type RemoteSettingsSectionKey,
   type RemoteSettingsField,
   type RemoteSettingsSectionDefinition,

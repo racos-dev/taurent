@@ -7,7 +7,7 @@ Platform-agnostic shared library for the Taurent workspace. Serves as the canoni
 - **API surface**: barrel re-exports of types, runtime schemas, utilities, constants, theme helpers, platform interfaces, icon components, and lightweight UI primitives consumed by desktop, mobile, and web-core packages.
 - **Domain contracts**: authoritative TypeScript DTOs mirroring qBittorrent Web API payloads (Torrent, Preferences, SyncMainData, etc.) and local application state shapes (Server, Auth, ServerManager).
 - **Reusable primitives**: pure utilities (formatters, validators, domain derivation helpers, error normalization, FormData builders), lightweight Zustand stores, theme registry/resolver, and small shared React components (Icon, StatusBadge).
-- **Settings metadata**: full registry of qBittorrent remote preferences with validation, display labels, help text, and mobile-desktop parity mapping.
+- **Settings metadata**: remote settings section definitions plus conversion and dirty-state helpers.
 
 This package deliberately contains no platform-specific side-effects (no `@tauri-apps/*` imports). Platform integrations implement adapters that consume the abstractions defined here.
 
@@ -16,7 +16,7 @@ This package deliberately contains no platform-specific side-effects (no `@tauri
 - **Barrel export pattern**: `src/index.ts` is the single public entry-point re-exporting the principal modules consumed by other packages.
 - **Type-first contracts**: Types under `src/types/*` are DTOs and Context shapes used as compile-time contracts for stores and adapters.
 - **Schema-based runtime validation**: Zod schemas under `src/schemas/*` provide compatibility/parity parsing and shape the typed model that consumers rely on. They are no longer the primary network-response boundary: `qb-core::dto` is the canonical Rust-owned validator for the migrated DTO families (categories, tags, `sync_torrent_peers`), and remaining schemas (torrent list, maindata, properties, trackers, files, search, RSS) are retained as compatibility/test artifacts for the renderer fallback path and unit tests. `utils/validation.ts` wraps `safeParse` and produces structured diagnostics.
-- **Metadata-driven settings**: All remote settings defined as constant objects with full metadata (label, helpText, validation, min/max, selectOptions, visibleWhen predicates).
+- **Metadata-driven settings**: All remote settings defined as constant objects with full metadata (label, description, group, selectOptions, visibleWhen).
 - **Minimal shared stores**: Zustand stores expose typed state + action APIs; they intentionally avoid consumer-specific selectors — derived selectors and side-effects are composed by consumers.
 - **Pure functional derivation**: `deriveTrackerEntries`, `deriveFilteredAndSortedTorrents`, `deriveSidebarFacetCounts` produce deterministic results from torrent lists without side-effects.
 - **Builder pattern**: `FormDataBuilder` in `utils/formBuilders.ts` uses a fluent API for multipart payloads.
@@ -52,7 +52,7 @@ This package deliberately contains no platform-specific side-effects (no `@tauri
 - **Schemas**: `qbittorrent.ts`, `addTorrent.ts`
 - **Theme**: `tokens.ts`, `registry.ts`, `resolver.ts`, `helpers.ts`, `types.ts`, `accent.ts`, `background.ts`, `backgroundRuntime.ts`, `motion.ts`
 - **Server domain**: `server/` (types, validation, ID generation)
-- **Settings**: `remoteSettings.ts`, `remoteSettingsSections.ts`, `parityMap.ts`, `remoteSettingsHelpers.ts`
+- **Settings**: `remoteSettingsSections.ts`, `remoteSettingsHelpers.ts`
 - **Icons**: `icons/` (lucide re-exports, custom SVGs, icon map, sizes)
 - **Components**: `Icon/`, `StatusBadge/`
 - **Constants**: `constants/connection.ts`
