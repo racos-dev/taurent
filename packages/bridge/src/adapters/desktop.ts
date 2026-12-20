@@ -389,69 +389,37 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     },
 
     torrents: {
-      async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
-        return cmdGetTorrentList(params);
-      },
+      getList: cmdGetTorrentList,
 
-      async pause(hashes: string[]): Promise<OperationResponse> {
-        return cmdPauseTorrents(hashes);
-      },
+      pause: cmdPauseTorrents,
 
-      async resume(hashes: string[]): Promise<OperationResponse> {
-        return cmdResumeTorrents(hashes);
-      },
+      resume: cmdResumeTorrents,
 
-      async delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-        return cmdDeleteTorrents(hashes, deleteFiles);
-      },
+      delete: cmdDeleteTorrents,
 
-      async recheck(hashes: string[]): Promise<OperationResponse> {
-        return cmdRecheckTorrents(hashes);
-      },
+      recheck: cmdRecheckTorrents,
 
-      async reannounce(hashes: string[]): Promise<OperationResponse> {
-        return cmdReannounceTorrents(hashes);
-      },
+      reannounce: cmdReannounceTorrents,
 
-      async setForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return cmdSetForceStart(hashes, value);
-      },
+      setForceStart: cmdSetForceStart,
 
-      async setCategory(hashes: string[], category: string): Promise<OperationResponse> {
-        return cmdSetTorrentCategory(hashes, category);
-      },
+      setCategory: cmdSetTorrentCategory,
 
-      async setName(hash: string, name: string): Promise<OperationResponse> {
-        return cmdSetTorrentName(hash, name);
-      },
+      setName: cmdSetTorrentName,
 
-      async setLocation(hashes: string[], location: string): Promise<OperationResponse> {
-        return cmdSetTorrentLocation(hashes, location);
-      },
+      setLocation: cmdSetTorrentLocation,
 
-      async increasePriority(hashes: string[]): Promise<OperationResponse> {
-        return cmdIncreasePriority(hashes);
-      },
+      increasePriority: cmdIncreasePriority,
 
-      async decreasePriority(hashes: string[]): Promise<OperationResponse> {
-        return cmdDecreasePriority(hashes);
-      },
+      decreasePriority: cmdDecreasePriority,
 
-      async topPriority(hashes: string[]): Promise<OperationResponse> {
-        return cmdTopPriority(hashes);
-      },
+      topPriority: cmdTopPriority,
 
-      async bottomPriority(hashes: string[]): Promise<OperationResponse> {
-        return cmdBottomPriority(hashes);
-      },
+      bottomPriority: cmdBottomPriority,
 
-      async addTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return cmdAddTorrentTags(hashes, tags);
-      },
+      addTags: cmdAddTorrentTags,
 
-      async removeTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return cmdRemoveTorrentTags(hashes, tags);
-      },
+      removeTags: cmdRemoveTorrentTags,
 
       // Desktop Tauri returns typed { properties } / { trackers } / { files }
       // envelopes — unwrap to expose the plain typed detail payload to consumers.
@@ -488,197 +456,105 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
         }
       },
 
-      async addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
-        return cmdAddTorrent(options);
-      },
+      addTorrent: cmdAddTorrent,
 
-      async setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return cmdSetTorrentDownloadLimit(hashes, limit);
-      },
+      setDownloadLimit: cmdSetTorrentDownloadLimit,
 
-      async setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-        return cmdSetTorrentUploadLimit(hashes, limit);
-      },
+      setUploadLimit: cmdSetTorrentUploadLimit,
 
-      async setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
-        return cmdSetFilePriority(hash, ids, priority);
-      },
+      setFilePriority: cmdSetFilePriority,
 
-      async addTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return cmdAddTrackers(hash, urls);
-      },
+      addTrackers: cmdAddTrackers,
 
-      async editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return cmdEditTracker(hash, origUrl, newUrl);
-      },
+      editTracker: cmdEditTracker,
 
-      async removeTrackers(hash: string, urls: string): Promise<OperationResponse> {
-        return cmdRemoveTrackers(hash, urls);
-      },
+      removeTrackers: cmdRemoveTrackers,
 
-      async getWebSeeds(hash: string): Promise<TorrentWebseedsResponse> {
-        return cmdGetTorrentWebseeds(hash);
-      },
+      getWebSeeds: cmdGetTorrentWebseeds,
 
-      async addWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return cmdAddWebSeeds(hash, urls);
-      },
+      addWebSeeds: cmdAddWebSeeds,
 
-      async editWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-        return cmdEditWebSeed(hash, origUrl, newUrl);
-      },
+      editWebSeed: cmdEditWebSeed,
 
-      async removeWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-        return cmdRemoveWebSeeds(hash, urls);
-      },
+      removeWebSeeds: cmdRemoveWebSeeds,
 
-      async renameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return cmdRenameFile(hash, oldPath, newPath);
-      },
+      renameFile: cmdRenameFile,
 
-      async renameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-        return cmdRenameFolder(hash, oldPath, newPath);
-      },
+      renameFolder: cmdRenameFolder,
 
-      async getDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
-        return cmdGetTorrentDownloadLimit(hashes);
-      },
+      getDownloadLimit: cmdGetTorrentDownloadLimit,
 
-      async getUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
-        return cmdGetTorrentUploadLimit(hashes);
-      },
+      getUploadLimit: cmdGetTorrentUploadLimit,
 
-      async syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
-        return cmdSyncTorrentPeers(hash, rid);
-      },
+      syncTorrentPeers: cmdSyncTorrentPeers,
 
-      async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
-        return cmdSetAutoManagement(hashes, enable);
-      },
+      setAutoManagement: cmdSetAutoManagement,
 
-      async setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse> {
-        return cmdSetShareLimits(hashes, ratioLimit, seedingTimeLimit);
-      },
+      setShareLimits: cmdSetShareLimits,
 
-      async setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return cmdSetSequentialDownload(hashes, value);
-      },
+      setSequentialDownload: cmdSetSequentialDownload,
 
-      async setFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return cmdSetFirstLastPiecePriority(hashes, value);
-      },
+      setFirstLastPiecePriority: cmdSetFirstLastPiecePriority,
 
-      async setSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse> {
-        return cmdSetSuperSeeding(hashes, value);
-      },
+      setSuperSeeding: cmdSetSuperSeeding,
 
-      async exportTorrent(hash: string, savePath: string): Promise<OperationResponse> {
-        return cmdExportTorrent(hash, savePath);
-      },
+      exportTorrent: cmdExportTorrent,
 
-      async addPeers(hashes: string[], peers: string[]): Promise<OperationResponse> {
-        return cmdAddPeers(hashes, peers);
-      },
+      addPeers: cmdAddPeers,
     },
 
     transfer: {
-      async getInfo(): Promise<TransferInfoResponse> {
-        return cmdGetTransferInfo();
-      },
+      getInfo: cmdGetTransferInfo,
 
-      async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
-        return cmdGetSpeedLimitsMode();
-      },
+      getSpeedLimitsMode: cmdGetSpeedLimitsMode,
 
-      async toggleSpeedLimitsMode(): Promise<OperationResponse> {
-        return cmdToggleSpeedLimitsMode();
-      },
+      toggleSpeedLimitsMode: cmdToggleSpeedLimitsMode,
 
-      async getDownloadLimit(): Promise<DownloadLimitResponse> {
-        return cmdGetDownloadLimit();
-      },
+      getDownloadLimit: cmdGetDownloadLimit,
 
-      async setDownloadLimit(limit: number): Promise<OperationResponse> {
-        return cmdSetDownloadLimit(limit);
-      },
+      setDownloadLimit: cmdSetDownloadLimit,
 
-      async getUploadLimit(): Promise<UploadLimitResponse> {
-        return cmdGetUploadLimit();
-      },
+      getUploadLimit: cmdGetUploadLimit,
 
-      async setUploadLimit(limit: number): Promise<OperationResponse> {
-        return cmdSetUploadLimit(limit);
-      },
+      setUploadLimit: cmdSetUploadLimit,
 
-      async banPeers(peers: string[]): Promise<OperationResponse> {
-        return cmdBanPeers(peers);
-      },
+      banPeers: cmdBanPeers,
 
-      async getCookies(): Promise<unknown> {
-        return cmdGetCookies();
-      },
+      getCookies: cmdGetCookies,
 
-      async setCookies(url: string, cookies: string): Promise<OperationResponse> {
-        return cmdSetCookies(url, cookies);
-      },
+      setCookies: cmdSetCookies,
     },
 
     categories: {
-      async getCategories(): Promise<CategoriesResponse> {
-        return cmdGetCategories();
-      },
+      getCategories: cmdGetCategories,
 
-      async createCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return cmdCreateCategory(category, savePath);
-      },
+      createCategory: cmdCreateCategory,
 
-      async editCategory(category: string, savePath: string): Promise<OperationResponse> {
-        return cmdEditCategory(category, savePath);
-      },
+      editCategory: cmdEditCategory,
 
-      async removeCategories(categories: string[]): Promise<OperationResponse> {
-        return cmdRemoveCategories(categories);
-      },
+      removeCategories: cmdRemoveCategories,
     },
 
     tags: {
-      async getTags(): Promise<TagsResponse> {
-        return cmdGetTags();
-      },
+      getTags: cmdGetTags,
 
-      async createTags(tags: string[]): Promise<OperationResponse> {
-        return cmdCreateTags(tags);
-      },
+      createTags: cmdCreateTags,
 
-      async deleteTags(tags: string[]): Promise<OperationResponse> {
-        return cmdDeleteTags(tags);
-      },
+      deleteTags: cmdDeleteTags,
 
-      async addTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return cmdAddTorrentTags(hashes, tags);
-      },
+      addTorrentTags: cmdAddTorrentTags,
 
-      async removeTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-        return cmdRemoveTorrentTags(hashes, tags);
-      },
+      removeTorrentTags: cmdRemoveTorrentTags,
     },
 
     application: {
-      async getPreferences(): Promise<PreferencesResponse> {
-        return cmdGetPreferences();
-      },
+      getPreferences: cmdGetPreferences,
 
-      async setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
-        return cmdSetPreferences(prefs);
-      },
+      setPreferences: cmdSetPreferences,
 
-      async getDefaultSavePath(): Promise<DefaultSavePathResponse> {
-        return cmdGetDefaultSavePath();
-      },
+      getDefaultSavePath: cmdGetDefaultSavePath,
 
-      async shutdown(): Promise<OperationResponse> {
-        return cmdShutdownServer();
-      },
+      shutdown: cmdShutdownServer,
     },
 
     qBClient: {
