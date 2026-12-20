@@ -1518,6 +1518,13 @@ describe('bridge contract coverage', () => {
     await bridge.sessionSwitchServer('s', 'n', 'u', 'user', 'pw');
     await bridge.servers.sessionSwitchServerById('srv-2');
     await bridge.servers.normalizeServerUrl({ url: 'a.b' });
+    const input = { name: 'n' } as never;
+    await bridge.servers.listServers();
+    await bridge.servers.getActiveServer();
+    await bridge.servers.addServer(input);
+    await bridge.servers.updateServer(input);
+    await bridge.servers.removeServer('srv-3');
+    await bridge.servers.selectServer('srv-4');
     await bridge.qBClient.setRssRule('r', { enabled: true } as never);
     await bridge.qBClient.logout();
     await bridge.qBClient.getSearchStatus();
@@ -1527,6 +1534,12 @@ describe('bridge contract coverage', () => {
       ['session_switch_server', { serverId: 's', serverName: 'n', serverUrl: 'u', serverUsername: 'user', serverPassword: 'pw' }],
       ['session_switch_server_by_id', { serverId: 'srv-2' }],
       ['normalize_server_url_cmd', { input: { url: 'a.b' } }],
+      ['list_servers'],
+      ['get_active_server'],
+      ['add_server', { input }],
+      ['update_server', { input }],
+      ['remove_server', { serverId: 'srv-3' }],
+      ['select_server', { serverId: 'srv-4' }],
       ['set_rss_rule', { ruleName: 'r', ruleDef: JSON.stringify({ enabled: true }) }],
       ['logout'],
       ['get_search_status', { id: null }],
