@@ -116,16 +116,11 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
       removeTorrentTags: removeTags,
     },
 
-    application: {
-      ...common.application,
-    },
+    application: common.application,
 
     servers: {
       ...servers,
       sessionSwitchServerById: session.sessionSwitchServerById,
-      async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
-        return t.invoke('normalize_server_url_cmd', { input });
-      },
     },
 
     qBClient: {

@@ -337,6 +337,10 @@ export function createServerHelpers(t: Transport) {
     return t.invoke<void>('select_server', { serverId });
   }
 
+  async function normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
+    return t.invoke<{ normalized: string }>('normalize_server_url_cmd', { input });
+  }
+
   return {
     listServers,
     getActiveServer,
@@ -344,6 +348,7 @@ export function createServerHelpers(t: Transport) {
     updateServer,
     removeServer,
     selectServer,
+    normalizeServerUrl,
   };
 }
 

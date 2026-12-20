@@ -178,9 +178,7 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
       removeTorrentTags: cmdRemoveTorrentTags,
     },
 
-    application: {
-      ...common.application,
-    },
+    application: common.application,
 
     qBClient: {
       ...qb,
@@ -243,9 +241,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     servers: {
       ...servers,
       sessionSwitchServerById: session.sessionSwitchServerById,
-      async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
-        return t.invoke('normalize_server_url_cmd', { input });
-      },
     },
   };
 }
