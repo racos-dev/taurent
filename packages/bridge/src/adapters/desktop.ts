@@ -18,35 +18,23 @@ export type {
 } from '../contracts/interfaces';
 import type {
   OperationResponse,
-  TorrentListResponse,
-  TorrentListParams,
-  TorrentPropertiesResponse,
-  TorrentTrackersResponse,
   TorrentFilesResponse,
-  TorrentPropertiesEnvelope,
-  TorrentTrackersEnvelope,
   TorrentFilesEnvelope,
   AddTorrentOptions,
-  PreferencesResponse,
-  CategoriesResponse,
-  TagsResponse,
-  TransferInfoResponse,
-  SpeedLimitsModeResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
-  DefaultSavePathResponse,
   PathMapping,
 } from '../types';
-import type { Preferences } from '@taurent/shared/types/qbittorrent';
 import { DESKTOP_CAPABILITIES } from '../contracts/capabilities';
 import {
+  createCommonCommandHelpers,
   createSessionHelpers,
   createServerHelpers,
   createQbClientHelpers,
   createSyncHelpers,
   createWorkspaceViewHelpers,
+  toNativeAddTorrentOptions,
 } from '../sharedBridge';
-import type { SyncTorrentPeers, TorrentWebseedsResponse } from '../types';
 
 /**
  * Creates a desktop bridge adapter with an optional injected transport.
@@ -58,78 +46,15 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
   const t = transport ?? createTauriTransport();
 
   // Shared helpers
+  const common = createCommonCommandHelpers(t);
   const session = createSessionHelpers(t);
   const servers = createServerHelpers(t);
   const qb = createQbClientHelpers(t);
   const sync = createSyncHelpers(t);
   const workspaceView = createWorkspaceViewHelpers(t);
 
-  // Torrent commands (cmd_* prefixed)
-  async function cmdGetTorrentList(params?: TorrentListParams): Promise<TorrentListResponse> {
-    return t.invoke<TorrentListResponse>('get_torrent_list', {
-      query: {
-        filter: params?.filter ?? null,
-        category: params?.category ?? null,
-        tag: params?.tag ?? null,
-        sort: params?.sort ?? null,
-        reverse: params?.reverse ?? null,
-        limit: params?.limit ?? null,
-        offset: params?.offset ?? null,
-        hashes: params?.hashes ?? null,
-      },
-    });
-  }
-
-  async function cmdPauseTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('pause_torrents', { hashes });
-  }
-
-  async function cmdResumeTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('resume_torrents', { hashes });
-  }
-
-  async function cmdDeleteTorrents(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('delete_torrents', { hashes, deleteFiles });
-  }
-
-  async function cmdRecheckTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('recheck_torrents', { hashes });
-  }
-
-  async function cmdReannounceTorrents(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('reannounce_torrents', { hashes });
-  }
-
-  async function cmdSetForceStart(hashes: string[], value: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_force_start', { hashes, value });
-  }
-
   async function cmdSetTorrentCategory(hashes: string[], category: string): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('set_torrent_category', { hashes, category });
-  }
-
-  async function cmdSetTorrentName(hash: string, name: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_name', { hash, name });
-  }
-
-  async function cmdSetTorrentLocation(hashes: string[], location: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_location', { hashes, location });
-  }
-
-  async function cmdIncreasePriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('increase_priority', { hashes });
-  }
-
-  async function cmdDecreasePriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('decrease_priority', { hashes });
-  }
-
-  async function cmdTopPriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('top_priority', { hashes });
-  }
-
-  async function cmdBottomPriority(hashes: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('bottom_priority', { hashes });
   }
 
   async function cmdAddTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
@@ -140,147 +65,18 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     return t.invoke<OperationResponse>('remove_torrent_tags', { hashes, tags });
   }
 
-  async function cmdAddTrackers(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_trackers', { hash, urls });
-  }
-
-  async function cmdEditTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_tracker', { hash, origUrl, newUrl });
-  }
-
-  async function cmdRemoveTrackers(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_trackers', { hash, urls });
-  }
-
-  async function cmdSetTorrentDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_download_limit', { hashes, limit });
-  }
-
-  async function cmdSetTorrentUploadLimit(hashes: string[], limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_upload_limit', { hashes, limit });
-  }
-
-  async function cmdSetFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_file_priority', { hash, ids, priority });
-  }
-
-  // torrent-detail commands — Rust returns a typed session envelope; the
-  // adapter unwraps it below to expose the plain payload to consumers.
-  async function cmdGetTorrentProperties(hash: string): Promise<TorrentPropertiesEnvelope> {
-    return t.invoke<TorrentPropertiesEnvelope>('get_torrent_properties', { hash });
-  }
-
-  async function cmdGetTorrentTrackers(hash: string): Promise<TorrentTrackersEnvelope> {
-    return t.invoke<TorrentTrackersEnvelope>('get_torrent_trackers', { hash });
-  }
-
   async function cmdGetTorrentFiles(hash: string): Promise<TorrentFilesEnvelope> {
     return t.invoke<TorrentFilesEnvelope>('get_torrent_files', { hash });
   }
 
   async function cmdAddTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('add_torrent_options', {
-      options: {
-        urls: options.urls,
-        torrent_files: options.torrentFiles,
-        delete_source_files_after_add: options.deleteSourceFilesAfterAdd,
-        savepath: options.savepath,
-        category: options.category,
-        tags: options.tags,
-        skip_checking: options.skip_checking,
-        paused: options.paused,
-        root_folder: options.root_folder,
-        sequential_download: options.sequential_download,
-        rename: options.rename,
-        up_limit: options.up_limit,
-        dl_limit: options.dl_limit,
-        auto_tmm: options.auto_tmm,
-        first_last_piece_prio: options.first_last_piece_prio,
-        content_layout: options.content_layout,
-        stop_condition: options.stop_condition,
-        add_to_top: options.add_to_top,
-      },
+      options: toNativeAddTorrentOptions(options),
     });
-  }
-
-  async function cmdRenameFile(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('rename_file', { hash, oldPath, newPath });
-  }
-
-  async function cmdRenameFolder(hash: string, oldPath: string, newPath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('rename_folder', { hash, oldPath, newPath });
-  }
-
-  async function cmdGetTorrentDownloadLimit(hashes: string[]): Promise<DownloadLimitResponse> {
-    return t.invoke<DownloadLimitResponse>('get_torrent_download_limit', { hashes });
-  }
-
-  async function cmdGetTorrentUploadLimit(hashes: string[]): Promise<UploadLimitResponse> {
-    return t.invoke<UploadLimitResponse>('get_torrent_upload_limit', { hashes });
-  }
-
-  async function cmdSyncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers> {
-    // Rust (qb_core::parse_sync_torrent_peers) owns the validation boundary; the raw
-    // response shape is returned directly. Retain SyncTorrentPeersSchema in
-    // @taurent/shared as a compatibility/parity artifact — it is not invoked here.
-    return t.invoke<SyncTorrentPeers>('sync_torrent_peers', { hash, rid: rid ?? null });
-  }
-
-  async function cmdGetTorrentWebseeds(hash: string): Promise<TorrentWebseedsResponse> {
-    return t.invoke<TorrentWebseedsResponse>('get_torrent_webseeds', { hash });
-  }
-
-  async function cmdAddWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_webseeds', { hash, urls });
-  }
-
-  async function cmdEditWebSeed(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_webseed', { hash, origUrl, newUrl });
-  }
-
-  async function cmdRemoveWebSeeds(hash: string, urls: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_webseeds', { hash, urls });
-  }
-
-  async function cmdSetAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
-  }
-
-  async function cmdSetShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_share_limits', { hashes, ratioLimit, seedingTimeLimit });
-  }
-
-  async function cmdSetSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_sequential_download', { hashes, value });
-  }
-
-  async function cmdSetFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_first_last_piece_priority', { hashes, value });
-  }
-
-  async function cmdSetSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_super_seeding', { hashes, value });
-  }
-
-  async function cmdExportTorrent(hash: string, savePath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('export_torrent', { hash, savePath });
   }
 
   async function cmdAddPeers(hashes: string[], peers: string[]): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('add_peers', { hashes, peers });
-  }
-
-  // Transfer commands
-  async function cmdGetTransferInfo(): Promise<TransferInfoResponse> {
-    return t.invoke('get_transfer_info');
-  }
-
-  async function cmdGetSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
-    return t.invoke('get_speed_limits_mode');
-  }
-
-  async function cmdToggleSpeedLimitsMode(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('toggle_speed_limits_mode');
   }
 
   async function cmdGetDownloadLimit(): Promise<DownloadLimitResponse> {
@@ -299,63 +95,8 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     return t.invoke<OperationResponse>('set_upload_limit', { limit });
   }
 
-  async function cmdBanPeers(peers: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('ban_peers', { peers });
-  }
-
-  async function cmdGetCookies(): Promise<unknown> {
-    return t.invoke('get_cookies');
-  }
-
-  async function cmdSetCookies(url: string, cookies: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_cookies', { url, cookies });
-  }
-
-  // Category commands
-  async function cmdGetCategories(): Promise<CategoriesResponse> {
-    return t.invoke('get_categories');
-  }
-
   async function cmdCreateCategory(category: string, savePath: string): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('create_category', { category, savePath });
-  }
-
-  async function cmdEditCategory(category: string, savePath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('edit_category', { category, savePath });
-  }
-
-  async function cmdRemoveCategories(categories: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_categories', { categories });
-  }
-
-  // Tag commands
-  async function cmdGetTags(): Promise<TagsResponse> {
-    return t.invoke('get_tags');
-  }
-
-  async function cmdCreateTags(tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('create_tags', { tags });
-  }
-
-  async function cmdDeleteTags(tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('delete_tags', { tags });
-  }
-
-  // Application commands
-  async function cmdGetPreferences(): Promise<PreferencesResponse> {
-    return t.invoke('get_preferences');
-  }
-
-  async function cmdSetPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_preferences', { prefs });
-  }
-
-  async function cmdGetDefaultSavePath(): Promise<DefaultSavePathResponse> {
-    return t.invoke('get_default_save_path');
-  }
-
-  async function cmdShutdownServer(): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('shutdown_server');
   }
 
   async function getPathMappings(serverId: string): Promise<PathMapping[]> {
@@ -388,50 +129,10 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     },
 
     torrents: {
-      getList: cmdGetTorrentList,
-
-      pause: cmdPauseTorrents,
-
-      resume: cmdResumeTorrents,
-
-      delete: cmdDeleteTorrents,
-
-      recheck: cmdRecheckTorrents,
-
-      reannounce: cmdReannounceTorrents,
-
-      setForceStart: cmdSetForceStart,
-
+      ...common.torrents,
       setCategory: cmdSetTorrentCategory,
-
-      setName: cmdSetTorrentName,
-
-      setLocation: cmdSetTorrentLocation,
-
-      increasePriority: cmdIncreasePriority,
-
-      decreasePriority: cmdDecreasePriority,
-
-      topPriority: cmdTopPriority,
-
-      bottomPriority: cmdBottomPriority,
-
       addTags: cmdAddTorrentTags,
-
       removeTags: cmdRemoveTorrentTags,
-
-      // Desktop Tauri returns typed { properties } / { trackers } / { files }
-      // envelopes — unwrap to expose the plain typed detail payload to consumers.
-      async getProperties(hash: string): Promise<TorrentPropertiesResponse> {
-        const response = await cmdGetTorrentProperties(hash);
-        return response.properties;
-      },
-
-      async getTrackers(hash: string): Promise<TorrentTrackersResponse> {
-        const response = await cmdGetTorrentTrackers(hash);
-        return response.trackers;
-      },
-
       async getFiles(hash: string): Promise<TorrentFilesResponse> {
         try {
           const response = await cmdGetTorrentFiles(hash);
@@ -454,107 +155,30 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
           throw err;
         }
       },
-
       addTorrent: cmdAddTorrent,
-
-      setDownloadLimit: cmdSetTorrentDownloadLimit,
-
-      setUploadLimit: cmdSetTorrentUploadLimit,
-
-      setFilePriority: cmdSetFilePriority,
-
-      addTrackers: cmdAddTrackers,
-
-      editTracker: cmdEditTracker,
-
-      removeTrackers: cmdRemoveTrackers,
-
-      getWebSeeds: cmdGetTorrentWebseeds,
-
-      addWebSeeds: cmdAddWebSeeds,
-
-      editWebSeed: cmdEditWebSeed,
-
-      removeWebSeeds: cmdRemoveWebSeeds,
-
-      renameFile: cmdRenameFile,
-
-      renameFolder: cmdRenameFolder,
-
-      getDownloadLimit: cmdGetTorrentDownloadLimit,
-
-      getUploadLimit: cmdGetTorrentUploadLimit,
-
-      syncTorrentPeers: cmdSyncTorrentPeers,
-
-      setAutoManagement: cmdSetAutoManagement,
-
-      setShareLimits: cmdSetShareLimits,
-
-      setSequentialDownload: cmdSetSequentialDownload,
-
-      setFirstLastPiecePriority: cmdSetFirstLastPiecePriority,
-
-      setSuperSeeding: cmdSetSuperSeeding,
-
-      exportTorrent: cmdExportTorrent,
-
       addPeers: cmdAddPeers,
     },
 
     transfer: {
-      getInfo: cmdGetTransferInfo,
-
-      getSpeedLimitsMode: cmdGetSpeedLimitsMode,
-
-      toggleSpeedLimitsMode: cmdToggleSpeedLimitsMode,
-
+      ...common.transfer,
       getDownloadLimit: cmdGetDownloadLimit,
-
       setDownloadLimit: cmdSetDownloadLimit,
-
       getUploadLimit: cmdGetUploadLimit,
-
       setUploadLimit: cmdSetUploadLimit,
-
-      banPeers: cmdBanPeers,
-
-      getCookies: cmdGetCookies,
-
-      setCookies: cmdSetCookies,
     },
 
     categories: {
-      getCategories: cmdGetCategories,
-
+      ...common.categories,
       createCategory: cmdCreateCategory,
-
-      editCategory: cmdEditCategory,
-
-      removeCategories: cmdRemoveCategories,
     },
 
     tags: {
-      getTags: cmdGetTags,
-
-      createTags: cmdCreateTags,
-
-      deleteTags: cmdDeleteTags,
-
+      ...common.tags,
       addTorrentTags: cmdAddTorrentTags,
-
       removeTorrentTags: cmdRemoveTorrentTags,
     },
 
-    application: {
-      getPreferences: cmdGetPreferences,
-
-      setPreferences: cmdSetPreferences,
-
-      getDefaultSavePath: cmdGetDefaultSavePath,
-
-      shutdown: cmdShutdownServer,
-    },
+    application: common.application,
 
     qBClient: {
       ...qb,
@@ -617,9 +241,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     servers: {
       ...servers,
       sessionSwitchServerById: session.sessionSwitchServerById,
-      async normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }> {
-        return t.invoke('normalize_server_url_cmd', { input });
-      },
     },
   };
 }
