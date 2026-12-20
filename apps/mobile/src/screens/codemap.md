@@ -48,7 +48,7 @@ All screen-level route components for the mobile app. Each screen is a thin "she
 - **@taurent/bridge/adapters/mobile-tauri** — `BridgeAdapter` for direct adapter wiring in screens not covered by mobile hooks. Search, RSS, Settings, and TorrentDetail screens use dedicated hooks from `../hooks` instead.
 - **../hooks/** — `useSearchScreen`, `useRssScreen`, `useTorrentDetailMutations`, `useRemoteShutdownMutation` — mobile-only bridge assembly hooks that wrap `BridgeAdapter` method calls and expose typed mutation objects. Route screens import these instead of `BridgeAdapter` directly.
 - **../connection/** — `useQBClient`, `useMaindataState`, `useServerManager`.
-- **../hooks/** — `useTorrents`, `useTorrentActions`, `useSelection`, `useSortPreference`, `useFilterState`, `useCategories`, `useTags`, `usePreferences`, `useTrackerEntries`, `useTorrentDetails`, `useAddTorrent`.
+- **../hooks/** — `useTorrents`, `useTorrentActions`, `useSelection`, `useSortPreference`, `useCategories`, `useTags`, `usePreferences`, `useTrackerEntries`, `useTorrentDetails`, `useAddTorrent`.
 - **../ui/mobileScreenLayout** — `mobileScreenRootClassName`, `mobileScreenContentClassName`, `mobileScreenHeaderInnerClassName`, `mobileCenteredStateClassName` — layout helpers used by all screens for safe-area-aware padding and width constraints.
 - **../ui/Icon** — Mobile `Icon` component for header and filter icons.
 - **../platform** — `pickTorrentFiles` for the AddTorrentScreen file picker.

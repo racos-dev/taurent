@@ -45,7 +45,6 @@ apps/mobile/src/
 │   ├── useRemoteShutdown.ts   # Remote shutdown mutation
 │   ├── useSortPreference.ts   # Persisted sort via @tauri-apps/plugin-store
 │   ├── useSelection.ts        # Set-based torrent selection
-│   ├── useFilterState.ts      # URL-synced filter state
 │   ├── useSearchScreen.ts     # Mobile search screen model hook
 │   ├── useRssScreen.ts        # Mobile RSS screen model hook
 │   └── useTrackerEntries.ts   # Tracker entry derivation

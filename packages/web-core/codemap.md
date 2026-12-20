@@ -53,7 +53,6 @@ packages/web-core/src/
 │   ├── usePreferencesMutations.ts  # Preferences mutation hooks
 │   ├── useSettings.ts          # Settings composition hooks
 │   ├── useFiltersFormState.ts  # Filter form state management
-│   ├── useFilterSummary.ts     # Filter summary derivation
 │   ├── useRssMutations.ts      # RSS mutation hooks
 │   ├── useServerStatistics.ts  # Server statistics factory (derives from maindata server_state)
 │   ├── useShutdown.ts          # Server shutdown mutation
