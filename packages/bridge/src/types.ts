@@ -213,16 +213,6 @@ export interface UpdateServerInput {
   remember_password?: boolean;
 }
 
-export interface ServerCredentialsInput {
-  username: string;
-  password: string;
-  /**
-   * Optional qBittorrent API key. Mirrors the Rust `ServerCredentialsInput::api_key`
-   * field so callers can forward a stored API key through the same DTO.
-   */
-  api_key?: string;
-}
-
 // Torrent list params
 export interface TorrentListParams {
   filter?: string;

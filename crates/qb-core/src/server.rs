@@ -39,15 +39,6 @@ pub struct SavedServerSummary {
     pub credential_warning: Option<String>,
 }
 
-/// Password-free summary of the currently active server in the session.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ActiveServerSummary {
-    pub id: String,
-    pub name: String,
-    pub url: String,
-    pub username: String,
-}
-
 /// Mapping from a server-side path prefix to a local path prefix.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PathMapping {
@@ -55,16 +46,6 @@ pub struct PathMapping {
     pub server_path: String,
     #[serde(rename = "localPath", alias = "local_path")]
     pub local_path: String,
-}
-
-/// Input for credentials when adding or testing a server connection.
-/// This is passed from renderer -> Rust for add/test flows only.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ServerCredentialsInput {
-    #[serde(default)]
-    pub api_key: Option<String>,
-    pub username: String,
-    pub password: String,
 }
 
 /// Bundle of credentials stored in the keychain (and/or transient map).
@@ -78,51 +59,6 @@ pub struct AuthCredentials {
     pub api_key: Option<String>,
     pub username: String,
     pub password: String,
-}
-
-/// Internal storage record for a server with credentials.
-/// This lives in the Rust-owned store and is NOT exposed to the renderer.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ServerRecord {
-    pub id: String,
-    pub name: String,
-    pub url: String,
-    pub username: String,
-    /// Hashed or zeroized — stored only for session re-use, never serialized to disk.
-    #[serde(skip)]
-    pub password: String,
-}
-
-impl ServerRecord {
-    pub fn into_summary(
-        self,
-        credential_status: Option<CredentialStatus>,
-        credential_warning: Option<String>,
-    ) -> SavedServerSummary {
-        SavedServerSummary {
-            id: self.id,
-            name: self.name,
-            url: self.url,
-            username: self.username,
-            credential_status,
-            credential_warning,
-        }
-    }
-
-    pub fn as_summary(
-        &self,
-        credential_status: Option<CredentialStatus>,
-        credential_warning: Option<String>,
-    ) -> SavedServerSummary {
-        SavedServerSummary {
-            id: self.id.clone(),
-            name: self.name.clone(),
-            url: self.url.clone(),
-            username: self.username.clone(),
-            credential_status,
-            credential_warning,
-        }
-    }
 }
 
 /// Input for adding a new server.

@@ -8,9 +8,8 @@ Read:
 
 - [README.md](README.md)
 - [AGENTS.md](AGENTS.md)
-- [codemap.md](codemap.md)
 
-The codemaps explain where code belongs. Taurent has strict frontend/native boundaries, and pull requests should preserve them.
+AGENTS.md explains where code belongs. Read the existing feature code and its callers before making changes.
 
 ## Development Setup
 
@@ -61,7 +60,7 @@ pnpm mobile:renderer:e2e
 
 ## Pull Request Guidelines
 
-Keep PRs small and focused.
+Keep PRs small and focused. Follow the Ponytail coding rules in [AGENTS.md](AGENTS.md#coding-rules). Reuse the existing owner, use the standard library and platform features, and keep abstractions limited to current needs.
 
 For each PR:
 
@@ -79,6 +78,8 @@ Avoid:
 - Adding extra `QueryClient` instances in app renderers.
 - Importing `@tauri-apps/*` outside the allowed bridge/app-specific boundaries.
 
+For maintainers using the autonomous issue workflow, see [Agent delivery](docs/delivery.md).
+
 ## Architecture Boundaries
 
 Default ownership:
@@ -95,7 +96,7 @@ Shared packages must not import `@tauri-apps/*`. Route native work through `pack
 
 ## Style
 
-- Use the existing TypeScript, React, Rust, and Tailwind patterns.
+- Use direct TypeScript and Rust, existing React and Tailwind patterns, and the smallest complete implementation. Keep related code together and remove superseded code.
 - Use semantic theme tokens instead of literal Tailwind color classes.
 - Use the 4px spacing scale. Avoid fractional Tailwind spacing such as `p-2.5`.
 - Prefer `ICON_SIZES` constants instead of magic icon sizes.
