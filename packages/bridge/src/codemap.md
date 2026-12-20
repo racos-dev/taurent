@@ -8,6 +8,7 @@ Runtime-agnostic bridge layer that normalizes platform-specific command/event tr
 - `transport/` — invoke/listen abstraction plus the Tauri transport implementation
 - `adapters/` — desktop and mobile bridge factories built on the transport layer
 - `desktop/` — desktop-only helpers (native notifications) isolated from shared surfaces
+- `testing/` — test/automation-only mock transport, torrent fixtures and `computeWorkspaceView`, exposed as `@taurent/bridge/testing/mockTauriTransport`, `@taurent/bridge/testing/fixtures/torrent` and `@taurent/bridge/testing/workspaceView`; never imported by production code
 
 This module is a thin abstraction over the application's IPC/command surface; it does not implement business logic or qBittorrent HTTP interactions itself.
 
@@ -56,7 +57,7 @@ Rust sync manager → maindata-sync-changed event → Transport.listen → addMa
 
 ## Integration
 
-- **Public surface**: Package exports typed adapters and types under `@taurent/bridge`. Public subpaths include `@taurent/bridge/contracts`, `@taurent/bridge/transport`, `@taurent/bridge/adapters`, `@taurent/bridge/adapters/desktop`, and `@taurent/bridge/adapters/mobile-tauri`.
+- **Public surface**: Package exports typed adapters and types under `@taurent/bridge`. Public subpaths include `@taurent/bridge/contracts`, `@taurent/bridge/transport`, `@taurent/bridge/adapters`, `@taurent/bridge/adapters/desktop`, and `@taurent/bridge/adapters/mobile-tauri`. Test/automation-only subpaths: `@taurent/bridge/testing/mockTauriTransport`, `@taurent/bridge/testing/fixtures/torrent`, `@taurent/bridge/testing/workspaceView`.
 - **Platform boundary**: `packages/web-core` and `packages/web-ui` depend on the contracts exported here; only `transport/tauriTransport.ts` and `desktop/notification.ts` contain `@tauri-apps/*` dependencies.
 - **Logging bootstrap**: Both apps call `setupTauriLogging(isDev)` before importing/rendering `App`, establishing the console→Rust log bridge at startup.
 - **Root entry**: `index.ts` exports pure types, the web placeholder, and operation notification registration from the root; all Tauri-specific exports are behind explicit subpaths to keep the root tree web-safe.

@@ -7,51 +7,6 @@ import { isTorrentFilterType, matchesTorrentFilter, matchesTorrentSearch, torren
 import { sortTorrents } from '@taurent/shared/utils/sortTorrents';
 import type { SortField } from '@taurent/shared/utils/sortTorrents';
 
-function isSortField(field: string): field is SortField {
-  switch (field) {
-    case 'added_on':
-    case 'amount_left':
-    case 'availability':
-    case 'category':
-    case 'completed':
-    case 'completion_on':
-    case 'dl_limit':
-    case 'downloaded':
-    case 'downloaded_session':
-    case 'dlspeed':
-    case 'eta':
-    case 'force_start':
-    case 'last_activity':
-    case 'name':
-    case 'num_complete':
-    case 'num_incomplete':
-    case 'num_leechs':
-    case 'num_seeds':
-    case 'popularity':
-    case 'priority':
-    case 'progress':
-    case 'ratio':
-    case 'ratio_limit':
-    case 'save_path':
-    case 'seeding_time':
-    case 'seen_complete':
-    case 'size':
-    case 'state':
-    case 'tags':
-    case 'time_active':
-    case 'total_size':
-    case 'tracker':
-    case 'up_limit':
-    case 'uploaded':
-    case 'uploaded_session':
-    case 'upspeed':
-      return true;
-    default:
-      return false;
-  }
-}
-
-
 export function computeWorkspaceView(request: WorkspaceViewRequest, state: MaindataState): WorkspaceView {
   const { filters, sort, locale } = request;
   const { torrents: torrentsMap, categories, tags: allTags, rid } = state;
@@ -99,7 +54,8 @@ export function computeWorkspaceView(request: WorkspaceViewRequest, state: Maind
   }
 
   // ── Sort ──
-  const sortField = isSortField(sort.field) ? sort.field : 'name';
+  // Unknown fields reach sortTorrents unchanged; callers choose any fallback.
+  const sortField = sort.field as SortField;
   const sorted_hashes = request.include_sorted_hashes
     ? sortTorrents(filtered, sortField, sort.direction).map(t => t.hash)
     : [];

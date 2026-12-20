@@ -31,6 +31,7 @@ import { MOBILE_CAPABILITIES } from '@taurent/bridge/contracts/capabilities';
 import type { ResourceInvalidatedEvent, SessionChangedEvent } from '@taurent/bridge/events';
 import { createMaindataState } from '@taurent/bridge/testing/fixtures/torrent';
 import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
+import { isValidSortField } from '@taurent/shared/utils/sortTorrents';
 import type { MaindataState, Preferences, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 import { emitResourceInvalidated, emitSessionChanged, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
 import type { Transport } from '@taurent/bridge/transport/transport';
@@ -1441,7 +1442,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       setWorkspaceView(request: WorkspaceViewRequest): Promise<WorkspaceView> {
         recordCall('qBClient.setWorkspaceView', [request]);
-        const view = computeWorkspaceView(request, _currentState);
+        const sort = isValidSortField(request.sort.field) ? request.sort : { ...request.sort, field: 'name' };
+        const view = computeWorkspaceView({ ...request, sort }, _currentState);
         emitWorkspaceViewChanged(view);
         for (const listener of _workspaceViewListeners) {
           listener(view);
