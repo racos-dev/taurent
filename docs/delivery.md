@@ -4,7 +4,7 @@ Taurent follows the issue-driven Claude Code workflow used by Inventory Platform
 
 ## Setup
 
-Install Claude Code, its Codex companion plugin, Git, an authenticated `gh`, `jq`, Node 24+, pnpm 11+ and the Rust/Tauri prerequisites in [CONTRIBUTING.md](../CONTRIBUTING.md). The project Claude settings enable Ponytail and the Codex plugin. The repo's Tauri skill is under `.agents/skills/tauri-v2/`. Install Playwright Chromium with `pnpm --filter taurent exec playwright install chromium`.
+Install Claude Code, its Codex companion plugin, Git, an authenticated `gh`, `jq`, Node 24+, pnpm 11+ and the Rust/Tauri prerequisites in [CONTRIBUTING.md](../CONTRIBUTING.md). The project Claude settings enable Ponytail and the Codex plugin. Install Playwright Chromium with `pnpm --filter taurent exec playwright install chromium`.
 
 Initialize the workflow labels in `racos-dev/taurent` once with `bash scripts/setup-workflow-labels.sh`. Existing labels are preserved. The owner marks accepted issues `afk` or `hitl` and sets native GitHub blocked-by dependencies. An unlabelled community report stays available for triage.
 
