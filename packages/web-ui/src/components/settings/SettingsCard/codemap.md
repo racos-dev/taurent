@@ -14,4 +14,4 @@ Pure presentational. No state.
 
 ## Integration
 
-Used by `ServerOverviewSettingsPanel`, `RemoteSectionContainer`, and other settings UIs for card-based layouts.
+Used by `ServerOverviewSettingsPanel` and other settings UIs for card-based layouts.

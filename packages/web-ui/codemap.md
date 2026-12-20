@@ -35,18 +35,15 @@ packages/web-ui/src/
 │   ├── codemap.md              # Component taxonomy and design patterns
 │   ├── primitives/             # Base controls (all density-aware via controlSizing)
 │   │   ├── Button/             # Button (variant: desktop|mobile, density-aware sizing)
-│   │   ├── Card/               # Card (variant, padding, radius)
 │   │   ├── Checkbox/           # Checkbox (density-aware touch target)
 │   │   ├── ContextMenu/        # ContextMenu + ContextMenuPanel + submenu (forwardRef)
 │   │   ├── Dropdown/           # DropdownPanel + useDropdownPanel hook
 │   │   ├── DropdownMenu/       # DropdownMenu with menu items
-│   │   ├── FormField/
 │   │   ├── IconButton/         # Icon-only button (variant, tone, active, loading)
 │   │   ├── Input/              # Input (variant: desktop|mobile, density-aware sizing)
 │   │   ├── NumberInput/
 │   │   ├── Pill/               # Inline tag/pill (tone prop)
 │   │   ├── ProgressBar/        # ProgressBar (variant, size)
-│   │   ├── SchemeToggle/       # Light/dark mode toggle
 │   │   ├── SearchBar/          # Search input wrapper (auto-focus, clear-on-empty)
 │   │   ├── Select/             # Select (density-aware trigger sizing)
 │   │   ├── TabBar/             # Tab navigation (density-aware item sizing)
@@ -54,8 +51,6 @@ packages/web-ui/src/
 │   ├── layout/                 # Layout primitives
 │   │   ├── ScreenHeader/
 │   │   ├── WorkspaceFrame/
-│   │   ├── CommandBar/         # CommandBar + CommandBarGroup
-│   │   ├── ContextRailSection/
 │   │   └── InspectorSection/
 │   ├── dialogs/                # Modal workflows
 │   │   ├── Dialog/             # Base Dialog
@@ -78,7 +73,6 @@ packages/web-ui/src/
 │   │   ├── FilterTrackerSection/
 │   │   └── Composer/
 │   ├── server-setup/           # Onboarding/connection flows
-│   │   ├── LoginForm/
 │   │   ├── AddServerForm/
 │   │   ├── AddTorrentScreenBody/
 │   │   ├── ServerConnectionFields/
@@ -90,25 +84,20 @@ packages/web-ui/src/
 │   │   ├── SettingsRow/
 │   │   ├── SettingsCard/
 │   │   ├── ThemeSettingsPanel/
-│   │   ├── TransferSettingsPanel/
-│   │   ├── QueueSettingsPanel/
 │   │   ├── RemoteSettingsPanel/
 │   │   └── ServerOverviewSettingsPanel/
 │   ├── shared/                 # Cross-domain helpers
 │   │   ├── StateCard/
 │   │   ├── StateSurface/
 │   │   ├── StatusPanel/
-│   │   ├── RemoteSectionContainer/
 │   │   ├── SettingToggle/
 │   │   ├── InfoRow/
 │   │   ├── SkeletonBlock/
 │   │   ├── Spinner/
 │   │   ├── RetryButton/
 │   │   ├── SurfaceList/
-│   │   ├── SurfaceListItem/
 │   │   ├── MetadataList/
 │   │   ├── MetadataRow/
-│   │   ├── MetricCard/
 │   │   ├── MutationErrorBanner/
 │   │   ├── Toast/              # Sonner-based toast system
 │   │   └── codemap.md
