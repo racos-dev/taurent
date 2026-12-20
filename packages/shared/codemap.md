@@ -69,7 +69,6 @@ packages/shared/src/
 ├── settings/
 │   ├── index.ts                # Settings-related shared code
 │   ├── parityMap.ts            # Parity mapping utilities
-│   ├── remoteSettings.ts       # Remote settings management
 │   ├── remoteSettingsSections.ts  # Remote settings section definitions
 │   └── remoteSettingsHelpers.ts   # Settings normalization, dirty-state, and coercion helpers
 ```

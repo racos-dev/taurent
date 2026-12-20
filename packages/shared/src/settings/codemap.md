@@ -4,20 +4,10 @@
 
 Settings domain layer for remote qBittorrent preferences and mobile-desktop parity mapping. Contains:
 
-- Full metadata registry for qBittorrent remote preferences (150+ settings with labels, validation, help text, min/max, select options).
-- Parity mapping between mobile and desktop settings sections.
 - Remote settings section registry with per-platform field declarations (desktop vs mobile field lists).
-- Utility functions for setting classification (remote-only, desktop-local, mobile-only).
 - Shared dirty-state helpers for staging comparison in settings panels.
 
 ## Key Files
-
-- `remoteSettings.ts` — `REMOTE_SETTINGS_METADATA`: comprehensive record mapping every `Preferences` key to `RemoteSettingMetadata` (displayLabel, helpText, valueType, validation function, desktopSection, min/max, options, remoteOnly flag). Also exports:
-  - `getRemoteSettingMetadata(key)` — lookup helper.
-  - `validatePreferenceValue(key, value)` — type-safe validation.
-  - `DESKTOP_LOCAL_SETTINGS` — settings only configurable on desktop.
-  - `MOBILE_ONLY_SETTINGS` — settings only configurable on mobile.
-  - `isDesktopLocalSetting(key)`, `isMobileOnlySetting(key)` — classification predicates.
 
 - `remoteSettingsSections.ts` — `REMOTE_SETTINGS_SECTIONS` registry with 7 sections:
   - `behavior`, `downloads`, `connection`, `speed`, `bittorrent`, `webui`, `advanced`.
@@ -57,8 +47,6 @@ Settings domain layer for remote qBittorrent preferences and mobile-desktop pari
 ## Integration
 
 - Used by desktop and mobile settings screens (`RemoteSettingsPanel` component).
-- `remoteSettings.ts` uses `Preferences` type from `../types/qbittorrent`.
-- `parityMap.ts` uses `DesktopSection` type.
 - `remoteSettingsSections.ts` powers the mobile NumberInputModal with `toDisplay`/`fromDisplay` transforms.
 - `remoteSettingsHelpers.ts` is consumed by `RemoteSettingsPanel` for staging/dirty comparison.
 - Powers the settings sync feature between mobile and desktop.

@@ -52,7 +52,7 @@ This package deliberately contains no platform-specific side-effects (no `@tauri
 - **Schemas**: `qbittorrent.ts`, `addTorrent.ts`
 - **Theme**: `tokens.ts`, `registry.ts`, `resolver.ts`, `helpers.ts`, `types.ts`, `accent.ts`, `background.ts`, `backgroundRuntime.ts`, `motion.ts`
 - **Server domain**: `server/` (types, validation, ID generation)
-- **Settings**: `remoteSettings.ts`, `remoteSettingsSections.ts`, `parityMap.ts`, `remoteSettingsHelpers.ts`
+- **Settings**: `remoteSettingsSections.ts`, `remoteSettingsHelpers.ts`
 - **Icons**: `icons/` (lucide re-exports, custom SVGs, icon map, sizes)
 - **Components**: `Icon/`, `StatusBadge/`
 - **Constants**: `constants/connection.ts`
