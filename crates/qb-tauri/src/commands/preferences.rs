@@ -1,10 +1,8 @@
 //! Canonical shared preferences command group.
 
-use crate::client::{capture_request_context, qb_get, qb_post, response_text};
+use crate::client::{capture_request_context, qb_get, qb_post};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
-use qb_core::{
-    parse_build_info, parse_preferences, BuildInfoDto, PreferencesDto, PreferencesUpdateDto,
-};
+use qb_core::{parse_preferences, PreferencesDto, PreferencesUpdateDto};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -17,27 +15,6 @@ pub struct PreferencesResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub preferences: PreferencesDto,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct VersionResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub version: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WebApiVersionResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub webapi_version: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BuildInfoResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub build_info: BuildInfoDto,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,58 +90,6 @@ pub async fn set_preferences(
         session_generation: gen,
         server_id,
         success: true,
-    })
-}
-
-#[tauri::command]
-pub async fn get_version(state: State<'_, SessionStateHandle>) -> Result<VersionResponse, String> {
-    let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
-
-    let response = qb_get(&state, "/api/v2/app/version").await?;
-    let version = response_text(&response).unwrap_or_default();
-
-    Ok(VersionResponse {
-        session_generation: gen,
-        server_id,
-        version,
-    })
-}
-
-#[tauri::command]
-pub async fn get_webapi_version(
-    state: State<'_, SessionStateHandle>,
-) -> Result<WebApiVersionResponse, String> {
-    let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
-
-    let response = qb_get(&state, "/api/v2/app/webapiVersion").await?;
-    let webapi_version = response_text(&response).unwrap_or_default();
-
-    Ok(WebApiVersionResponse {
-        session_generation: gen,
-        server_id,
-        webapi_version,
-    })
-}
-
-#[tauri::command]
-pub async fn get_build_info(
-    state: State<'_, SessionStateHandle>,
-) -> Result<BuildInfoResponse, String> {
-    let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
-
-    let raw = qb_get(&state, "/api/v2/app/buildInfo").await?;
-    let build_info = parse_build_info(&raw).map_err(|e| e.to_string())?;
-
-    Ok(BuildInfoResponse {
-        session_generation: gen,
-        server_id,
-        build_info,
     })
 }
 

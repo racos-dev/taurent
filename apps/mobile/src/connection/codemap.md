@@ -28,7 +28,7 @@ This directory is the mobile platform adapter layer that maps Tauri `BridgeAdapt
 1. App.tsx mounts `ServerManagerProvider` then `QBClientProvider` (outer → inner).
 2. `ServerManagerProvider` initializes by listing saved servers from `BridgeAdapter.servers.listServers()` and determining the active server.
 3. `QBClientProvider` reads the session snapshot from `BridgeAdapter.getSessionSnapshot()`, establishes or resumes a connection, and starts maindata sync via the backend bridge.
-4. When connected, the provider probes capabilities (`probeSearch`, `probeRss`), queries version/build info, and starts maindata sync via `BridgeAdapter.qBClient` (backend-owned sync path).
+4. When connected, the provider probes capabilities (`probeSearch`, `probeRss`) and starts maindata sync via `BridgeAdapter.qBClient` (backend-owned sync path).
 5. Session events (`SessionChanged`, `ResourceInvalidated`) and maindata sync events are received via Tauri listeners and dispatched to web-core invalidation helpers, which invalidate React Query caches.
 6. On disconnect or error, retry logic calls `BridgeAdapter.sessionConnectById()` with fixed-delay attempts up to `MAX_RETRY_ATTEMPTS`.
 
