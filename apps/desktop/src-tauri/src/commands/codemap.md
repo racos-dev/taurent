@@ -13,7 +13,7 @@ Desktop-specific Tauri commands. Most commands are thin re-exports from `qb_taur
 | `mod.rs` | Public module declarations for all 7 sub-modules. | Declaration only. |
 | `categories.rs` | Category CRUD commands. | Re-export from `qb_tauri::commands::categories`. |
 | `menu.rs` | `sync_menu_state` (pushes current session/server info and tray state to native menu and tray menu), `exit_app` (triggers `request_app_quit`). Builds and manages macOS native app menu with torrent/view/tools/help submenus, stores `MenuItem` and `CheckMenuItem` handles for runtime enable/disable and checked-state updates. Routes UI-open actions to main window or enqueues for cold-start drain. | Desktop-specific. |
-| `preferences.rs` | qBittorrent preferences get/set, version, build info, shutdown. | Re-export from `qb_tauri::commands::preferences`. |
+| `preferences.rs` | qBittorrent preferences get/set, default save path, shutdown. | Re-export from `qb_tauri::commands::preferences`. |
 | `servers.rs` | Server management commands + path mappings (`get_path_mappings`, `set_path_mappings`, `resolve_local_path`, `open_local_path`, `reveal_local_item`). | Path-mapping resolution and filesystem open/reveal are Rust-owned and feature-gated in `qb_tauri`. Other commands re-export from `qb_tauri::commands::servers`. |
 | `tags.rs` | Tag CRUD and torrent-tag association commands. | Re-export from `qb_tauri::commands::tags`. |
 | `torrents.rs` | Torrent list, properties, trackers, files, add, pause, resume, delete, recheck, priorities, limits, name/location, search, RSS, maindata sync, peers, webseeds, export. | Most re-export from `qb_tauri::commands::torrents`. Probe (search/RSS) commands are desktop-specific wrappers. |

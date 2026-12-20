@@ -13,7 +13,7 @@ Contains shared presentational components for torrent-related UI across both Hom
 ## Flow
 
 - **HomeScreen batch flow**: controller mutations → `buildPrimaryBatchActions()` / `buildSecondaryBatchActions()` → `SelectionBar` renders `TorrentActionsBar`.
-- **Detail screen flow**: controller mutations → `buildDetailActions()` → `TorrentDetailScreenBody` renders `TorrentActionsBar`.
+- **Detail screen flow**: controller mutations → `TorrentDetailScreenBody` renders `TorrentActionsBar`.
 - **Header flow**: parent passes `torrent` + `properties` → `TorrentDetailHeader` renders stat grid.
 
 ## Integration

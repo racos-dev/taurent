@@ -89,7 +89,7 @@ packages/web-core/src/
 ├── server/
 │   ├── index.ts                # Server barrel
 │   ├── controller.ts           # Server manager controller
-│   ├── ServerManagerContextType.ts  # Context type definitions
+│   ├── ServerManagerContextType.ts  # Type re-export from shared
 │   └── useTestServerConnection.ts   # Connection test hook
 ├── rss/
 │   ├── index.ts                # RSS barrel
