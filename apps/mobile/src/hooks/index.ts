@@ -59,4 +59,3 @@ export { useSearchScreen } from './useSearchScreen';
 export { useRssScreen } from './useRssScreen';
 export { useTorrentDetailMutations } from './useTorrentDetailMutations';
 export type { UseTorrentDetailMutationsOptions } from './useTorrentDetailMutations';
-export { useRemoteShutdownMutation } from './useRemoteShutdown';
