@@ -56,7 +56,6 @@ export const englishAuth = {
       serverNamePlaceholder: 'My Home Server',
       serverUrlRequired: 'Server URL *',
       serverUrlHelper: 'e.g., localhost:8080 or https://server:8080',
-      didYouMean: 'Did you mean',
       username: 'Username',
       usernameRequired: 'Username *',
       password: 'Password',

@@ -74,7 +74,6 @@ export interface AddServerScreenControllerResult {
     url?: AddServerValidationError | null;
     username?: AddServerValidationError | null;
   };
-  urlSuggestion: string | null;
 
   // ─── Derived state ────────────────────────────────────────
   isFormValid: boolean;
@@ -248,7 +247,6 @@ export function useAddServerScreenController({
     setRememberPassword,
     setUseApiKey,
     validationErrors,
-    urlSuggestion: null,
     isFormValid,
     error,
     isSubmitting,

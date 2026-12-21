@@ -29,7 +29,6 @@ export interface AddServerFormProps {
     url?: AddServerValidationError | null;
     username?: AddServerValidationError | null;
   };
-  urlSuggestion?: string | null;
   error?: string | null;
   isSubmitting?: boolean;
 }
@@ -53,7 +52,6 @@ export const AddServerForm = React.memo<AddServerFormProps>(
     onSubmit,
     onCancel,
     validationErrors,
-    urlSuggestion,
     error,
     isSubmitting = false,
   }) => {
@@ -112,20 +110,6 @@ export const AddServerForm = React.memo<AddServerFormProps>(
           error={validationMessage(validationErrors?.url)}
           helperText={t('form.serverUrlHelper')}
         />
-
-        {urlSuggestion && (
-          <p className="-mt-2 text-sm text-text-secondary">
-            {t('form.didYouMean')}{' '}
-            <button
-              type="button"
-              onClick={() => onUrlChange(urlSuggestion)}
-              className="font-medium text-primary underline underline-offset-2 hover:opacity-90"
-            >
-              {urlSuggestion}
-            </button>
-            ?
-          </p>
-        )}
 
         {!useApiKey && (
           <Input

@@ -101,7 +101,6 @@ export function AddServerScreen() {
                 validationErrors={controller.validationErrors}
                 error={controller.error}
                 isSubmitting={controller.isSubmitting}
-                urlSuggestion={controller.urlSuggestion}
                 onSubmit={handleAddServer}
                 onCancel={handleCancel}
               />

@@ -80,7 +80,6 @@ export function AddServerScreen() {
             onSubmit={controller.handleSubmit}
             onCancel={handleCancel}
             validationErrors={controller.validationErrors}
-            urlSuggestion={controller.urlSuggestion}
           />
         </div>
 
