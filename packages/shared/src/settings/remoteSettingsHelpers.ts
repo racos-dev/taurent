@@ -1,27 +1,3 @@
-import type { RemoteSettingsField } from './remoteSettingsSections';
-
-/**
- * Return the default value for a field type (used when the server value is
- * null/undefined or unrecognized).
- */
-export function getDefaultForField(field: RemoteSettingsField): unknown {
-  switch (field.kind) {
-    case 'boolean':
-      return false;
-    case 'number':
-      return 0;
-    case 'unlimitedNumber':
-      return field.disabledValue;
-    case 'string':
-    case 'textarea':
-      return '';
-    case 'select':
-      return field.selectOptions[0]?.value ?? 0;
-    default:
-      return false;
-  }
-}
-
 /**
  * Normalize a raw value from the wire for display in the UI.
  *
