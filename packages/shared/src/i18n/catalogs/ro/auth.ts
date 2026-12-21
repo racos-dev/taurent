@@ -30,7 +30,6 @@ export const romanianAuth = {
       browserHint: 'Aceasta poate apărea când Taurent rulează într-un browser în locul clientului desktop sau mobil.',
       serverNameRequired: 'Numele serverului *', serverNamePlaceholder: 'Serverul meu de acasă',
       serverUrlRequired: 'Adresa serverului *', serverUrlHelper: 'de ex., localhost:8080 sau https://server:8080',
-      username: 'Nume de utilizator',
       usernameRequired: 'Nume de utilizator *', password: 'Parolă', passwordPlaceholder: 'Introdu parola',
       apiKey: 'Cheie API', rememberPassword: 'Reține parola', useApiKey: 'Folosește cheia API',
       useApiKeyDescription: 'Autentifică-te cu o cheie API qBittorrent în locul numelui de utilizator și parolei',

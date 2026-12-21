@@ -10,5 +10,3 @@ export * from './torrent-detail/useTorrentDetailController';
 export * from './add-server';
 export * from './login/useLoginScreenController';
 export * from './add-torrent/useAddTorrentScreenController';
-export * from './manage-categories/useManageCategoriesScreenModel';
-export * from './manage-tags/useManageTagsScreenModel';

@@ -31,4 +31,4 @@ export * from './icons/index';
 export { RatioIcon } from './icons/custom';
 export { ICON_SIZES, type IconSize } from './icons/sizes';
 export { Icon, type AppIconName } from './components/Icon/Icon';
-export { StatusBadge, StatusDot, type StatusType, type StatusBadgeSize } from './components/StatusBadge';
+export { StatusBadge, type StatusType, type StatusBadgeSize } from './components/StatusBadge';
