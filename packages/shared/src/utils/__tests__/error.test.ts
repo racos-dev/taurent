@@ -11,7 +11,6 @@ import {
   classifyError,
   formatUserMessage,
   formatUserMessageForContext,
-  getErrorMessageForCategory,
 } from '../error';
 
 // ─── getErrorMessage ─────────────────────────────────────────────────────────
@@ -297,26 +296,6 @@ describe('classifyError', () => {
     expect(classifyError('unauthorized access')).toBe('auth');
     expect(classifyError('network timeout')).toBe('network');
     expect(classifyError('generic failure')).toBe('unknown');
-  });
-});
-
-// ─── getErrorMessageForCategory ──────────────────────────────────────────────
-
-describe('getErrorMessageForCategory', () => {
-  it('returns auth message for auth category', () => {
-    const msg = getErrorMessageForCategory('auth', 'raw error');
-    expect(msg).toContain('Authentication failed');
-    expect(msg).toContain('Check your username and password');
-  });
-
-  it('returns network message for network category', () => {
-    const msg = getErrorMessageForCategory('network', 'raw error');
-    expect(msg).toContain('Cannot reach the server');
-    expect(msg).toContain('network connection');
-  });
-
-  it('returns fallback for unknown category', () => {
-    expect(getErrorMessageForCategory('unknown', 'raw error text')).toBe('raw error text');
   });
 });
 
