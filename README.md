@@ -120,7 +120,7 @@ To build Taurent from source, you need:
 
 * Node.js `>=24.0.0`
 * pnpm `>=11.0.0`
-* Rust `1.90.0`
+* Rust `1.94.0`
 * Platform dependencies required by Tauri 2
 
 ## Getting started
