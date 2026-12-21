@@ -29,7 +29,8 @@
     "./logging": "./src/logging.ts",
     "./testing/mockTauriTransport": "./src/testing/mockTauriTransport.ts",
     "./testing/fixtures/torrent": "./src/testing/fixtures/torrent.ts",
-    "./testing/workspaceView": "./src/testing/workspaceView.ts"
+    "./testing/workspaceView": "./src/testing/workspaceView.ts",
+    "./testing/mockSession": "./src/testing/mockSession.ts"
   },
   "scripts": {
     "test": "vitest run",

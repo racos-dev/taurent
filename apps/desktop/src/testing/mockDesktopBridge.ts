@@ -14,28 +14,32 @@ import type {
   ResolveResult,
 } from '@taurent/bridge/contracts/interfaces';
 import type {
-  AddServerInput,
   AddTorrentOptions,
   OperationResponse,
   PathMapping,
   SavedServerSummary,
-  SessionSnapshot,
-  SessionStatus,
   SyncMainData,
-  UpdateServerInput,
   MaindataSnapshotResponse,
   MaindataSyncHealth,
   MaindataSyncChangedEvent,
   WorkspaceView,
   WorkspaceViewRequest,
 } from '@taurent/bridge/types';
-import { makeServerCapabilities } from '@taurent/bridge';
 import { DESKTOP_CAPABILITIES } from '@taurent/bridge/contracts/capabilities';
 import type { ResourceInvalidatedEvent, SessionChangedEvent } from '@taurent/bridge/events';
 import { createMaindataState, createDeltaMaindata } from '@taurent/bridge/testing/fixtures/torrent';
 import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
 import type { MaindataState, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
-import { emitResourceInvalidated, emitSessionChanged, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
+import {
+  cloneServer,
+  createMockSession,
+  buildMockSnapshot,
+  CREDENTIAL_MISSING_SERVER,
+  CREDENTIAL_UNAVAILABLE_SERVER,
+  DEFAULT_SERVER,
+  type RecordedCall,
+} from '@taurent/bridge/testing/mockSession';
+import { emitResourceInvalidated, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
 
 type Scenario = 'empty' | 'small-100' | 'large-1000' | 'stress-5000';
 const APP_SCENARIOS = [
@@ -49,16 +53,6 @@ const APP_SCENARIOS = [
 ] as const;
 type AppScenario = (typeof APP_SCENARIOS)[number];
 type UpdateScenario = 'none' | 'available' | 'error';
-
-interface RecordedCall {
-  name: string;
-  args: unknown[];
-}
-
-interface MutationFailureConfig {
-  operation: string;
-  error: string;
-}
 
 const DEFAULT_UPDATE: AppUpdateInfo = {
   currentVersion: '1.0.0',
@@ -87,81 +81,6 @@ function getUpdateScenario(): UpdateScenario {
     // ignore
   }
   return 'none';
-}
-
-const DEFAULT_SERVER: SavedServerSummary = {
-  id: 'mock-server-id',
-  name: 'Mock Server',
-  url: 'http://localhost:8080',
-  username: 'admin',
-  credential_status: 'stored',
-};
-
-const CREDENTIAL_MISSING_SERVER: SavedServerSummary = {
-  ...DEFAULT_SERVER,
-  id: 'mock-server-credential-missing',
-  name: 'Credential Missing Server',
-  credential_status: 'missing',
-  credential_warning: 'Saved password missing. Enter it again to reconnect.',
-};
-
-const CREDENTIAL_UNAVAILABLE_SERVER: SavedServerSummary = {
-  ...DEFAULT_SERVER,
-  id: 'mock-server-credential-unavailable',
-  name: 'Credential Unavailable Server',
-  credential_status: 'unavailable',
-  credential_warning: 'Stored password unavailable on this device. Enter it again to reconnect.',
-};
-
-function cloneServer(server: SavedServerSummary): SavedServerSummary {
-  return { ...server };
-}
-
-function cloneServers(servers: SavedServerSummary[]): SavedServerSummary[] {
-  return servers.map(cloneServer);
-}
-
-function buildSnapshot(
-  status: SessionStatus,
-  server: SavedServerSummary | null,
-  lastError: string | null = null,
-): SessionSnapshot {
-  return {
-    session_generation: 1,
-    server_id: server?.id ?? null,
-    server_name: server?.name ?? null,
-    server_url: server?.url ?? null,
-    // Mock renders a connected qBittorrent and reports 5.x — supports all
-    // capabilities by default. Tests that need to gate a specific feature
-    // can override the snapshot via `setAppState` or direct mutation.
-    api_version: status === 'connected' ? '5.1.0' : null,
-    app_version: status === 'connected' ? 'v5.0.0' : null,
-    capabilities: makeServerCapabilities({
-      supports_api_key_auth: true,
-      supports_basic_auth: true,
-      supports_categories_manage: true,
-      supports_file_download: true,
-      supports_file_renaming: true,
-      supports_folder_renaming: true,
-      supports_metadata_api: true,
-      supports_pause_resume: true,
-      supports_piece_availability: true,
-      supports_process_info: true,
-      supports_rss: true,
-      supports_rss_clone: true,
-      supports_rss_matching: true,
-      supports_rss_refresh: true,
-      supports_rss_rules: true,
-      supports_search: true,
-      supports_speed_limits_api: true,
-      supports_tags: true,
-      supports_torrent_comments: true,
-      supports_tracker_editing: true,
-      supports_webseed_management: true,
-    }),
-    status,
-    last_error: lastError,
-  };
 }
 
 function isAppScenario(value: string): value is AppScenario {
@@ -193,7 +112,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [] as SavedServerSummary[],
         activeServerId: null,
-        snapshot: buildSnapshot('disconnected', null),
+        snapshot: buildMockSnapshot('disconnected', null),
         connectBehavior: 'success' as const,
         connectError: 'Unable to connect',
         connectDelayMs: 0,
@@ -204,7 +123,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [] as SavedServerSummary[],
         activeServerId: null,
-        snapshot: buildSnapshot('disconnected', null),
+        snapshot: buildMockSnapshot('disconnected', null),
         connectBehavior: 'success' as const,
         connectError: 'Unable to connect',
         connectDelayMs: 0,
@@ -215,7 +134,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [cloneServer(DEFAULT_SERVER)],
         activeServerId: DEFAULT_SERVER.id,
-        snapshot: buildSnapshot('disconnected', DEFAULT_SERVER),
+        snapshot: buildMockSnapshot('disconnected', DEFAULT_SERVER),
         connectBehavior: 'success' as const,
         connectError: 'Unable to connect',
         connectDelayMs: 0,
@@ -226,7 +145,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [cloneServer(DEFAULT_SERVER)],
         activeServerId: DEFAULT_SERVER.id,
-        snapshot: buildSnapshot('disconnected', DEFAULT_SERVER),
+        snapshot: buildMockSnapshot('disconnected', DEFAULT_SERVER),
         connectBehavior: 'failure' as const,
         connectError: 'Saved server is unavailable',
         connectDelayMs: 0,
@@ -237,7 +156,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [cloneServer(CREDENTIAL_MISSING_SERVER)],
         activeServerId: CREDENTIAL_MISSING_SERVER.id,
-        snapshot: buildSnapshot('disconnected', CREDENTIAL_MISSING_SERVER),
+        snapshot: buildMockSnapshot('disconnected', CREDENTIAL_MISSING_SERVER),
         connectBehavior: 'success' as const,
         connectError: 'Saved password missing',
         connectDelayMs: 0,
@@ -248,7 +167,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario,
         servers: [cloneServer(CREDENTIAL_UNAVAILABLE_SERVER)],
         activeServerId: CREDENTIAL_UNAVAILABLE_SERVER.id,
-        snapshot: buildSnapshot('disconnected', CREDENTIAL_UNAVAILABLE_SERVER),
+        snapshot: buildMockSnapshot('disconnected', CREDENTIAL_UNAVAILABLE_SERVER),
         connectBehavior: 'success' as const,
         connectError: 'Stored password unavailable on this device',
         connectDelayMs: 0,
@@ -260,7 +179,7 @@ function createInitialAppState(appScenario: AppScenario) {
         appScenario: 'connected' as const,
         servers: [cloneServer(DEFAULT_SERVER)],
         activeServerId: DEFAULT_SERVER.id,
-        snapshot: buildSnapshot('connected', DEFAULT_SERVER),
+        snapshot: buildMockSnapshot('connected', DEFAULT_SERVER),
         connectBehavior: 'success' as const,
         connectError: 'Unable to connect',
         connectDelayMs: 0,
@@ -332,15 +251,8 @@ const _syncRids: (number | undefined)[] = [];
 // Visibility override for document.visibilityState
 let _visibilityOverride: 'visible' | 'hidden' | null = null;
 let _appScenario: AppScenario = getAppScenario();
-let _servers: SavedServerSummary[] = [];
-let _activeServerId: string | null = null;
-let _sessionSnapshot: SessionSnapshot = buildSnapshot('connected', DEFAULT_SERVER);
-let _connectBehavior: 'success' | 'failure' = 'success';
-let _connectError = 'Unable to connect';
-let _connectDelayMs = 0;
-let _healthCheckResult = true;
-let _recordedCalls: RecordedCall[] = [];
-let _nextMutationFailure: MutationFailureConfig | null = null;
+const session = createMockSession();
+const { recordCall, maybeFail, emitSession } = session;
 let _availableUpdate: AppUpdateInfo | null = getUpdateScenario() === 'available' ? { ...DEFAULT_UPDATE } : null;
 let _updateError: string | null = getUpdateScenario() === 'error' ? 'Mock update check failed.' : null;
 
@@ -353,58 +265,7 @@ const _workspaceViewListeners = new Set<(event: WorkspaceView) => void>();
 function setAppState(appScenario: AppScenario) {
   const next = createInitialAppState(appScenario);
   _appScenario = next.appScenario;
-  _servers = cloneServers(next.servers);
-  _activeServerId = next.activeServerId;
-  _sessionSnapshot = { ...next.snapshot };
-  _connectBehavior = next.connectBehavior;
-  _connectError = next.connectError;
-  _connectDelayMs = next.connectDelayMs;
-  _healthCheckResult = next.healthCheckResult;
-}
-
-function getActiveServer(): SavedServerSummary | null {
-  if (!_activeServerId) return null;
-  return _servers.find((server) => server.id === _activeServerId) ?? null;
-}
-
-function getSavedCredentialError(server: SavedServerSummary | null | undefined): string | null {
-  if (!server) return null;
-  if (server.credential_status === 'missing') {
-    return server.credential_warning ?? 'Saved password missing';
-  }
-  if (server.credential_status === 'unavailable') {
-    return server.credential_warning ?? 'Stored password unavailable on this device';
-  }
-  return null;
-}
-
-function recordCall(name: string, args: unknown[]) {
-  _recordedCalls.push({ name, args });
-}
-
-function maybeFail(operation: string) {
-  if (_nextMutationFailure?.operation !== operation) return null;
-  const error = new Error(_nextMutationFailure.error);
-  _nextMutationFailure = null;
-  return error;
-}
-
-function updateSnapshot(
-  status: SessionStatus,
-  server: SavedServerSummary | null,
-  lastError: string | null = null,
-) {
-  _sessionSnapshot = buildSnapshot(status, server, lastError);
-}
-
-function emitSession(status: SessionStatus, server: SavedServerSummary | null, lastError: string | null = null) {
-  updateSnapshot(status, server, lastError);
-  emitSessionChanged({
-    session_generation: _sessionSnapshot.session_generation,
-    server_id: server?.id ?? null,
-    status,
-    last_error: lastError,
-  } satisfies SessionChangedEvent);
+  session.reset(next);
 }
 
 setAppState(_appScenario);
@@ -584,9 +445,9 @@ const _ctrl: AutomationControl = {
   },
   deltaCount: () => _deltaCounter,
   syncCallCount: () => _syncCallCount,
-  getRecordedCalls: () => _recordedCalls.map((call) => ({ ...call, args: [...call.args] })),
+  getRecordedCalls: () => session.state.recordedCalls.map((call) => ({ ...call, args: [...call.args] })),
   clearRecordedCalls: () => {
-    _recordedCalls = [];
+    session.state.recordedCalls = [];
   },
   setUpdateAvailable: (update: Partial<AppUpdateInfo> | null = DEFAULT_UPDATE) => {
     _availableUpdate = update ? { ...DEFAULT_UPDATE, ...update } : null;
@@ -596,16 +457,16 @@ const _ctrl: AutomationControl = {
     _updateError = message;
   },
   setNextMutationFailure: (operation: string, error: string) => {
-    _nextMutationFailure = { operation, error };
+    session.state.nextMutationFailure = { operation, error };
   },
   getPendingMutationFailure: () =>
-    _nextMutationFailure ? { ..._nextMutationFailure } : null,
+    session.state.nextMutationFailure ? { ...session.state.nextMutationFailure } : null,
   clearMutationFaults: () => {
-    _nextMutationFailure = null;
+    session.state.nextMutationFailure = null;
   },
   emitSessionChanged: (event: SessionChangedEvent) => {
     const server = event.server_id
-      ? _servers.find((candidate) => candidate.id === event.server_id) ?? null
+      ? session.state.servers.find((candidate) => candidate.id === event.server_id) ?? null
       : null;
     emitSession(event.status, server, event.last_error);
   },
@@ -668,8 +529,8 @@ const _ctrl: AutomationControl = {
     _deltaCounter = 0;
     _syncCallCount = 0;
     _pendingDelta = null;
-    _recordedCalls = [];
-    _nextMutationFailure = null;
+    session.state.recordedCalls = [];
+    session.state.nextMutationFailure = null;
     _availableUpdate = null;
     _updateError = null;
     _syncDelayMs = 0;
@@ -787,82 +648,18 @@ function createMockBridge(): DesktopBridge {
 
     getSessionSnapshot() {
       return Promise.resolve({
-        ..._sessionSnapshot,
+        ...session.state.snapshot,
         session_generation: GEN,
       });
     },
 
-    sessionConnectById(serverId: string) {
-      recordCall('sessionConnectById', [serverId]);
-      const server = _servers.find((candidate) => candidate.id === serverId) ?? getActiveServer();
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        updateSnapshot('error', server ?? null, credentialError);
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        updateSnapshot('error', server ?? null, _connectError);
-        return Promise.reject(new Error(_connectError));
-      }
-      window.setTimeout(() => {
-        emitSession('connected', server ?? null, null);
-      }, _connectDelayMs);
-      return Promise.resolve(GEN);
-    },
-    sessionDisconnect() {
-      recordCall('sessionDisconnect', []);
-      emitSession('disconnected', null, null);
-      return Promise.resolve(GEN);
-    },
-    sessionReconnect() {
-      recordCall('sessionReconnect', []);
-      const server = getActiveServer();
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        emitSession('error', server, credentialError);
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        emitSession('error', server, _connectError);
-        return Promise.reject(new Error(_connectError));
-      }
-      window.setTimeout(() => {
-        emitSession('connected', server, null);
-      }, _connectDelayMs);
-      return Promise.resolve(GEN);
-    },
+    ...session.api,
     sessionSwitchServer() { return Promise.resolve(GEN); },
-    sessionSwitchServerById(serverId: string) {
-      recordCall('sessionSwitchServerById', [serverId]);
-      const failError = maybeFail('sessionSwitchServerById');
-      if (failError) return Promise.reject(failError);
-      const server = _servers.find((s) => s.id === serverId) ?? null;
-      const credentialError = getSavedCredentialError(server);
-      if (credentialError) {
-        return Promise.reject(new Error(credentialError));
-      }
-      if (_connectBehavior === 'failure') {
-        // Atomic failure: reject without mutating session or emitting error event.
-        return Promise.reject(new Error(_connectError));
-      }
-      // Atomic success: switch active server and emit connected
-      _activeServerId = serverId;
-      emitSession('connected', server, null);
-      return Promise.resolve(GEN);
-    },
     sessionSetError() { return Promise.resolve(GEN); },
     sessionClearError() { return Promise.resolve(GEN); },
     sessionSetConnecting() { return Promise.resolve(GEN); },
     getSessionGeneration() { return Promise.resolve(GEN); },
-    getSessionStatus() { return Promise.resolve(_sessionSnapshot.status); },
-    sessionHealthCheck() {
-      recordCall('sessionHealthCheck', []);
-      if (getSavedCredentialError(getActiveServer())) {
-        return Promise.resolve(false);
-      }
-      return Promise.resolve(_healthCheckResult);
-    },
-
+    getSessionStatus() { return Promise.resolve(session.state.snapshot.status); },
     // ── Torrents ──────────────────────────────────────────────────────────────
 
     torrents: {
@@ -1312,105 +1109,6 @@ function createMockBridge(): DesktopBridge {
     },
 
     // ── Servers ────────────────────────────────────────────────────────────────
-
-    servers: {
-      listServers() {
-        recordCall('servers.listServers', []);
-        return Promise.resolve(cloneServers(_servers));
-      },
-      getActiveServer() {
-        recordCall('servers.getActiveServer', []);
-        const activeServer = getActiveServer();
-        return Promise.resolve(activeServer ? cloneServer(activeServer) : null);
-      },
-      addServer(input: AddServerInput) {
-        recordCall('servers.addServer', [input]);
-        const server: SavedServerSummary = {
-          id: `mock-server-${_servers.length + 1}`,
-          name: input.name,
-          url: input.url,
-          username: input.username,
-          credential_status: input.remember_password === false ? 'session_only' : 'stored',
-        };
-        _servers = [..._servers, server];
-        if (!_activeServerId) {
-          _activeServerId = server.id;
-        }
-        return Promise.resolve(cloneServer(server));
-      },
-      updateServer(input: UpdateServerInput) {
-        recordCall('servers.updateServer', [input]);
-        const existing = _servers.find((server) => server.id === input.id);
-        if (!existing) {
-          return Promise.reject(new Error('Server not found'));
-        }
-        const passwordProvided = input.password !== undefined;
-        const hadCredentialError = getSavedCredentialError(existing) !== null;
-        const updated: SavedServerSummary = {
-          ...existing,
-          name: input.name ?? existing.name,
-          url: input.url ?? existing.url,
-          username: input.username ?? existing.username,
-          ...(passwordProvided
-            ? {
-                credential_status: input.remember_password !== false ? 'stored' : 'session_only',
-                credential_warning: undefined,
-              }
-            : {}),
-        };
-        _servers = _servers.map((server) => (server.id === input.id ? updated : server));
-        if (passwordProvided && hadCredentialError) {
-          _connectBehavior = 'success';
-          _connectError = 'Unable to connect';
-          _healthCheckResult = true;
-        }
-        if (_sessionSnapshot.server_id === input.id && _sessionSnapshot.status === 'connected') {
-          updateSnapshot('connected', updated, null);
-        }
-        return Promise.resolve(cloneServer(updated));
-      },
-      removeServer(serverId: string) {
-        recordCall('servers.removeServer', [serverId]);
-        _servers = _servers.filter((server) => server.id !== serverId);
-        if (_activeServerId === serverId) {
-          _activeServerId = null;
-        }
-        if (_sessionSnapshot.server_id === serverId) {
-          updateSnapshot('disconnected', null, null);
-        }
-        return Promise.resolve();
-      },
-      selectServer(serverId: string) {
-        recordCall('servers.selectServer', [serverId]);
-        _activeServerId = serverId;
-        return Promise.resolve();
-      },
-      sessionSwitchServerById(serverId: string) {
-        recordCall('servers.sessionSwitchServerById', [serverId]);
-        const failError = maybeFail('sessionSwitchServerById');
-        if (failError) return Promise.reject(failError);
-        const server = _servers.find((s) => s.id === serverId) ?? null;
-        const credentialError = getSavedCredentialError(server);
-        if (credentialError) {
-          return Promise.reject(new Error(credentialError));
-        }
-        if (_connectBehavior === 'failure') {
-          // Atomic failure: reject without mutating session state or emitting an event.
-          // The current connected session remains intact.
-          return Promise.reject(new Error(_connectError));
-        }
-        _activeServerId = serverId;
-        emitSession('connected', server, null);
-        return Promise.resolve(GEN);
-      },
-      normalizeServerUrl(input: { url: string; defaultScheme?: string }) {
-        recordCall('servers.normalizeServerUrl', [input]);
-        const scheme = input.defaultScheme ?? 'http';
-        const stripped = input.url.replace(/\/+$/, '').replace(/\/api\/v2\/?$/, '');
-        const normalized = /^[a-z]+:\/\//.test(stripped) ? stripped : `${scheme}://${stripped}`;
-        return Promise.resolve({ normalized });
-      },
-    },
 
     // ── App ────────────────────────────────────────────────────────────────────
 
