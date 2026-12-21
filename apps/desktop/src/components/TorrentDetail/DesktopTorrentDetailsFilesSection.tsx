@@ -13,7 +13,7 @@ import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shar
 import { ContextMenu, TorrentDetailsFilesSection } from '@taurent/web-ui';
 import type { TorrentDetailsFilesSectionProps, FileDisplayRow } from '@taurent/web-ui/components/torrents/TorrentDetailsSections/types';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { buildServerTargetPath, dirname } from '../../utils/pathMapping';
+import { buildServerFolderRowPath, buildServerTargetPath, dirname } from '../../utils/pathMapping';
 import { openSettingsWindow } from '../../windows/settings/settingsWindow';
 
 interface FileContextMenuState {
@@ -132,7 +132,7 @@ export function DesktopTorrentDetailsFilesSection(
       if (!row.isFolder) return;
       event.preventDefault();
       event.stopPropagation();
-      const serverFolderPath = buildServerTargetPath(contentPath, row.path, isSingleFile);
+      const serverFolderPath = buildServerFolderRowPath(contentPath, row.node, isSingleFile);
       setFolderContextMenu({ x: event.clientX, y: event.clientY, serverFolderPath });
     },
     [contentPath, isSingleFile]
@@ -151,7 +151,7 @@ export function DesktopTorrentDetailsFilesSection(
   const handleFolderRowClick = useCallback(
     async (row: FileDisplayRow) => {
       if (!row.isFolder) return;
-      const serverFolderPath = buildServerTargetPath(contentPath, row.path, isSingleFile);
+      const serverFolderPath = buildServerFolderRowPath(contentPath, row.node, isSingleFile);
       await resolveAndOpenPath(serverFolderPath);
     },
     [contentPath, isSingleFile]
