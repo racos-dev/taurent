@@ -3,6 +3,8 @@ export interface Server {
   name: string;
   url: string;
   username: string;
+  /** TLS certificate verification is skipped for this server. */
+  allowInvalidCerts?: boolean;
   isAuthenticated: boolean;
   lastConnected?: number;
   /** Reflects whether credentials were stored securely, session-only, or unavailable. */
@@ -35,6 +37,7 @@ export interface ServerManagerContextType extends ServerManagerState {
     password: string,
     rememberPassword?: boolean,
     apiKey?: string,
+    allowInvalidCerts?: boolean,
   ) => Promise<Server>;
   removeServer: (serverId: string) => Promise<void>;
   updateServer: (
@@ -46,6 +49,7 @@ export interface ServerManagerContextType extends ServerManagerState {
       password?: string;
       rememberPassword?: boolean;
       apiKey?: string | null;
+      allowInvalidCerts?: boolean;
     },
   ) => Promise<void>;
   updateServerCredentials?: (

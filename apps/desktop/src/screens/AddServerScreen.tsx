@@ -19,24 +19,14 @@ export function AddServerScreen() {
 
   const controller = useAddServerScreenController({
     addServer,
+    removeServer,
     bridgeServers: BridgeAdapter.servers,
     formatError: (error) => formatError(error, 'add-server'),
     requiredFieldsMessage: t('form.requiredFields'),
     onSuccess: async (serverId) => {
-      try {
-        // switchServer authenticates and atomically activates the saved candidate.
-        await switchServer(serverId);
-        navigate('/', { replace: true });
-      } catch (error) {
-        // A failed first connection should not leave a saved server that triggers
-        // bootstrap navigation away from this form. Preserve the original error.
-        try {
-          await removeServer(serverId);
-        } catch (cleanupError) {
-          console.warn('Failed to roll back server after connection failure', cleanupError);
-        }
-        throw error;
-      }
+      // switchServer authenticates and atomically activates the saved candidate.
+      await switchServer(serverId);
+      navigate('/', { replace: true });
     },
   });
 
@@ -47,8 +37,8 @@ export function AddServerScreen() {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background p-4" data-testid="add-server-screen">
-      <div className="max-w-md w-full">
+    <div className="h-screen flex overflow-y-auto bg-background p-4" data-testid="add-server-screen">
+      <div className="m-auto max-w-md w-full">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="p-3 bg-primary/10 rounded-full mb-3">
             <ServerIcon className="w-6 h-6 text-primary" />
@@ -75,6 +65,8 @@ export function AddServerScreen() {
             onRememberPasswordChange={controller.setRememberPassword}
             useApiKey={controller.useApiKey}
             onUseApiKeyChange={controller.setUseApiKey}
+            allowInvalidCerts={controller.allowInvalidCerts}
+            onAllowInvalidCertsChange={controller.setAllowInvalidCerts}
             error={controller.error}
             isSubmitting={controller.isSubmitting || loading}
             onSubmit={controller.handleSubmit}

@@ -95,8 +95,9 @@ export function useLoginScreenController({
   const handleSelectServer = useCallback(
     async (server: Server) => {
       if (isConnecting) return;
-      // If already connected to this server, just navigate back
-      if (connectedServerId === server.id) {
+      // If already connected to this server, just navigate back. The session keeps
+      // the server id after a failed connect, so the id alone does not mean connected.
+      if (isConnected && connectedServerId === server.id) {
         onConnectSuccess();
         return;
       }

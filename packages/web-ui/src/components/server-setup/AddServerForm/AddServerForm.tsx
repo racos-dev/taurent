@@ -5,6 +5,7 @@ import { Button } from '../../primitives/Button';
 import { Checkbox } from '../../primitives/Checkbox';
 import { ToggleSwitch } from '../../primitives/ToggleSwitch';
 import { Spinner } from '../../shared/Spinner';
+import { AllowInvalidCertsToggle } from '../AllowInvalidCertsToggle';
 import type { AddServerValidationError } from '@taurent/web-core/screens';
 
 export interface AddServerFormProps {
@@ -15,6 +16,7 @@ export interface AddServerFormProps {
   apiKey: string;
   rememberPassword: boolean;
   useApiKey: boolean;
+  allowInvalidCerts: boolean;
   onNameChange: (value: string) => void;
   onUrlChange: (value: string) => void;
   onUsernameChange: (value: string) => void;
@@ -22,6 +24,7 @@ export interface AddServerFormProps {
   onApiKeyChange: (value: string) => void;
   onRememberPasswordChange: (value: boolean) => void;
   onUseApiKeyChange: (value: boolean) => void;
+  onAllowInvalidCertsChange: (value: boolean) => void;
   onSubmit: () => void;
   onCancel: () => void;
   validationErrors?: {
@@ -42,6 +45,7 @@ export const AddServerForm = React.memo<AddServerFormProps>(
     apiKey,
     rememberPassword,
     useApiKey,
+    allowInvalidCerts,
     onNameChange,
     onUrlChange,
     onUsernameChange,
@@ -49,6 +53,7 @@ export const AddServerForm = React.memo<AddServerFormProps>(
     onApiKeyChange,
     onRememberPasswordChange,
     onUseApiKeyChange,
+    onAllowInvalidCertsChange,
     onSubmit,
     onCancel,
     validationErrors,
@@ -154,6 +159,12 @@ export const AddServerForm = React.memo<AddServerFormProps>(
           </div>
           <ToggleSwitch checked={useApiKey} onChange={onUseApiKeyChange} />
         </label>
+
+        <AllowInvalidCertsToggle
+          checked={allowInvalidCerts}
+          onChange={onAllowInvalidCertsChange}
+          disabled={isSubmitting}
+        />
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
           <Button

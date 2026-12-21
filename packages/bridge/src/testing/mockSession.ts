@@ -104,6 +104,7 @@ export function newMockServer(count: number, input: AddServerInput): SavedServer
     name: input.name,
     url: input.url,
     username: input.username,
+    allow_invalid_certs: input.allow_invalid_certs ?? false,
     credential_status: input.remember_password === false ? 'session_only' : 'stored',
   };
 }
@@ -121,6 +122,7 @@ export function mergeMockServerUpdate(
       name: input.name ?? existing.name,
       url: input.url ?? existing.url,
       username: input.username ?? existing.username,
+      allow_invalid_certs: input.allow_invalid_certs ?? existing.allow_invalid_certs,
       ...(passwordProvided
         ? {
             credential_status: input.remember_password !== false ? 'stored' : 'session_only',

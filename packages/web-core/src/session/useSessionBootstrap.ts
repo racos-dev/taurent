@@ -284,7 +284,10 @@ export function useSessionBootstrap({
   // The raw loading state would flicker during rapid transitions. Instead,
   // once we enter a loading state, we stay loading until the connection
   // outcome is definitively resolved (connected or failed).
-  const rawIsLoading = !isHydrated || serversLoading || isConnecting || isAttemptingAutoConnect;
+  // Public routes keep their screen mounted while servers reload or a connection
+  // is attempted: swapping in the loading screen would discard form state and errors.
+  const rawIsLoading =
+    !isHydrated || isAttemptingAutoConnect || (!isOnPublicPath && (serversLoading || isConnecting));
 
   // Advance the settling flags monotonically — once set, they stay set
   // until the connectedServerId changes (which resets them above).

@@ -1,8 +1,9 @@
 import React, { useCallback, useState, type FormEvent } from 'react';
 import { cn, Icon, normalizeServerUrl } from '@taurent/shared';
-import type { CredentialStatus } from '@taurent/shared/types/server';
+import type { CredentialStatus, ServerManagerContextType } from '@taurent/shared/types/server';
 import { useAddServerScreenController } from '@taurent/web-core/screens';
 import { AddServerForm } from '../../server-setup/AddServerForm';
+import { AllowInvalidCertsToggle } from '../../server-setup/AllowInvalidCertsToggle';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
 import { ToggleSwitch } from '../../primitives/ToggleSwitch';
@@ -36,6 +37,7 @@ export interface ServerOverviewSettingsPanelServer {
   name: string;
   url: string;
   username?: string;
+  allowInvalidCerts?: boolean;
   credentialStatus?: CredentialStatus;
 }
 
@@ -47,7 +49,12 @@ export interface SaveServerData {
   password?: string;
   /** Omit or pass empty string to leave the existing API key unchanged. */
   apiKey?: string;
+  allowInvalidCerts: boolean;
 }
+
+type AddSavedServer = (
+  ...args: Parameters<ServerManagerContextType['addServer']>
+) => Promise<ServerOverviewSettingsPanelServer>;
 
 export interface ServerOverviewSettingsPanelProps {
   servers: ServerOverviewSettingsPanelServer[];
@@ -58,12 +65,7 @@ export interface ServerOverviewSettingsPanelProps {
   activeServerIdOverride?: string | null;
   isLoading: boolean;
   error: string | null;
-  onAddServer: (
-    name: string,
-    url: string,
-    username: string,
-    password: string
-  ) => Promise<ServerOverviewSettingsPanelServer>;
+  onAddServer: AddSavedServer;
   /** Atomic save: updates server profile and optionally the password/API key in one call.
    *  Callers can reconnect the live session after this succeeds. */
   onSaveServer: (serverId: string, data: SaveServerData) => Promise<void>;
@@ -84,12 +86,7 @@ export interface ServerOverviewSettingsPanelProps {
 }
 
 interface InlineAddServerFormProps {
-  onAddServer: (
-    name: string,
-    url: string,
-    username: string,
-    password: string
-  ) => Promise<ServerOverviewSettingsPanelServer>;
+  onAddServer: AddSavedServer;
   onCancel: () => void;
   bridgeServers: {
     normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }>;
@@ -104,8 +101,8 @@ const InlineAddServerForm = React.memo<InlineAddServerFormProps>(({
   const { t } = useTaurentTranslation('auth');
   const formatError = useLocalizedErrorFormatter();
   const addController = useAddServerScreenController({
-    addServer: async (name, url, username, password) => {
-      const server = await onAddServer(name, url, username, password);
+    addServer: async (...args) => {
+      const server = await onAddServer(...args);
       return { id: server.id };
     },
     bridgeServers,
@@ -133,6 +130,8 @@ const InlineAddServerForm = React.memo<InlineAddServerFormProps>(({
         onRememberPasswordChange={addController.setRememberPassword}
         useApiKey={false}
         onUseApiKeyChange={() => {}}
+        allowInvalidCerts={addController.allowInvalidCerts}
+        onAllowInvalidCertsChange={addController.setAllowInvalidCerts}
         error={addController.error}
         isSubmitting={addController.isSubmitting}
         onSubmit={addController.handleSubmit}
@@ -173,6 +172,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
   const [editName, setEditName] = useState('');
   const [editUrl, setEditUrl] = useState('');
   const [editUsername, setEditUsername] = useState('');
+  const [editAllowInvalidCerts, setEditAllowInvalidCerts] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   const handleEditServer = useCallback(
@@ -183,6 +183,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
         setEditName(server.name);
         setEditUrl(server.url);
         setEditUsername(server.username || '');
+        setEditAllowInvalidCerts(server.allowInvalidCerts ?? false);
         onEditPasswordChange('');
         onEditApiKeyChange('');
         onEditUseApiKeyChange(false);
@@ -223,6 +224,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
           username: editUseApiKey ? '' : editUsername.trim(),
           password: editUseApiKey ? undefined : editPassword || undefined,
           apiKey: editUseApiKey ? editApiKey || undefined : undefined,
+          allowInvalidCerts: editAllowInvalidCerts,
         });
 
         setEditingServerId(null);
@@ -241,6 +243,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
       editName,
       editUrl,
       editUsername,
+      editAllowInvalidCerts,
       editUseApiKey,
       editPassword,
       editApiKey,
@@ -418,6 +421,12 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                             </div>
                             <ToggleSwitch checked={editUseApiKey} onChange={onEditUseApiKeyChange} />
                           </label>
+
+                          <AllowInvalidCertsToggle
+                            checked={editAllowInvalidCerts}
+                            onChange={setEditAllowInvalidCerts}
+                            className="bg-background"
+                          />
 
                           <div className="flex gap-3 pt-2">
                             <Button

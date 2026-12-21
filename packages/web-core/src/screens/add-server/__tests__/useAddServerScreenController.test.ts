@@ -31,8 +31,10 @@ describe('useAddServerScreenController', () => {
     const bridgeServers = {
       normalizeServerUrl: vi.fn().mockResolvedValue({ normalized: 'http://localhost:8080' }),
     };
+    const removeServer = vi.fn().mockRejectedValue(new Error('cleanup failed'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { result } = renderHook(() =>
-      useAddServerScreenController({ addServer, onSuccess, bridgeServers }),
+      useAddServerScreenController({ addServer, removeServer, onSuccess, bridgeServers }),
     );
 
     act(() => {
@@ -46,6 +48,9 @@ describe('useAddServerScreenController', () => {
       await result.current.handleSubmit();
     });
 
+    expect(removeServer).toHaveBeenCalledWith('server-1');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
     expect(result.current.name).toBe('Local qBittorrent');
     expect(result.current.url).toBe('http://localhost:8080');
     expect(result.current.username).toBe('admin');

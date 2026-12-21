@@ -8,6 +8,7 @@ import {
 import { useTaurentTranslation } from './LocalizationProvider';
 
 const CATEGORY_KEYS = {
+  certificate: 'certificate',
   auth: 'auth',
   network: 'network',
   http: 'http',

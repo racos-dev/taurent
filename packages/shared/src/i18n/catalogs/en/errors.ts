@@ -1,5 +1,6 @@
 export const englishErrors = {
     unknown: 'Something went wrong. Try again.',
+    certificate: 'The server\'s HTTPS certificate isn\'t trusted. If this is your server, turn on "Allow untrusted certificate" in its settings and try again.',
     auth: 'Authentication failed. Check your username and password.',
     network: 'Cannot reach the server. Check the address and your network connection.',
     http: 'The server returned an error. Try again.',

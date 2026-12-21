@@ -101,6 +101,12 @@ impl BackendError {
         matches!(self, Self::Network { .. })
     }
 
+    /// Returns true when TLS rejected the server's certificate.
+    pub fn is_certificate_error(&self) -> bool {
+        matches!(self, Self::Network { message }
+            if message.to_lowercase().contains("invalid peer certificate"))
+    }
+
     /// Returns true for HTTP non-success errors.
     pub fn is_http(&self) -> bool {
         matches!(self, Self::Http { .. })
@@ -192,15 +198,24 @@ impl Display for BackendError {
 
 impl std::error::Error for BackendError {}
 
+/// Join an error with its `source()` chain; reqwest's own message omits the cause.
+fn error_chain(error: &dyn std::error::Error) -> String {
+    std::iter::successors(Some(error), |e| e.source())
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(": ")
+}
+
 impl From<reqwest::Error> for BackendError {
     fn from(value: reqwest::Error) -> Self {
+        let chain = error_chain(&value);
         if value.is_timeout() {
-            return Self::network(format!("request timed out: {}", value));
+            return Self::network(format!("request timed out: {}", chain));
         }
         if value.is_connect() {
-            return Self::network(format!("connection failed: {}", value));
+            return Self::network(format!("connection failed: {}", chain));
         }
-        Self::network(value.to_string())
+        Self::network(chain)
     }
 }
 
@@ -217,3 +232,43 @@ impl From<std::io::Error> for BackendError {
 }
 
 pub type BackendResult<T> = Result<T, BackendError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_chain_includes_every_source() {
+        let cause = std::io::Error::other("invalid peer certificate: UnknownIssuer");
+        assert_eq!(
+            error_chain(&Wrapper(cause)),
+            "wrapper: invalid peer certificate: UnknownIssuer"
+        );
+    }
+
+    #[test]
+    fn certificate_errors_are_recognised() {
+        assert!(BackendError::network(
+            "connection failed: client error (Connect): Invalid peer certificate: UnknownIssuer"
+        )
+        .is_certificate_error());
+        assert!(
+            !BackendError::network("connection failed: connection refused").is_certificate_error()
+        );
+    }
+
+    #[derive(Debug)]
+    struct Wrapper(std::io::Error);
+
+    impl Display for Wrapper {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            f.write_str("wrapper")
+        }
+    }
+
+    impl std::error::Error for Wrapper {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+}

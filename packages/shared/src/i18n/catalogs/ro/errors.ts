@@ -3,6 +3,7 @@ import type { CatalogShape } from '../shape';
 
 export const romanianErrors = {
     unknown: 'Ceva nu a funcționat. Încearcă din nou.',
+    certificate: 'Certificatul HTTPS al serverului nu este de încredere. Dacă este serverul tău, activează „Permite certificat nesigur” în setările lui și încearcă din nou.',
     auth: 'Autentificarea a eșuat. Verifică numele de utilizator și parola.',
     network: 'Serverul nu poate fi contactat. Verifică adresa și conexiunea la rețea.',
     http: 'Serverul a returnat o eroare. Încearcă din nou.', conflict: 'Acest element există deja.',

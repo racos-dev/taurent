@@ -268,7 +268,20 @@ test.describe('desktop utility windows', () => {
       name: 'Mock Server Updated',
       url: 'http://updated.example:9090',
       username: 'updated-user',
+      allow_invalid_certs: false,
     });
+  });
+
+  test('can allow an untrusted certificate while disconnected', async ({ page }) => {
+    await gotoSettingsServers(page, 'saved-server-unavailable');
+
+    await serverCard(page, 'Mock Server').getByTitle('Edit server').click();
+    const editForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Edit Server' }) });
+    await editForm.getByRole('button', { name: /Allow untrusted certificate/ }).click();
+    await editForm.getByRole('button', { name: 'Save Changes' }).click();
+
+    await expect.poll(async () => (await readLatestRecordedCall(page, 'servers.updateServer'))?.args[0])
+      .toMatchObject({ id: 'mock-server-id', allow_invalid_certs: true });
   });
 
   test('shows visible feedback and preserves active server on failed atomic switch', async ({ page }) => {

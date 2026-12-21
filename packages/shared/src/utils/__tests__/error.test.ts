@@ -360,3 +360,13 @@ describe('formatUserMessage', () => {
     expect(formatUserMessage(new Error('MockSyncError'))).toBe('Something went wrong. Try again.');
   });
 });
+
+describe('classifyError — untrusted certificate', () => {
+  it.each([
+    'network error: connection failed: client error (Connect): invalid peer certificate: UnknownIssuer',
+    'network error: connection failed: error sending request for url (https://pi.local:14031/api/v2/auth/login): invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))',
+  ])('wins over the network and auth patterns in %s', (message) => {
+    expect(classifyError(message)).toBe('certificate');
+    expect(formatUserMessageForContext(message, 'add-server')).toContain('Allow untrusted certificate');
+  });
+});

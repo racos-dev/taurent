@@ -277,6 +277,7 @@ pub async fn session_connect_by_id(
         username: username.clone(),
         password: creds.password.clone(),
         api_key: creds.api_key.clone(),
+        allow_invalid_certs: meta.allow_invalid_certs,
     };
 
     let generation = {
@@ -299,6 +300,7 @@ pub async fn session_connect_by_id(
         creds.api_key.as_deref(),
         &username,
         &creds.password,
+        meta.allow_invalid_certs,
     )
     .await;
 
@@ -443,6 +445,7 @@ pub async fn session_switch_server_by_id(
         username: username.clone(),
         password: creds.password.clone(),
         api_key: creds.api_key.clone(),
+        allow_invalid_certs: meta.allow_invalid_certs,
     };
 
     // Step 2: Authenticate and probe the candidate server (NO session mutation)
@@ -453,6 +456,7 @@ pub async fn session_switch_server_by_id(
         creds.api_key.as_deref(),
         &username,
         &creds.password,
+        meta.allow_invalid_certs,
     )
     .await;
 
@@ -583,6 +587,7 @@ pub async fn session_reconnect(
         identity.api_key.as_deref(),
         &identity.username,
         &identity.password,
+        identity.allow_invalid_certs,
     )
     .await;
 
@@ -750,6 +755,7 @@ pub fn session_switch_server(
         username: server_username,
         password: server_password,
         api_key,
+        allow_invalid_certs: false,
     };
     let generation = session.switch_server(identity);
     emit_session_changed(
@@ -828,6 +834,7 @@ pub fn session_set_connecting(
         username: server_username,
         password: server_password,
         api_key,
+        allow_invalid_certs: false,
     });
 
     emit_session_changed(

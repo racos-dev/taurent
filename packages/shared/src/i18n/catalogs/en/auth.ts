@@ -63,6 +63,8 @@ export const englishAuth = {
       rememberPassword: 'Remember password',
       useApiKey: 'Use API Key',
       useApiKeyDescription: 'Authenticate with a qBittorrent API key instead of a username and password',
+      allowInvalidCerts: 'Allow untrusted certificate',
+      allowInvalidCertsDescription: 'Connect even if the server\'s HTTPS certificate is self-signed or can\'t be verified. Taurent can\'t confirm it is talking to the real server, so only use this on networks you trust.',
       adding: 'Adding…',
       requiredFields: 'Please fill in all required fields',
       enterApiKey: 'Enter API key',

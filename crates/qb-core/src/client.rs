@@ -114,6 +114,12 @@ fn body_snippet(bytes: &[u8]) -> Option<String> {
     String::from_utf8_lossy(trimmed).trim().to_string().into()
 }
 
+/// Every client that talks to qBittorrent must start here so login and later
+/// requests agree on TLS verification.
+fn client_builder(allow_invalid_certs: bool) -> reqwest::ClientBuilder {
+    Client::builder().danger_accept_invalid_certs(allow_invalid_certs)
+}
+
 /// Authenticate against a qBittorrent server and return an HTTP client
 /// suitable for steady-state requests plus a session cookie string.
 ///
@@ -136,14 +142,19 @@ fn body_snippet(bytes: &[u8]) -> Option<String> {
 ///
 /// When `url.scheme()` is empty (i.e. no explicit `http://` or `https://`),
 /// the function attempts HTTPS first and only falls back to HTTP if the
-/// HTTPS attempt fails with a network-level error. The fallback logs a
-/// warning when credentials are sent over plaintext HTTP.
+/// HTTPS attempt fails with a network-level error other than a rejected
+/// certificate, which is returned as is so credentials never reach a host that
+/// failed its identity check. The fallback logs a warning when credentials are
+/// sent over plaintext HTTP.
+///
+/// `allow_invalid_certs` disables TLS certificate verification.
 pub async fn qbittorrent_login(
     url: &Url,
     allow_http_fallback: bool,
     api_key: Option<&str>,
     username: &str,
     password: &str,
+    allow_invalid_certs: bool,
 ) -> BackendResult<(Client, String, String)> {
     const LOGIN_TIMEOUT_SECS: u64 = 10;
     const REQUEST_TIMEOUT_SECS: u64 = 30;
@@ -158,23 +169,43 @@ pub async fn qbittorrent_login(
             redact_credentials_in_url(url)
         );
         let (client, base_url, used_http_fallback) = if allow_http_fallback {
-            match build_api_key_client_for_scheme(url, "https", key, REQUEST_TIMEOUT).await {
+            match build_api_key_client_for_scheme(
+                url,
+                "https",
+                key,
+                REQUEST_TIMEOUT,
+                allow_invalid_certs,
+            )
+            .await
+            {
                 Ok((client, base_url)) => (client, base_url, false),
-                Err(err) if err.is_network_error() => {
+                Err(err) if err.is_network_error() && !err.is_certificate_error() => {
                     log::warn!(
                         "HTTPS API-key probe failed for {}, falling back to HTTP",
                         redact_credentials_in_url(url)
                     );
-                    let (client, base_url) =
-                        build_api_key_client_for_scheme(url, "http", key, REQUEST_TIMEOUT).await?;
+                    let (client, base_url) = build_api_key_client_for_scheme(
+                        url,
+                        "http",
+                        key,
+                        REQUEST_TIMEOUT,
+                        allow_invalid_certs,
+                    )
+                    .await?;
                     (client, base_url, true)
                 }
                 Err(err) => return Err(err),
             }
         } else {
             let scheme = url.scheme();
-            let (client, base_url) =
-                build_api_key_client_for_scheme(url, scheme, key, REQUEST_TIMEOUT).await?;
+            let (client, base_url) = build_api_key_client_for_scheme(
+                url,
+                scheme,
+                key,
+                REQUEST_TIMEOUT,
+                allow_invalid_certs,
+            )
+            .await?;
             (client, base_url, scheme.eq_ignore_ascii_case("http"))
         };
         if used_http_fallback {
@@ -189,24 +220,47 @@ pub async fn qbittorrent_login(
     // Username/password path: try login with scheme fallback if needed.
     let (login_outcome, used_http_fallback) = if allow_http_fallback {
         // Try https first
-        let https_attempt = attempt_login(url, "https", username, password, LOGIN_TIMEOUT).await;
+        let https_attempt = attempt_login(
+            url,
+            "https",
+            username,
+            password,
+            LOGIN_TIMEOUT,
+            allow_invalid_certs,
+        )
+        .await;
         match https_attempt {
             Ok(result) => (result, false),
-            Err(err) if err.is_network_error() => {
+            Err(err) if err.is_network_error() && !err.is_certificate_error() => {
                 // Fall back to http
                 log::warn!(
                     "HTTPS login failed for {}, falling back to HTTP (credentials will be sent in plaintext)",
                     redact_credentials_in_url(url)
                 );
-                let http_attempt =
-                    attempt_login(url, "http", username, password, LOGIN_TIMEOUT).await?;
+                let http_attempt = attempt_login(
+                    url,
+                    "http",
+                    username,
+                    password,
+                    LOGIN_TIMEOUT,
+                    allow_invalid_certs,
+                )
+                .await?;
                 (http_attempt, true)
             }
             Err(err) => return Err(err),
         }
     } else {
         let scheme = url.scheme();
-        let result = attempt_login(url, scheme, username, password, LOGIN_TIMEOUT).await?;
+        let result = attempt_login(
+            url,
+            scheme,
+            username,
+            password,
+            LOGIN_TIMEOUT,
+            allow_invalid_certs,
+        )
+        .await?;
         (result, scheme.eq_ignore_ascii_case("http"))
     };
 
@@ -220,7 +274,7 @@ pub async fn qbittorrent_login(
     // Build the steady-state authenticated client. If the login outcome
     // requires Authorization headers baked in (API key or Basic auth without
     // SID), propagate them via default_headers.
-    let mut builder = Client::builder().timeout(REQUEST_TIMEOUT);
+    let mut builder = client_builder(allow_invalid_certs).timeout(REQUEST_TIMEOUT);
     if let Some(extra) = login_outcome.default_headers {
         builder = builder.default_headers(extra);
     }
@@ -276,6 +330,7 @@ async fn build_api_key_client_for_scheme(
     scheme: &str,
     key: &str,
     request_timeout: std::time::Duration,
+    allow_invalid_certs: bool,
 ) -> BackendResult<(Client, String)> {
     let mut resolved = base.clone();
     resolved
@@ -291,7 +346,7 @@ async fn build_api_key_client_for_scheme(
     let header_value = HeaderValue::from_str(&auth_value)
         .map_err(|err| BackendError::new(format!("Invalid API key header value: {}", err)))?;
     headers.insert(AUTHORIZATION, header_value);
-    let client = Client::builder()
+    let client = client_builder(allow_invalid_certs)
         .timeout(request_timeout)
         .default_headers(headers)
         .build()
@@ -316,6 +371,7 @@ async fn attempt_login(
     username: &str,
     password: &str,
     login_timeout: std::time::Duration,
+    allow_invalid_certs: bool,
 ) -> BackendResult<LoginOutcome> {
     let mut resolved = base.clone();
     resolved
@@ -330,7 +386,7 @@ async fn attempt_login(
     let login_url = format!("{}api/v2/auth/login", resolved);
     log::info!("Attempting login to: {}", login_url);
 
-    let login_client = Client::builder()
+    let login_client = client_builder(allow_invalid_certs)
         .timeout(login_timeout)
         .build()
         .map_err(|err| BackendError::new(format!("Failed to create login HTTP client: {}", err)))?;
@@ -395,7 +451,14 @@ async fn attempt_login(
             status,
             login_url
         );
-        try_basic_auth_probe(&resolved, username, password, login_timeout).await
+        try_basic_auth_probe(
+            &resolved,
+            username,
+            password,
+            login_timeout,
+            allow_invalid_certs,
+        )
+        .await
     }
 }
 
@@ -406,6 +469,7 @@ async fn try_basic_auth_probe(
     username: &str,
     password: &str,
     login_timeout: std::time::Duration,
+    allow_invalid_certs: bool,
 ) -> BackendResult<LoginOutcome> {
     let version_url = format!("{}api/v2/app/version", resolved);
     let base_url = canonical_base_url(resolved);
@@ -419,7 +483,7 @@ async fn try_basic_auth_probe(
     let mut headers = HeaderMap::new();
     headers.insert(AUTHORIZATION, header_value);
 
-    let client = Client::builder()
+    let client = client_builder(allow_invalid_certs)
         .timeout(login_timeout)
         .default_headers(headers.clone())
         .build()

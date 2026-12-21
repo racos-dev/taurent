@@ -15,6 +15,7 @@ fn test_server() -> ServerIdentity {
         username: "admin".into(),
         password: "secret".into(),
         api_key: None,
+        allow_invalid_certs: false,
     }
 }
 
@@ -47,6 +48,7 @@ fn connect_commits_new_identity_and_discards_previous() {
         username: "user".into(),
         password: "pass".into(),
         api_key: None,
+        allow_invalid_certs: false,
     };
     let client2 = reqwest::Client::new();
     let cookie2 = "SID=candidate".to_string();
@@ -219,6 +221,7 @@ fn switch_server_resets_to_connecting() {
         username: "user".into(),
         password: "pass".into(),
         api_key: None,
+        allow_invalid_certs: false,
     };
 
     mgr.set_connecting(old_server);
@@ -831,6 +834,7 @@ fn atomic_switch_connect_does_not_clobber_previous_session_until_repo_persisted(
         username: "user".into(),
         password: "pass".into(),
         api_key: None,
+        allow_invalid_certs: false,
     };
     let client2 = reqwest::Client::new();
     let cookie2 = "SID=candidate".to_string();

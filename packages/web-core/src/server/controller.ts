@@ -43,6 +43,7 @@ export function toServer(summary: SavedServerSummary): Server {
     name: summary.name,
     url: summary.url,
     username: summary.username,
+    allowInvalidCerts: summary.allow_invalid_certs ?? false,
     isAuthenticated: false,
     credentialStatus: summary.credential_status,
     credentialWarning: summary.credential_warning,
@@ -152,6 +153,7 @@ export function useServerManagerController({
       password: string,
       rememberPassword = true,
       apiKey?: string,
+      allowInvalidCerts = false,
     ): Promise<Server> => {
       setState((prev) => ({ ...prev, loading: true, error: null }));
 
@@ -163,6 +165,7 @@ export function useServerManagerController({
           password,
           remember_password: rememberPassword,
           api_key: apiKey,
+          allow_invalid_certs: allowInvalidCerts,
         });
 
         const newServer = toServer(summary);
@@ -231,6 +234,7 @@ export function useServerManagerController({
         password?: string;
         rememberPassword?: boolean;
         apiKey?: string | null;
+        allowInvalidCerts?: boolean;
       },
     ) => {
       setState((prev) => ({ ...prev, loading: true, error: null }));
@@ -244,6 +248,7 @@ export function useServerManagerController({
           password: updates.password,
           api_key: updates.apiKey,
           remember_password: updates.rememberPassword,
+          allow_invalid_certs: updates.allowInvalidCerts,
         });
 
         const updatedServer = toServer(updatedSummary);
