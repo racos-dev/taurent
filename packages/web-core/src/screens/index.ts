@@ -2,7 +2,7 @@
 
 export * from './home/useHomeScreenController';
 export * from './home/createTorrentWorkspaceController';
-export * from './home/createMobileHomeController';
+export * from './home/useMobileHomeController';
 export * from './settings/useSettingsScreenController';
 export * from './settings/useRemoteSettingsDraft';
 export * from './filters/useFiltersScreenController';
