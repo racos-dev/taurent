@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildServerTargetPath, dirname } from './pathMapping';
+import { buildServerFolderRowPath, buildServerTargetPath, dirname } from './pathMapping';
 
 describe('buildServerTargetPath', () => {
   // -------------------------------------------------------------------------
@@ -195,5 +195,22 @@ describe('buildServerTargetPath', () => {
     it('handles mixed separators', () => {
       expect(dirname('D:\\Downloads/FolderB\\sub\\file.txt')).toBe('D:/Downloads/FolderB/sub');
     });
+  });
+});
+
+describe('buildServerFolderRowPath', () => {
+  const file = { name: 'movie.mkv', path: 'Movie/Movie/movie.mkv', children: [] };
+  const inner = { name: 'Movie', path: 'Movie/Movie', children: [file] };
+  const outer = { name: 'Movie', path: 'Movie', children: [inner] };
+
+  it('returns the folder, not the file, for a single file nested in folders', () => {
+    const contentPath = 'D:\\Downloads\\Movie\\Movie\\movie.mkv';
+    expect(buildServerFolderRowPath(contentPath, inner, true)).toBe('D:/Downloads/Movie/Movie');
+    expect(buildServerFolderRowPath(contentPath, outer, true)).toBe('D:/Downloads/Movie');
+  });
+
+  it('joins the folder onto the content root for multi-file torrents', () => {
+    expect(buildServerFolderRowPath('/data/Movie', outer, false)).toBe('/data/Movie');
+    expect(buildServerFolderRowPath('/data/Show', { path: 'Show/Extras', children: [file] }, false)).toBe('/data/Show/Extras');
   });
 });
