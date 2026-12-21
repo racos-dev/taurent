@@ -16,7 +16,6 @@ export const englishManagement = {
   noTags: 'No tags', noTagsYet: 'No tags yet', noTrackersYet: 'No trackers yet',
   trackerTorrents_one: '{{count}} torrent', trackerTorrents_few: '{{count}} torrents',
   trackerTorrents_other: '{{count}} torrents',
-  duplicateCategory: 'A category with this name already exists', duplicateTag: 'A tag with this name already exists',
   deleteCategoryTitle: 'Delete "{{name}}"?',
   deleteCategoryMessage: 'Torrents in this category will become uncategorized. This action cannot be undone.',
   deleteTagTitle: 'Delete "{{name}}"?',

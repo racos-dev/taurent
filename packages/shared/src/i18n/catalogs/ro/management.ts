@@ -1,5 +1,6 @@
 import type { EnglishCatalogs } from '../en';
 import type { CatalogShape } from '../shape';
+
 export const romanianManagement = {
   filters: 'Filtre', status: 'Stare', categories: 'Categorii', tags: 'Etichete', trackers: 'Trackere',
   selected: '{{name}} selectat',
@@ -23,7 +24,6 @@ export const romanianManagement = {
   noTrackersYet: 'Încă nu există trackere',
   trackerTorrents_one: '{{count}} torrent', trackerTorrents_few: '{{count}} torrente',
   trackerTorrents_other: '{{count}} de torrente',
-  duplicateCategory: 'Există deja o categorie cu acest nume', duplicateTag: 'Există deja o etichetă cu acest nume',
   deleteCategoryTitle: 'Ștergi „{{name}}”?',
   deleteCategoryMessage: 'Torrentele din această categorie vor rămâne fără categorie. Această acțiune nu poate fi anulată.',
   deleteTagTitle: 'Ștergi „{{name}}”?',
