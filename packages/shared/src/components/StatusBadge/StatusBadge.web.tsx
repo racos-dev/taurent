@@ -107,22 +107,3 @@ export const StatusBadge: React.FC<StatusBadgeWebProps> = React.memo(({
 });
 
 StatusBadge.displayName = 'StatusBadge';
-
-export const StatusDot: React.FC<{ status: StatusType; size?: number }> = React.memo(({
-  status,
-  size = 8,
-}) => {
-  const config = statusConfig[status];
-
-  return (
-    <span
-      className={
-        // i18n-audit-ignore: CSS class composition is not user-visible text.
-        `inline-block rounded-full ${config.bgClass}`
-      }
-      style={{ width: size, height: size }}
-    />
-  );
-});
-
-StatusDot.displayName = 'StatusDot';
