@@ -100,7 +100,6 @@ export default defineConfig(async () => ({
             { find: '@tauri-apps/plugin-clipboard-manager', replacement: path.resolve(__dirname, './src/testing/mockTauriPluginClipboard.ts') },
             { find: '@tauri-apps/plugin-dialog', replacement: path.resolve(__dirname, './src/testing/mockTauriPluginDialog.ts') },
             { find: '@tauri-apps/plugin-store', replacement: path.resolve(__dirname, './src/testing/mockTauriPluginStore.ts') },
-            { find: '@tauri-apps/plugin-window-state', replacement: path.resolve(__dirname, './src/testing/mockTauriWindowState.ts') },
           ]
         : [];
       return [
