@@ -30,7 +30,6 @@ interface DesktopAutomation {
   setUpdateError(message: string | null): void;
   setNextMutationFailure(operation: string, error: string): void;
   getPendingMutationFailure(): { operation: string; error: string } | null;
-  syncCallCount(): number;
 }
 
 interface MockTauriEventRecord {
@@ -187,7 +186,7 @@ export async function readLatestRecordedCall(page: Page, name: string): Promise<
 }
 
 export async function readSyncCallCount(page: Page): Promise<number> {
-  return page.evaluate(() => window.__TAURENT_AUTOMATION__?.syncCallCount() ?? 0);
+  return (await readRecordedCalls(page)).filter((call) => call.name === 'syncMaindata').length;
 }
 
 export async function readEmittedTauriEvents(page: Page): Promise<MockTauriEventRecord[]> {
