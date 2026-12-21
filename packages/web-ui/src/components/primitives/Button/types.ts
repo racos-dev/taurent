@@ -27,8 +27,3 @@ export interface ButtonWebProps extends ButtonBaseProps {
   children?: React.ReactNode;
   title?: string;
 }
-
-export interface ButtonNativeProps extends ButtonBaseProps {
-  onPress: () => void;
-  label?: string;
-}

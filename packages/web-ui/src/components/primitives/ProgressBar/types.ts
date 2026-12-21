@@ -14,8 +14,3 @@ export interface ProgressBarWebProps extends ProgressBarBaseProps {
   className?: string;
   animated?: boolean;
 }
-
-export interface ProgressBarNativeProps extends ProgressBarBaseProps {
-  className?: string;
-  animated?: boolean;
-}
