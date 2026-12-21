@@ -65,6 +65,9 @@ jobs:
     if: contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,')
     runs-on: ${{ needs.changes.outputs.local == 'true' && 'taurent-ci' || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      DESKTOP: ${{ contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',desktop,') }}
+      MOBILE: ${{ contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',mobile,') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,38 +85,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate capabilities
-        run: pnpm codegen:capabilities
-
-      - name: Install Playwright Chromium
-        run: pnpm --filter taurent exec playwright install --with-deps chromium
-
-      - name: Check app versions
-        run: node scripts/ci/check-versions.mjs
-
-      - name: Script tests
-        run: pnpm test:scripts
+      - name: Run local checks
+        run: pnpm ci:local
 
       - name: Localization audit
         run: pnpm i18n:audit:ci
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Unit tests
-        run: pnpm test:unit
-
-      - name: Mobile unit tests
-        run: pnpm mobile:test
+      - name: Install Playwright Chromium
+        if: env.DESKTOP == 'true' || env.MOBILE == 'true'
+        run: pnpm --filter taurent exec playwright install --with-deps chromium
 
       - name: Desktop renderer E2E
+        if: env.DESKTOP == 'true'
         id: desktop-renderer-e2e
         run: pnpm desktop:renderer:e2e
 
       - name: Mobile renderer E2E
+        if: env.MOBILE == 'true'
         id: mobile-renderer-e2e
         run: pnpm mobile:renderer:e2e
 
@@ -153,9 +141,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate capabilities
-        run: pnpm codegen:capabilities
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@0a0b1db3a4e40d68af9ce1f11281259916528f39 # 1.90.0
         with:
@@ -174,9 +159,6 @@ jobs:
       - name: Rustfmt check
         run: cargo fmt --all --check
 
-      - name: Cargo check
-        run: cargo check --workspace --locked
-
       - name: Cargo tests
         run: cargo test --workspace --locked
 
@@ -187,7 +169,7 @@ jobs:
     name: Desktop Tauri Build (Linux)
     needs: changes
     if: >-
-      (contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,') ||
+      (contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',packaging,') ||
        contains(needs.changes.outputs.programs, ',rust,'))
     runs-on: ${{ needs.changes.outputs.local == 'true' && 'taurent-ci' || 'ubuntu-22.04' }}
     timeout-minutes: 45
@@ -214,9 +196,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Generate capabilities
-        run: pnpm codegen:capabilities
 
       - name: Install Linux deps
         if: runner.environment == 'github-hosted'
