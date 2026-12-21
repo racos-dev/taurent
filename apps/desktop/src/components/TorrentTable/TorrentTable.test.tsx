@@ -31,7 +31,7 @@ if (typeof localStorage !== 'undefined') {
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { createTorrentList } from '@taurent/bridge/testing/fixtures/torrent';
 import type { Torrent } from '@taurent/shared/types/qbittorrent';
@@ -227,6 +227,26 @@ describe('TorrentTable — rendering smoke', () => {
     expect(thead).toBeTruthy();
     const headerCells = container.querySelectorAll('thead th');
     expect(headerCells.length).toBeGreaterThan(0);
+  });
+
+  it('switches to virtual rows at 21 torrents and forwards row clicks', () => {
+    const torrents = createTorrentList(21);
+    const props = { ...defaultProps, onTorrentClick: vi.fn() };
+    const smallTable = <TorrentTable {...props} torrents={torrents.slice(0, 20)} />;
+    const { getAllByTestId, rerender } = render(smallTable);
+    const rows = getAllByTestId('torrent-row');
+    expect(rows).toHaveLength(20);
+    expect(rows[1].style.position).toBe('');
+
+    rerender(<TorrentTable {...props} torrents={torrents} />);
+    const virtualRows = getAllByTestId('torrent-row');
+    expect(virtualRows).toHaveLength(20);
+    expect(virtualRows[1].style.position).toBe('absolute');
+    fireEvent.click(virtualRows[1]);
+    expect(props.onTorrentClick).toHaveBeenCalledWith(torrents[1]);
+
+    rerender(smallTable);
+    expect(getAllByTestId('torrent-row')[1].style.position).toBe('');
   });
 
   it('renders 100 torrents with deterministic virtualizer rows', () => {

@@ -715,130 +715,30 @@ export const TorrentTable: React.FC<TorrentTableProps> = ({
     onBlankSpaceClick();
   }, [onBlankSpaceClick]);
 
-  if (!enableVirtualization) {
+  const renderRow = (index: number, start?: number) => {
+    const torrent = torrents[index];
     return (
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
-          <div
-            ref={parentRef}
-            className="flex flex-col h-full"
-            tabIndex={0}
-            onKeyDown={handleKeyDown}
-            onClick={handleBlankSpaceContainerClick}
-            onContextMenu={(e) => {
-              if (onRightClick) {
-                const target = e.target as HTMLElement;
-                const row = target.closest('tr');
-                if (row?.hasAttribute('data-index')) {
-                  const index = parseInt(row.getAttribute('data-index') || '0');
-                  const torrent = torrents[index];
-                  if (torrent) {
-                    const isSelected = selectedHashes.has(torrent.hash);
-                    onRightClick(e, torrent, isSelected);
-                  }
-                }
-              }
-            }}
-          >
-            {/* Single scroll container for horizontal + vertical scroll */}
-            <div className="flex-1 min-h-0 overflow-auto">
-              {/* Header */}
-              <div className="flex-none">
-                <table className="border-collapse table-fixed" style={{ width: `${tableMinWidth}px` }}>
-                  {renderColGroup()}
-                  <thead className="sticky top-0 z-10 bg-surface">
-                    {renderHeaderRow()}
-                  </thead>
-                </table>
-              </div>
-
-              {/* Body */}
-              <div className="relative" style={{ width: `${tableMinWidth}px` }}>
-                <table className="border-collapse table-fixed" style={{ width: `${tableMinWidth}px` }} data-testid="torrent-table">
-                  {renderColGroup()}
-                  <tbody>
-                    {torrents.map((torrent, index) => {
-                      const isSelected = selectedHashes.has(torrent.hash);
-                      return (
-                        <TorrentTableRow
-                          key={torrent.hash}
-                          columns={visibleColumns}
-                          columnWidths={columnWidths}
-                          torrent={torrent}
-                          rowIndex={index}
-                          isSelected={isSelected}
-                          isFocused={focusedHash === torrent.hash}
-                          onClick={onTorrentClick}
-                          onDoubleClick={onDoubleClick}
-                          style={{ height: `${ROW_HEIGHT}px` }}
-                        />
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </SortableContext>
-        <DragOverlay dropAnimation={null}>
-          {activeColumn ? (
-            <div
-            className="shadow-lg border border-primary/30 bg-surface-elevated rounded-md"
-              style={{
-                width: columnWidths[activeColumn.id] ?? activeColumn.minWidth,
-                minWidth: columnWidths[activeColumn.id] ?? activeColumn.minWidth,
-                maxWidth: columnWidths[activeColumn.id] ?? activeColumn.minWidth,
-              }}
-            >
-              <div className="flex items-center gap-1 px-1 py-1 text-xs font-medium text-text-primary truncate">
-                {activeColumn.label}
-              </div>
-            </div>
-          ) : null}
-        </DragOverlay>
-        {contextMenu && createPortal(
-          <HeaderContextMenu
-            activeColumn={localizedColumnMap[contextMenu.columnId] ?? null}
-            allColumns={availableColumns}
-            columnVisibility={columnVisibility}
-            visibleColumnIds={availableVisibleColumnIds}
-            x={contextMenu.x}
-            y={contextMenu.y}
-            onClose={handleCloseContextMenu}
-            onMoveColumn={handleMoveColumn}
-            onResizeAllToFit={handleResizeAllToFit}
-            onResizeToFit={handleResizeToFit}
-            onRestoreDefaults={handleRestoreDefaults}
-            onToggleColumn={handleToggleColumn}
-          />,
-          document.body
-        )}
-        {renderAuditEnabledRef.current ? (
-          <TorrentTableRenderAudit
-            torrents={torrents}
-            selectedHashes={selectedHashes}
-            sortField={sortField}
-            sortDirection={sortDirection}
-            focusedHash={focusedHash}
-            columnOrder={columnOrder}
-            columnVisibility={columnVisibility}
-            columnWidths={columnWidths}
-            contextMenuOpen={Boolean(contextMenu)}
-            activeColumnId={activeColumn?.id ?? null}
-            visibleColumns={visibleColumns}
-            tableMinWidth={tableMinWidth}
-            queueingEnabled={queueingEnabled}
-            availableVisibleColumnIds={availableVisibleColumnIds}
-          />
-        ) : null}
-      </DndContext>
+      <TorrentTableRow
+        key={torrent.hash}
+        columns={visibleColumns}
+        columnWidths={columnWidths}
+        torrent={torrent}
+        rowIndex={index}
+        isSelected={selectedHashes.has(torrent.hash)}
+        isFocused={focusedHash === torrent.hash}
+        onClick={onTorrentClick}
+        onDoubleClick={onDoubleClick}
+        style={start === undefined ? { height: ROW_HEIGHT } : {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: tableMinWidth,
+          transform: `translateY(${start}px)`,
+          height: ROW_HEIGHT,
+        }}
+      />
     );
-  }
+  };
 
   return (
     <DndContext
@@ -869,7 +769,7 @@ export const TorrentTable: React.FC<TorrentTableProps> = ({
             }
           }}
         >
-{/* Single scroll container for horizontal + vertical scroll */}
+          {/* Single scroll container for horizontal + vertical scroll */}
           <div ref={bodyRef} className="flex-1 min-h-0 overflow-auto">
             {/* Header — sticky so it stays visible when scrolling vertically */}
             <div className="flex-none">
@@ -879,45 +779,22 @@ export const TorrentTable: React.FC<TorrentTableProps> = ({
                   {renderHeaderRow()}
                 </thead>
               </table>
-              </div>
+            </div>
 
-              {/* Body */}
-              <div className="relative" style={{ width: `${tableMinWidth}px` }}>
-                <table className="border-collapse table-fixed" style={{ width: `${tableMinWidth}px` }} data-testid="torrent-table">
-                  {renderColGroup()}
-                  <tbody
-                    style={{
-                      width: `${tableMinWidth}px`,
-                      height: `${virtualizer.getTotalSize()}px`,
-                      position: 'relative',
-                    }}
-                  >
-                  {virtualRows.map((virtualRow) => {
-                    const torrent = torrents[virtualRow.index];
-                    const isSelected = selectedHashes.has(torrent.hash);
-
-                    return (
-                      <TorrentTableRow
-                        key={torrent.hash}
-                        columns={visibleColumns}
-                        columnWidths={columnWidths}
-                        torrent={torrent}
-                        rowIndex={virtualRow.index}
-                        isSelected={isSelected}
-                        isFocused={focusedHash === torrent.hash}
-                        onClick={onTorrentClick}
-                        onDoubleClick={onDoubleClick}
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: `${tableMinWidth}px`,
-                          transform: `translateY(${virtualRow.start}px)`,
-                          height: `${ROW_HEIGHT}px`,
-                        }}
-                      />
-                    );
-                  })}
+            {/* Body */}
+            <div className="relative" style={{ width: `${tableMinWidth}px` }}>
+              <table className="border-collapse table-fixed" style={{ width: `${tableMinWidth}px` }} data-testid="torrent-table">
+                {renderColGroup()}
+                <tbody
+                  style={enableVirtualization ? {
+                    width: `${tableMinWidth}px`,
+                    height: `${virtualizer.getTotalSize()}px`,
+                    position: 'relative',
+                  } : undefined}
+                >
+                  {enableVirtualization
+                    ? virtualRows.map(({ index, start }) => renderRow(index, start))
+                    : torrents.map((_, index) => renderRow(index))}
                 </tbody>
               </table>
             </div>
