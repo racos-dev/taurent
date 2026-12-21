@@ -367,13 +367,6 @@ export enum FilePriority {
   Maximal = 7,
 }
 
-// Piece state values
-export enum PieceState {
-  NotDownloaded = 0,
-  Downloading = 1,
-  Downloaded = 2,
-}
-
 // Category information
 export interface Category {
   name: string;
@@ -406,29 +399,6 @@ export enum TorrentConnectionStatus {
   Connected = "connected",
   Firewalled = "firewalled",
   Disconnected = "disconnected",
-}
-
-// Torrent state values
-export enum TorrentState {
-  Error = "error",
-  MissingFiles = "missingFiles",
-  Uploading = "uploading",
-  PausedUP = "pausedUP",
-  QueuedUP = "queuedUP",
-  StalledUP = "stalledUP",
-  CheckingUP = "checkingUP",
-  ForcedUP = "forcedUP",
-  Allocating = "allocating",
-  Downloading = "downloading",
-  MetaDL = "metaDL",
-  PausedDL = "pausedDL",
-  QueuedDL = "queuedDL",
-  StalledDL = "stalledDL",
-  CheckingDL = "checkingDL",
-  ForcedDL = "forcedDL",
-  CheckingResumeData = "checkingResumeData",
-  Moving = "moving",
-  Unknown = "unknown",
 }
 
 // Application build info — standalone contract for GET /api/v2/app/buildInfo.
@@ -474,29 +444,6 @@ export interface SearchPlugin {
   supportedCategories: { id: string; name: string }[];
   url: string;
   version: string;
-}
-
-// RSS item
-export interface RSSItem {
-  name: string;
-  url?: string;
-}
-
-// RSS rule
-export interface RSSRule {
-  enabled: boolean;
-  mustContain: string;
-  mustNotContain: string;
-  useRegex: boolean;
-  episodeFilter: string;
-  smartFilter: boolean;
-  previouslyMatchedEpisodes: string[];
-  affectedFeeds: string[];
-  ignoreDays: number;
-  lastMatch: string;
-  addPaused: boolean;
-  assignedCategory: string;
-  savePath: string;
 }
 
 // Server state from sync/maindata (also available via transfer/info)
