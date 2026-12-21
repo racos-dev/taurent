@@ -5,7 +5,6 @@ import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
 import { useQBClient, useMaindataState } from '../connection/QBClientProvider';
 import { createTorrentsHook } from '@taurent/web-core/hooks';
 import { createAddTorrentHook } from '@taurent/web-core/torrents';
-import { createMobileHomeController } from '@taurent/web-core/screens';
 
 // Inlined platform wiring — all logic lives in @taurent/web-core.
 //
@@ -13,7 +12,6 @@ import { createMobileHomeController } from '@taurent/web-core/screens';
 // directly so it can branch on `bridge.capabilities.supportsWorkspaceViewRust`
 // to consume the Rust-owned `workspace-view-changed` event when available.
 export const useTorrents = createTorrentsHook(useMaindataState, BridgeAdapter);
-export const useMobileHomeController = createMobileHomeController(useQBClient);
 export const useAddTorrent = createAddTorrentHook({
   bridge: BridgeAdapter,
   scopeProvider: useQBClient,
