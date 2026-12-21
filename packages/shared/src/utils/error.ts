@@ -383,16 +383,3 @@ export function formatUserMessageForContext(
 
   return ERROR_MESSAGES[category];
 }
-
-/**
- * Return a human-readable message for an error category, falling back
- * to the provided message when the category is unknown or the
- * original message carries more specific detail worth preserving.
- */
-export function getErrorMessageForCategory(
-  category: ErrorCategory,
-  fallback: string,
-): string {
-  if (category === 'unknown') return fallback;
-  return ERROR_MESSAGES[category];
-}
