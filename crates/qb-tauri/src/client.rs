@@ -268,21 +268,15 @@ pub async fn qb_post_multipart(
     })
 }
 
-/// Fetch sync maindata from the qBittorrent sync endpoint.
 /// Core sync maindata HTTP logic, accepting an already-captured request context.
 ///
 /// Handles the HTTP call and the HTTP-403 stale-cookie recovery path.
 /// The caller is responsible for providing a valid, connected session context.
 ///
 /// **Boundary ownership (T144):** this function returns the raw `serde_json::Value`
-/// payload. Envelope/container validation is deliberately *not* applied here so
-/// the live sync manager and the renderer fallback `sync_maindata` command can
-/// see the same upstream data. The hardened validator (`SyncDelta::parse` in
-/// `qb-core::sync::accumulator`) runs downstream in `MaindataAccumulator::apply`
-/// for the live sync path, which is the strict backend boundary. The fallback
-/// Tauri command remains permissive (returns raw JSON to the renderer) because
-/// the renderer fallback poller's `mergeMaindata` is intentionally tolerant of
-/// weird shapes; see T144.2 / T144.3 for the boundary decision rationale.
+/// payload. The hardened validator (`SyncDelta::parse` in
+/// `qb-core::sync::accumulator`) validates it downstream in
+/// `MaindataAccumulator::apply`, which is the strict backend boundary.
 ///
 pub async fn qb_sync_maindata_with_request(
     request: &SessionRequestContext,
