@@ -94,16 +94,3 @@ export function resolveThemeClass(palette: ThemePalette, variant: ThemeVariant):
   return `theme-${palette}-${variant}`;
 }
 
-/**
- * Resolve the effective theme class for a desktop theme selection.
- * Accepts a theme id or class name string.
- */
-export function resolveEffectiveClass(id: string): string {
-  const parsed = parseThemeId(id);
-  if (!parsed) {
-    // Fallback: return as-is if it looks like a class name
-    return id.startsWith('theme-') ? id : `theme-${id}`;
-  }
-  return resolveThemeClass(parsed.palette, parsed.variant);
-}
-

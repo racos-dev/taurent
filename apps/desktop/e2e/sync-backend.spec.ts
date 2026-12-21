@@ -56,14 +56,9 @@ test.describe('T130 — backend-owned live sync', () => {
       await waitForHomeReady(page);
       await expectTableWithRows(page, 1);
 
-      // Reset only fault-injection state. Do not call automation.reset()
-      // here: reset clears recorded calls and registered backend sync
-      // listeners, which would erase the mount snapshot evidence and drop
-      // the maindata-sync-changed event this group verifies.
-      await page.evaluate(() => {
-        const auto = (window as unknown) as Record<string, { clearSyncFaults: () => void }>;
-        auto.__TAURENT_AUTOMATION__?.clearSyncFaults?.();
-      });
+      // Do not call automation.reset() here: it clears recorded calls and
+      // registered backend sync listeners, which would erase the mount
+      // snapshot evidence and drop the maindata-sync-changed event.
     });
 
     test('getMaindataSnapshot is called on mount when backend bridge is active', async ({ page }) => {
@@ -173,8 +168,7 @@ test.describe('T130 — backend-owned live sync', () => {
       await expectTableWithRows(page, 1);
 
       await page.evaluate(() => {
-        const auto = (window as unknown) as Record<string, { clearSyncFaults: () => void; clearRecordedCalls: () => void }>;
-        auto.__TAURENT_AUTOMATION__?.clearSyncFaults?.();
+        const auto = (window as unknown) as Record<string, { clearRecordedCalls: () => void }>;
         auto.__TAURENT_AUTOMATION__?.clearRecordedCalls?.();
       });
     });

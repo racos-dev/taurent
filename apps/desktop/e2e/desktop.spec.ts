@@ -87,7 +87,6 @@ interface Phase9RecordedCall {
 }
 
 interface Phase9Automation {
-  clearSyncFaults(): void;
   reset(): void;
   clearRecordedCalls(): void;
   getRecordedCalls(): Phase9RecordedCall[];
@@ -431,8 +430,7 @@ test.describe('Phase 9 — reconnect and stale-state recovery', () => {
     // `maindata-sync-changed` event the tests below emit. The mock state
     // and the listener set are already fresh per page in this lane.
     await page.evaluate(() => {
-      const auto = (window as unknown) as Record<string, { clearSyncFaults: () => void; clearRecordedCalls: () => void }>;
-      auto.__TAURENT_AUTOMATION__?.clearSyncFaults?.();
+      const auto = (window as unknown) as Record<string, { clearRecordedCalls: () => void }>;
       auto.__TAURENT_AUTOMATION__?.clearRecordedCalls?.();
     });
   });
@@ -626,11 +624,9 @@ test.describe('Phase 8 — failure-path resilience', () => {
 
     await page.evaluate(() => {
       const auto = (window as unknown) as Record<string, {
-        clearSyncFaults: () => void;
         reset: () => void;
         clearRecordedCalls: () => void;
       }>;
-      auto.__TAURENT_AUTOMATION__?.clearSyncFaults?.();
       auto.__TAURENT_AUTOMATION__?.reset?.();
       auto.__TAURENT_AUTOMATION__?.clearRecordedCalls?.();
     });
