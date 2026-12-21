@@ -22,16 +22,3 @@ export interface InputWebProps extends InputBaseProps {
   className?: string;
   autoFocus?: boolean;
 }
-
-export interface InputNativeProps extends InputBaseProps {
-  value?: string;
-  defaultValue?: string;
-  onChangeText?: (text: string) => void;
-  onBlur?: () => void;
-  onFocus?: () => void;
-  keyboardType?: 'default' | 'email-address' | 'numeric' | 'url';
-  secureTextEntry?: boolean;
-  leftIcon?: React.ReactNode;
-  className?: string;
-  autoFocus?: boolean;
-}

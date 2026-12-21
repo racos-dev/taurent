@@ -134,7 +134,6 @@ export type {
   ButtonSize,
   ButtonBaseProps,
   ButtonWebProps,
-  ButtonNativeProps,
 } from './components/primitives/Button';
 export { CapabilityButton } from './components/CapabilityButton/CapabilityButton';
 export type { CapabilityButtonProps } from './components/CapabilityButton/CapabilityButton';
@@ -153,7 +152,6 @@ export { Input } from './components/primitives/Input';
 export type {
   InputBaseProps,
   InputWebProps,
-  InputNativeProps,
 } from './components/primitives/Input';
 export { ProgressBar } from './components/primitives/ProgressBar';
 export type {
@@ -161,7 +159,6 @@ export type {
   ProgressBarSize,
   ProgressBarBaseProps,
   ProgressBarWebProps,
-  ProgressBarNativeProps,
 } from './components/primitives/ProgressBar';
 export { ServerOverviewSettingsPanel } from './components/settings/ServerOverviewSettingsPanel';
 export type { ServerOverviewSettingsPanelProps } from './components/settings/ServerOverviewSettingsPanel';
