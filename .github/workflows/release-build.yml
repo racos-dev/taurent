@@ -253,7 +253,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts/release/desktop
-          find target -type f ! -path '*/build/*' \( \
+          find target -type f ! -path '*/build/*' ! -path '*/bundle/appimage/tools/*' \( \
             -name '*.AppImage' -o \
             -name '*.AppImage.sig' -o \
             -name '*.AppImage.tar.gz' -o \
