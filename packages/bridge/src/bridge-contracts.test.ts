@@ -180,6 +180,16 @@ describe('bridge contract coverage', () => {
     expect(transport.invoke).toHaveBeenCalledWith('sync_menu_state', { state });
   });
 
+  it('serializes renderer-authored native labels under the dedicated command', async () => {
+    const transport = createMockTransport();
+    const bridge = createDesktopBridge(transport.transport);
+    const labels = { menu_app: 'Taurent', tray_show: 'Afișează' } as never;
+
+    await bridge.syncNativeUiLabels(labels);
+
+    expect(transport.invoke).toHaveBeenCalledWith('sync_native_ui_labels', { labels });
+  });
+
   it('getDownloadCompletionNotificationsEnabled invokes get_download_completion_notifications_enabled with no args', async () => {
     const transport = createMockTransport(() => true);
     const bridge = createDesktopBridge(transport.transport);
@@ -1609,12 +1619,18 @@ describe('bridge contract coverage', () => {
     await bridge.torrents.setShareLimits(['h'], 1.5, 30);
     await bridge.torrents.syncTorrentPeers('h');
     await bridge.torrents.syncTorrentPeers('h', 4);
+    await bridge.categories.editCategory('videos', '/downloads/videos');
+    await bridge.tags.createTags(['tag-a', 'tag-b']);
+    await bridge.application.setPreferences({ save_path: '/downloads' });
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
       ['set_share_limits', { hashes: ['h'], ratioLimit: 1.5, seedingTimeLimit: 30 }],
       ['sync_torrent_peers', { hash: 'h', rid: null }],
       ['sync_torrent_peers', { hash: 'h', rid: 4 }],
+      ['edit_category', { category: 'videos', savePath: '/downloads/videos' }],
+      ['create_tags', { tags: ['tag-a', 'tag-b'] }],
+      ['set_preferences', { prefs: { save_path: '/downloads' } }],
     ]);
   });
 });

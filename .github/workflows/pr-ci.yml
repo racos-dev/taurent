@@ -1,20 +1,56 @@
 name: PR CI
 
+# A pull request runs only once it has the label ci, which the merger adds after the review approves it; pushes before
+# that run nothing. It runs the jobs its changed files reach (.github/test-sections.txt says how). A merge to main has
+# no run of its own, so everything runs on main each night and on demand.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run of its older commit. Adding a label other than ci starts a run that does
+# nothing, so it gets a group of its own and cancels nothing.
 concurrency:
-  group: pr-ci-${{ github.workflow }}-${{ github.ref }}
+  group: pr-ci-${{ (github.event.action != 'labeled' || github.event.label.name == 'ci') && github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select checks
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci') && (github.event.action != 'labeled' || github.event.label.name == 'ci'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # The jobs to run, between commas: ",all," or for example ",js,rust,".
+      programs: ${{ steps.select.outputs.programs }}
+    steps:
+      # Two commits, so that the merge commit of a pull request can be compared with its base.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+
+      - name: Select the jobs the change reaches
+        id: select
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            selected=$(git diff --name-only --no-renames HEAD^1 HEAD | .github/select-tests.sh)
+          else
+            selected=all
+          fi
+          echo "$selected"
+          echo "programs=,$(printf '%s' "$selected" | tr '\n' ','),"  >> "$GITHUB_OUTPUT"
+
   js-quality:
     name: JS Quality
+    needs: changes
+    if: contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -45,6 +81,9 @@ jobs:
 
       - name: Script tests
         run: pnpm test:scripts
+
+      - name: Localization audit
+        run: pnpm i18n:audit:ci
 
       - name: Lint
         run: pnpm lint
@@ -81,6 +120,8 @@ jobs:
 
   rust-quality:
     name: Rust Quality
+    needs: changes
+    if: contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',rust,')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -130,7 +171,12 @@ jobs:
 
   native-build:
     name: Desktop Tauri Build (Linux)
-    needs: [js-quality, rust-quality]
+    needs: [changes, js-quality, rust-quality]
+    # Runs when either quality job runs, once neither has failed.
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && !contains(needs.*.result, 'failure') &&
+      (contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,') ||
+       contains(needs.changes.outputs.programs, ',rust,'))
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -166,3 +212,23 @@ jobs:
 
       - name: Build desktop Tauri app
         run: pnpm --filter taurent tauri build --no-bundle
+
+  gate:
+    name: CI gate
+    needs: [changes, js-quality, rust-quality, native-build]
+    # Not on a cancelled run: a newer run of the same pull request replaced it and reports its own gate.
+    if: "!cancelled() && (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci') && (github.event.action != 'labeled' || github.event.label.name == 'ci')))"
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      RESULTS: ${{ join(needs.*.result, ' ') }}
+    steps:
+      # A job the change does not reach is skipped; every other job must pass.
+      - name: Require the selected checks
+        shell: bash
+        run: |
+          test "$CHANGES_RESULT" = success
+          for result in $RESULTS; do
+            case $result in success | skipped) ;; *) echo "a job ended $result"; exit 1 ;; esac
+          done

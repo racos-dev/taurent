@@ -17,4 +17,5 @@ proposed|d4c5f9|Suggested work awaiting acceptance
 epic|5319e7|Parent tracking issue
 implementer:codex|0366d6|Codex implementation route
 implementer:claude|c2e0c6|Claude implementation route
+ci|0e8a16|Runs CI on this pull request; the merger adds it after review
 LABELS

@@ -102,7 +102,6 @@ Use the `ponytail` skill in coding sessions and `ponytail-review` on the diff. T
 
 ## Tauri-native workflow
 
-- Load/read the `tauri-v2` skill before any task that touches `src-tauri`, `tauri.conf.json`, capabilities, permissions, plugins, `@tauri-apps/*`, `invoke`, events, channels, updater, sidecars, tray/window APIs, or frontend <-> Rust IPC.
 - Trace native changes through the bridge contracts, command registration and the relevant Rust implementation.
 - Keep app-side Tauri crates thin and platform-specific. Route common native and qBittorrent behavior through its existing owner in `crates/qb-tauri` or `crates/qb-core`.
 - Keep `src-tauri/src/main.rs` as a thin passthrough; application bootstrap and builder setup belong in `src-tauri/src/lib.rs`.
@@ -161,6 +160,6 @@ Taurent uses the issue-driven build workflow in `.claude/`. See [docs/delivery.m
 - Build each issue in an isolated worktree on `<implementer>/issue-<N>-<slug>` from current `origin/main`. Continue an existing issue PR on its branch. Do not start overlapping changes in parallel. Use `-R racos-dev/taurent` for GitHub issue and PR commands and explicit repository paths for `gh api`.
 - Always run `pnpm ci:local` and `git diff --check` before publishing. For frontend changes, run the affected app builds (`pnpm desktop:build`, `pnpm mobile:build`) and renderer E2E suites for changed interactions. For native, IPC or capability-source changes, also run `pnpm ci:rust` and affected frontend checks. Verify each issue criterion directly. Renderer E2E uses mocks. Record any required native/device checks separately. Use an unused `PLAYWRIGHT_PORT` and `CI=1` for each renderer run in a worktree.
 - Publish issue PRs using `.github/pull_request_template.md` with `Closes #<N>`, acceptance evidence, checks, screenshots for visible changes, and checks or platforms that could not be verified. Report unavailable verification accurately.
-- An independent reviewer approves a specific commit after the relevant checks pass. The merger requires the approved head, current base, and all PR CI and Code Security checks green. A changed head requires fresh review. Merge via squash with the reviewed SHA precondition.
+- An independent reviewer approves a specific commit after the relevant checks pass. The merger adds the `ci` label (PR CI and Code Security run on a pull request only once it has it) and requires the approved head, current base, a passing `CI gate` and both Code Security jobs. A changed head requires fresh review. Merge via squash with the reviewed SHA precondition.
 - A live build workflow authorizes commits, issue/PR updates and pushes to its own issue branches and gated merges. Interactive sessions commit or push only when asked. No direct pushes to main or force pushes. Releases, signing credentials, real-device requirements and scope decisions requiring the owner are `hitl` work.
 - Agents working an issue leave `.claude/`, `.agents/`, `AGENTS.md` and `CLAUDE.md` to the owner. Never commit or print passwords, cookies, private tracker URLs, signing material or other secrets. Cleanup removes only idle, clean Claude worktrees and preserves their branches.

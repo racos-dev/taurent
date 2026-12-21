@@ -18,7 +18,8 @@ const MAX_PARALLEL = opts.maxParallel || 3 // issues built at once
 const MAX_ROUNDS = opts.maxRounds || 10 // plan-build rounds per run
 const MAX_FIX_ROUNDS = opts.maxFixRounds || 3 // build-and-review rounds per issue
 const MAX_NEW_ISSUES = opts.maxNewIssues ?? 3 // issues the planner may create per run
-const ONLY = Array.isArray(opts.only) ? opts.only : null // e.g. [1] for a trial run
+// `/build 330 281` passes the numbers as text: they are the only issues, as `only` would be.
+const ONLY = Array.isArray(opts.only) ? opts.only : typeof args === 'string' || typeof args === 'number' ? (String(args).match(/\d+/g) || []).map(Number) : null
 const DRY_RUN = !!opts.dryRun // plan only, build nothing
 
 // ---- what each agent must return ----
@@ -179,11 +180,14 @@ async function buildOne(issue) {
 }
 
 const gaveUp = new Set() // issues not to pick again in this run
+const turns = new Map() // issue number -> how many times this run built it
 
 for (let round = 1; round <= MAX_ROUNDS; round++) {
   const plan = await agent(
     'Task: choose ready issues.' +
-      (DRY_RUN ? ' Dry-run: use read-only commands; do not change labels, issues, or branches.' : '') +
+      (DRY_RUN
+        ? ' Dry-run: use read-only commands; do not change labels, issues, or branches.'
+        : ' No agent of this build is working now, so an `in-progress` label is left over from a stopped or failed one: first remove it from every open issue that has it.') +
       (ONLY ? ` Consider only these issue numbers as candidates for "ready": ${ONLY.join(', ')}.` : '') +
       ' Return ready (each with its implementer) and waitingOnOwner.',
     { label: `plan round ${round}`, phase: 'Plan', agentType: 'planner', model: 'opus', effort: 'high', schema: PLAN },
@@ -211,6 +215,7 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
   let merged = false
   for (const r of results) {
     const row = { number: r.issue.number, title: r.issue.title, note: r.note, pr: r.pr }
+    turns.set(row.number, (turns.get(row.number) || 0) + 1)
     if (r.outcome === 'waiting') {
       // back in the queue: the planner lists it as ready again once its new blocker is closed
       summary.waiting = summary.waiting.filter((w) => w.number !== row.number).concat([row])
@@ -221,8 +226,10 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
       summary.waiting = summary.waiting.filter((w) => w.number !== row.number)
       summary.merged.push({ number: r.issue.number, title: r.issue.title, pr: r.pr })
       merged = true
+    } else if (r.outcome === 'clarified' && turns.get(row.number) < 2) {
+      gaveUp.delete(row.number) // answered twice: one more turn in a later round of this run, on the same pull request
     } else if (r.outcome === 'clarified') {
-      summary.clarified.push(row) // answered twice in one run: left for the next run, with its pull request open
+      summary.clarified.push(row) // answered again on its second turn: left for the next run, with its pull request open
     } else if (r.outcome === 'stuck') {
       summary.stuck.push(row)
     } else {

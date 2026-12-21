@@ -80,3 +80,16 @@ test('review findings go back to the same PR before merging', async () => {
   assert.equal(implementations, 2);
   assert.deepEqual(result.merged.map(issue => issue.number), [1]);
 });
+
+test('issue numbers given as text are the only candidates', async () => {
+  for (const args of ['330 281', 330]) {
+    const prompts = [];
+    await run(args, async (prompt, options) => {
+      assert.equal(options.agentType, 'planner');
+      prompts.push(prompt);
+      return { ready: [], waitingOnOwner: [] };
+    }, pipeline, () => {});
+    assert.match(prompts[0], new RegExp(`candidates for "ready": ${args === 330 ? '330' : '330, 281'}\\.`));
+    assert.match(prompts[0], /left over from a stopped or failed one/);
+  }
+});

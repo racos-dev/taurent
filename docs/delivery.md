@@ -4,7 +4,7 @@ Taurent follows the issue-driven Claude Code workflow used by Inventory Platform
 
 ## Setup
 
-Install Claude Code, its Codex companion plugin, Git, an authenticated `gh`, `jq`, Node 24+, pnpm 11+ and the Rust/Tauri prerequisites in [CONTRIBUTING.md](../CONTRIBUTING.md). The project Claude settings enable Ponytail and the Codex plugin. The repo's Tauri skill is under `.agents/skills/tauri-v2/`. Install Playwright Chromium with `pnpm --filter taurent exec playwright install chromium`.
+Install Claude Code, its Codex companion plugin, Git, an authenticated `gh`, `jq`, Node 24+, pnpm 11+ and the Rust/Tauri prerequisites in [CONTRIBUTING.md](../CONTRIBUTING.md). The project Claude settings enable Ponytail and the Codex plugin. Install Playwright Chromium with `pnpm --filter taurent exec playwright install chromium`.
 
 Initialize the workflow labels in `racos-dev/taurent` once with `bash scripts/setup-workflow-labels.sh`. Existing labels are preserved. The owner marks accepted issues `afk` or `hitl` and sets native GitHub blocked-by dependencies. An unlabelled community report stays available for triage.
 
@@ -38,7 +38,7 @@ Optional `maxFixRounds` (default 3) limits build/review cycles and `maxNewIssues
 1. An Opus planner selects ready issues without overlapping scope. The default route is Codex for frontend and native work, with Claude Opus available through `implementer:claude`.
 2. Implementers use isolated worktrees and existing Taurent checks. On the Codex route, Sonnet drives the companion, verifies the changes and publishes the PR. Quota exhaustion allows a documented Claude fallback.
 3. An Opus reviewer checks each criterion and the actual commit, runs the relevant checks and records its review on the PR. Findings return to the implementer.
-4. Merges are serialized. The merger checks the review SHA, current main and every PR CI and Code Security job. If it updates a branch from main, the reviewer reviews the new head. The merge uses a SHA precondition.
+4. Merges are serialized. The merger checks the review SHA and current main, adds the `ci` label, and requires `CI gate` and both Code Security jobs to pass. PR CI runs only the jobs a change reaches (`.github/test-sections.txt`); `main` runs everything nightly and on demand. If it updates a branch from main, the reviewer reviews the new head. The merge uses a SHA precondition.
 5. The planner resolves missing prerequisites or owner decisions and records them on the issue. The cleaner removes clean, unlocked Claude worktrees while preserving branches.
 
 ## Recovery

@@ -108,6 +108,8 @@ export { Pill } from './components/primitives/Pill';
 export type { PillProps, PillTone } from './components/primitives/Pill';
 export { ThemeSettingsPanel } from './components/settings/ThemeSettingsPanel';
 export type { ThemeSettingsPanelProps } from './components/settings/ThemeSettingsPanel';
+export { LanguageSettingsPanel } from './components/settings/LanguageSettingsPanel';
+export type { LanguageSettingsPanelProps } from './components/settings/LanguageSettingsPanel';
 export { CategorySelectionDialog } from './components/dialogs/CategorySelectionDialog';
 export type { CategorySelectionDialogProps } from './components/dialogs/CategorySelectionDialog';
 export { TagSelectionDialog } from './components/dialogs/TagSelectionDialog';

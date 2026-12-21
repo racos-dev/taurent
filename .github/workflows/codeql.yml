@@ -3,18 +3,21 @@ name: Code Security
 on:
   push:
     branches: ["main"]
+  # Pull requests run once labelled ci, like PR CI.
   pull_request:
     branches: ["main"]
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "30 1 * * 0"
 
 concurrency:
-  group: code-security-${{ github.workflow }}-${{ github.ref }}
+  group: code-security-${{ (github.event.action != 'labeled' || github.event.label.name == 'ci') && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci') && (github.event.action != 'labeled' || github.event.label.name == 'ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
