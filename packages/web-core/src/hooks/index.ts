@@ -3,7 +3,6 @@
 export * from './useCategories';
 export * from './useTags';
 export * from './usePreferences';
-export * from './useTorrentList';
 export * from './useTorrentProperties';
 export * from './useTorrentTrackers';
 export * from './useTorrentFiles';
