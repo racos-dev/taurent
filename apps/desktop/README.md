@@ -12,7 +12,7 @@ pnpm run desktop:dev
 
 This runs the app in Tauri development mode, which:
 - Compiles and opens the native desktop window
-- Uses the Tauri HTTP plugin for native network calls (bypasses CORS)
+- Routes qBittorrent traffic through the Rust client in `qb-core` (no CORS)
 - Provides hot module replacement for fast development
 
 **Do NOT use `pnpm run desktop`** - that only runs the Vite dev server in a browser, which has CORS issues.
@@ -41,7 +41,7 @@ The desktop app uses:
 - **React** with TypeScript for the UI
 - **Vite** for bundling and hot module replacement
 - **Tauri 2.x** for native desktop capabilities
-- **Tauri HTTP Plugin** for native network calls (no CORS)
+- **Rust `qb-core` client** for native network calls (no CORS)
 - **Tailwind CSS** for styling
 
 ## System tray menu
@@ -114,7 +114,6 @@ For public release prep, use the root `docs/RELEASE_CHECKLIST.md`.
 
 ```
 src/
-├── api/client/       # Desktop-specific QBittorrentClient using Tauri HTTP
 ├── components/       # Reusable UI components
 ├── connection/       # Tauri store and QB client provider
 ├── platform/         # Platform-specific utilities
