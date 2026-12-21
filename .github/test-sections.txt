@@ -3,13 +3,11 @@
 # time, not a missed check. Left out on purpose, so that they run everything: package.json, pnpm-lock.yaml,
 # pnpm-workspace.yaml, .github/workflows/, select-tests.sh and this file.
 #
-# One line per job, a colon, then the paths, separated by spaces. A path is a prefix; a directory ends in /. `all:` runs
-# everything; `none:` runs no job. A path on two lines runs both jobs. The desktop Tauri build runs whenever js or rust
-# does.
-#
-# js is JS Quality: script tests, i18n audit, lint, typecheck, unit tests, renderer E2E. It reads the src-tauri version
-# files (check-versions) and the capability source (codegen), so src-tauri and the capability TOML are on both lines.
-# .claude/workflows/ is tested by scripts/ci/agent-workflow.test.mjs.
-js: apps/ packages/ scripts/ crates/qb-core/capabilities/ .claude/workflows/ eslint.config.mjs .eslintrules- vitest.config.ts
+# Prefixes can overlap. js runs ci:local and the localization audit. Shared frontend
+# inputs select both renderers. Rust and packaging changes build the desktop app.
+js: apps/desktop/ apps/mobile/ packages/ scripts/ crates/qb-core/capabilities/ .claude/workflows/ eslint.config.mjs .eslintrules- vitest.config.ts
+desktop: apps/desktop/ packages/ scripts/codegen/ crates/qb-core/capabilities/
+mobile: apps/mobile/ packages/ scripts/codegen/ crates/qb-core/capabilities/
+packaging: packaging/ scripts/release/build-flatpak-bundle.mjs
 rust: crates/ apps/desktop/src-tauri/ apps/mobile/src-tauri/ Cargo.toml Cargo.lock rust-toolchain.toml
-none: docs/ README.md CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE logo.svg AGENTS.md CLAUDE.md .claude/ .agents/ .codex/ .vscode/ .github/ISSUE_TEMPLATE/ .github/pull_request_template.md .github/dependabot.yml packaging/
+none: docs/ README.md CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE logo.svg AGENTS.md CLAUDE.md .claude/ .agents/ .codex/ .vscode/ .github/ISSUE_TEMPLATE/ .github/pull_request_template.md .github/dependabot.yml

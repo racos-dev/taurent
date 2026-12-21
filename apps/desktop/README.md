@@ -81,11 +81,7 @@ Use the narrowest layer that can prove the behavior honestly:
 - `pre-commit` runs `pnpm ci:pre-commit`:
   - `node scripts/ci/check-versions.mjs`
   - `pnpm lint`
-- `pre-push` runs `pnpm ci:pre-push`:
-  - `node scripts/ci/check-versions.mjs`
-  - `pnpm lint`
-  - `pnpm typecheck`
-  - `pnpm test:unit`
+- `pre-push` runs `pnpm ci:local` for version checks, script tests, lint, typechecking, and unit tests.
 
 These hooks are intentionally limited to cheap deterministic checks that developers can run locally.
 
