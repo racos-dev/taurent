@@ -22,12 +22,10 @@ log = "0.4"
 tauri = { version = "2.11.3", features = [] }
 tauri-plugin-log = "2.8.0"
 tauri-plugin-store = "2.4.3"
-tauri-plugin-http = { version = "2.5.9", features = ["unsafe-headers"] }
 tauri-plugin-notification = "2.3.3"
 tauri-plugin-fs = "2.5.1"
 tauri-plugin-dialog = "2.7.1"
 tauri-plugin-deep-link = "2.4.9"
-tauri-plugin-shell = "2.3.5"
 tauri-plugin-secure-storage = "1.5.0"
 qb-core = { path = "../../../crates/qb-core" }
 qb-tauri = { path = "../../../crates/qb-tauri", features = ["mobile"] }

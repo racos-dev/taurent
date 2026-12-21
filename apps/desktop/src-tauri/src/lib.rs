@@ -844,7 +844,6 @@ pub fn run() {
                 monitor_state_arc,
                 app.handle().clone(),
             );
-            app.handle().plugin(tauri_plugin_shell::init())?;
 
             // Register deep-link handler for magnet URLs arriving while the app is running.
             {

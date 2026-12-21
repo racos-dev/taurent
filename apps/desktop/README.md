@@ -117,23 +117,16 @@ src/
 ├── api/client/       # Desktop-specific QBittorrentClient using Tauri HTTP
 ├── components/       # Reusable UI components
 ├── connection/       # Tauri store and QB client provider
-├── platform/         # Platform-specific utilities (including tauriClient.ts)
+├── platform/         # Platform-specific utilities
 ├── routes/           # Application routes/screens
 └── hooks/            # Custom React hooks
 
 src-tauri/
-├── Cargo.toml        # Rust dependencies (includes http plugin)
+├── Cargo.toml        # Rust dependencies
 ├── src/lib.rs        # Registers Tauri plugins
 ├── src-tauri.conf.json # Tauri configuration
 └── capabilities/     # Permissions and capability definitions
 ```
-
-### Key Files
-
-- `src-tauri/Cargo.toml` - Added `tauri-plugin-http = "2"` dependency
-- `src-tauri/src/lib.rs` - Registers HTTP plugin: `.plugin(tauri_plugin_http::init())`
-- `src-tauri/capabilities/default.json` - HTTP permissions for fetch operations
-- `src/platform/tauriClient.ts` - Native HTTP client using Tauri's fetch API
 
 You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
 
