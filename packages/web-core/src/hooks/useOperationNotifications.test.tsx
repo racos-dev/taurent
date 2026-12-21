@@ -7,14 +7,10 @@ import {
   resetLocalizationForTests,
 } from '@taurent/shared/i18n';
 import { reportOperationFailure } from './operationFailureReporter';
-import { useOperationNotifications } from './useOperationNotifications';
+import { useOperationNotifications, type UseOperationNotificationsOptions } from './useOperationNotifications';
 
-vi.mock('@taurent/bridge', () => ({
-  onOperationFailed: vi.fn(() => vi.fn()),
-}));
-
-function NotificationProbe({ notify }: { notify: (message: string) => void }) {
-  useOperationNotifications({ notify });
+function NotificationProbe(options: UseOperationNotificationsOptions) {
+  useOperationNotifications(options);
   return null;
 }
 
@@ -52,5 +48,28 @@ describe('useOperationNotifications localization', () => {
       'Serverul nu poate fi contactat. Verifică adresa și conexiunea la rețea.',
     );
     expect(notify.mock.calls.flat().join(' ')).not.toContain('raw backend diagnostic sentinel');
+  });
+
+  it.each<[string, () => Promise<boolean>, number]>([
+    ['succeeds', async () => true, 0],
+    ['is denied', async () => false, 1],
+    ['rejects', () => Promise.reject(new Error('failed')), 1],
+  ])('routes background failures when native delivery %s', async (_result, send, toastCount) => {
+    const toast = vi.fn();
+    const native = vi.fn(send);
+    render(
+      <LocalizationProvider>
+        <NotificationProbe toast={toast} native={native} isForeground={() => false} />
+      </LocalizationProvider>,
+    );
+
+    await act(async () => {
+      reportOperationFailure({ operation: 'session-health-check:1', error: new Error('offline') });
+    });
+
+    const message = 'Verificarea conexiunii a eșuat. Taurent va continua să încerce.';
+    expect(native).toHaveBeenCalledWith(expect.objectContaining({ title: 'Taurent', body: message }));
+    expect(toast).toHaveBeenCalledTimes(toastCount);
+    if (toastCount) expect(toast).toHaveBeenCalledWith(message);
   });
 });

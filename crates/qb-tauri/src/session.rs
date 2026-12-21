@@ -893,29 +893,10 @@ pub struct SessionChangedEvent {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[allow(dead_code)]
-pub struct ActiveServerChangedEvent {
-    pub session_generation: u64,
-    pub old_server_id: Option<String>,
-    pub new_server_id: Option<String>,
-    pub new_server_name: Option<String>,
-    pub new_server_url: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[allow(dead_code)]
 pub struct ResourceInvalidatedEvent {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub resource: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[allow(dead_code)]
-pub struct OperationFailedEvent {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub operation: String,
-    pub error: String,
 }
 
 #[allow(dead_code)]
@@ -936,25 +917,6 @@ pub fn emit_session_changed(
 }
 
 #[allow(dead_code)]
-pub fn emit_active_server_changed(
-    app: &tauri::AppHandle,
-    generation: u64,
-    old_id: Option<String>,
-    new_id: Option<String>,
-    new_name: Option<String>,
-    new_url: Option<String>,
-) {
-    let payload = ActiveServerChangedEvent {
-        session_generation: generation,
-        old_server_id: old_id,
-        new_server_id: new_id,
-        new_server_name: new_name,
-        new_server_url: new_url,
-    };
-    let _ = app.emit("active-server-changed", payload);
-}
-
-#[allow(dead_code)]
 pub fn emit_resource_invalidated(
     app: &tauri::AppHandle,
     generation: u64,
@@ -967,23 +929,6 @@ pub fn emit_resource_invalidated(
         resource,
     };
     let _ = app.emit("resource-invalidated", payload);
-}
-
-#[allow(dead_code)]
-pub fn emit_operation_failed(
-    app: &tauri::AppHandle,
-    generation: u64,
-    server_id: Option<String>,
-    operation: String,
-    error: String,
-) {
-    let payload = OperationFailedEvent {
-        session_generation: generation,
-        server_id,
-        operation,
-        error,
-    };
-    let _ = app.emit("operation-failed", payload);
 }
 
 #[tauri::command]

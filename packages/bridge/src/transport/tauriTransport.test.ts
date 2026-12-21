@@ -14,7 +14,6 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 import {
-  createOperationFailedListener,
   createResourceInvalidatedListener,
   createSessionEventListener,
   createTauriTransport,
@@ -78,7 +77,6 @@ describe('tauriTransport', () => {
   ]>([
     ['session-changed', createSessionEventListener, { generation: 1 }],
     ['resource-invalidated', createResourceInvalidatedListener, { resource: 'tags' }],
-    ['operation-failed', createOperationFailedListener, { operation: 'pause' }],
     ['theme-changed', createThemeChangedListener, { theme: 'dark' }],
     ['language-changed', createLanguageChangedListener, { preference: 'ro', resolved_locale: 'ro' }],
   ])('registers %s listeners and forwards payloads', async (eventName, factory, payload) => {

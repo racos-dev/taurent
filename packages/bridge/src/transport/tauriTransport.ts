@@ -5,11 +5,9 @@ import type { Transport } from './transport';
 import type {
   SessionChangedEvent,
   ResourceInvalidatedEvent,
-  OperationFailedEvent,
   ThemeChangedEvent,
   LanguageChangedEvent,
 } from '../events';
-import type { MaindataSyncChangedEvent, WorkspaceView, WorkspaceViewRequest } from '../types';
 
 // Re-export UnlistenFn for consumers that need the Tauri-specific version
 export type { UnlistenFn as TauriUnlistenFn } from '@tauri-apps/api/event';
@@ -59,14 +57,6 @@ export function createResourceInvalidatedListener(
   });
 }
 
-export function createOperationFailedListener(
-  callback: (event: OperationFailedEvent) => void
-): Promise<TauriUnlistenFn> {
-  return listen<OperationFailedEvent>('operation-failed', (event) => {
-    callback(event.payload);
-  });
-}
-
 export function createThemeChangedListener(
   callback: (event: ThemeChangedEvent) => void
 ): Promise<TauriUnlistenFn> {
@@ -86,55 +76,4 @@ export function createLanguageChangedListener(
 export interface NativeNotificationPayload {
   title: string;
   body: string;
-}
-
-/**
- * Create a listener for the maindata-sync-changed event.
- * Emitted by the Rust sync manager whenever sync state or health transitions.
- */
-export function createMaindataSyncChangedListener(
-  callback: (event: MaindataSyncChangedEvent) => void
-): Promise<TauriUnlistenFn> {
-  return listen<MaindataSyncChangedEvent>('maindata-sync-changed', (event) => {
-    callback(event.payload);
-  });
-}
-
-/**
- * Invoke the `set_workspace_view` Tauri command.
- *
- * Rust-owned (P2.3-TS): mirrors `qb_core::workspace::WorkspaceViewRequest`.
- * Sets the active workspace view request on the Rust engine, recomputes the
- * view from the current maindata snapshot, and returns the view inline. The
- * `workspace-view-changed` event is emitted only when the recomputed view
- * differs from the cached one.
- */
-export function invokeSetWorkspaceView(
-  request: WorkspaceViewRequest
-): Promise<WorkspaceView> {
-  return tauriInvoke<WorkspaceView>('set_workspace_view', { request });
-}
-
-/**
- * Invoke the `get_workspace_view` Tauri command.
- *
- * Rust-owned (P2.3-TS): returns the cached last workspace view, or `null`
- * if none has been computed yet. Does not trigger a recompute — call
- * `invokeSetWorkspaceView` to refresh.
- */
-export function invokeGetWorkspaceView(): Promise<WorkspaceView | null> {
-  return tauriInvoke<WorkspaceView | null>('get_workspace_view');
-}
-
-/**
- * Create a listener for the workspace-view-changed event.
- * Emitted by the Rust workspace engine whenever the recomputed view
- * differs from the cached one under the active request.
- */
-export function createWorkspaceViewChangedListener(
-  callback: (event: WorkspaceView) => void
-): Promise<TauriUnlistenFn> {
-  return listen<WorkspaceView>('workspace-view-changed', (event) => {
-    callback(event.payload);
-  });
 }

@@ -4,13 +4,11 @@
 import type { Transport } from '../transport/transport';
 import type { UnlistenFn } from '../transport/transport';
 import type {
-  OperationFailedEvent,
   ResourceInvalidatedEvent,
   SessionChangedEvent,
   ThemeChangedEvent,
   LanguageChangedEvent,
 } from '../events';
-import type { MaindataSyncChangedEvent, WorkspaceView } from '../types';
 
 // ─── DnD Kit headless suppression ──────────────────────────────────────────
 //
@@ -73,11 +71,8 @@ export type { UnlistenFn as TauriUnlistenFn } from '../transport/transport';
 
 const sessionListeners = new Set<(event: SessionChangedEvent) => void>();
 const resourceInvalidatedListeners = new Set<(event: ResourceInvalidatedEvent) => void>();
-const operationFailedListeners = new Set<(event: OperationFailedEvent) => void>();
 const themeChangedListeners = new Set<(event: ThemeChangedEvent) => void>();
 const languageChangedListeners = new Set<(event: LanguageChangedEvent) => void>();
-const maindataSyncChangedListeners = new Set<(event: MaindataSyncChangedEvent) => void>();
-const workspaceViewChangedListeners = new Set<(event: WorkspaceView) => void>();
 
 function createListenerRegistrar<T>(listeners: Set<(event: T) => void>) {
   return async (callback: (event: T) => void): Promise<UnlistenFn> => {
@@ -102,10 +97,6 @@ export function emitResourceInvalidated(event: ResourceInvalidatedEvent) {
   emitToListeners(resourceInvalidatedListeners, event);
 }
 
-export function emitOperationFailed(event: OperationFailedEvent) {
-  emitToListeners(operationFailedListeners, event);
-}
-
 export function emitThemeChanged(event: ThemeChangedEvent) {
   emitToListeners(themeChangedListeners, event);
 }
@@ -126,32 +117,15 @@ if (typeof window !== 'undefined') {
   window.__TAURENT_TAURI_TRANSPORT__ = { emitLanguageChanged };
 }
 
-export function emitMaindataSyncChanged(event: MaindataSyncChangedEvent) {
-  emitToListeners(maindataSyncChangedListeners, event);
-}
-
-export function emitWorkspaceViewChanged(event: WorkspaceView) {
-  emitToListeners(workspaceViewChangedListeners, event);
-}
-
 // Session event listener factory
 export const createSessionEventListener = createListenerRegistrar(sessionListeners);
 
 // Resource invalidated listener factory
 export const createResourceInvalidatedListener = createListenerRegistrar(resourceInvalidatedListeners);
 
-// Operation failed listener factory
-export const createOperationFailedListener = createListenerRegistrar(operationFailedListeners);
-
 // Theme changed listener factory
 export const createThemeChangedListener = createListenerRegistrar(themeChangedListeners);
 export const createLanguageChangedListener = createListenerRegistrar(languageChangedListeners);
-
-// Maindata sync changed listener factory
-export const createMaindataSyncChangedListener = createListenerRegistrar(maindataSyncChangedListeners);
-
-// Workspace view changed listener factory
-export const createWorkspaceViewChangedListener = createListenerRegistrar(workspaceViewChangedListeners);
 
 // Re-export UnlistenFn for consumers
 export { type UnlistenFn };

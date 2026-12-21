@@ -17,13 +17,6 @@ export interface ResourceInvalidatedEvent {
   resource: string;
 }
 
-export interface OperationFailedEvent {
-  session_generation: number;
-  server_id: string | null;
-  operation: string;
-  error: string;
-}
-
 export interface ThemeChangedEvent {
   theme_class: string;
   mode?: 'system' | 'manual';
@@ -41,7 +34,6 @@ export interface LanguageChangedEvent {
 export type BridgeEvent =
   | { event: 'session-changed'; payload: SessionChangedEvent }
   | { event: 'resource-invalidated'; payload: ResourceInvalidatedEvent }
-  | { event: 'operation-failed'; payload: OperationFailedEvent }
   | { event: 'theme-changed'; payload: ThemeChangedEvent }
   | { event: 'language-changed'; payload: LanguageChangedEvent }
   | { event: 'maindata-sync-changed'; payload: MaindataSyncChangedEvent };
