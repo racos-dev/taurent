@@ -4,6 +4,5 @@ export type {
   StatusBadgeBaseProps,
   StatusBadgeWebProps,
   StatusBadgeNativeProps,
-  StatusDotProps,
 } from './types';
-export { StatusBadge, StatusDot } from './StatusBadge.web';
+export { StatusBadge } from './StatusBadge.web';

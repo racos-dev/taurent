@@ -35,8 +35,3 @@ export interface StatusBadgeWebProps extends StatusBadgeBaseProps {
 export interface StatusBadgeNativeProps extends StatusBadgeBaseProps {
   onPress?: () => void;
 }
-
-export interface StatusDotProps {
-  status: StatusType;
-  size?: number;
-}
