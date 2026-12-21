@@ -486,17 +486,16 @@ pub fn set_tray_window_visible(app_handle: &AppHandle, visible: bool) {
 
 const MAIN_TRAY_ID: &str = "main-tray";
 
-fn build_tray_icon(_app: &tauri::App) -> (Image<'static>, bool) {
+fn build_tray_icon(_app: &tauri::App) -> Image<'static> {
     #[cfg(target_os = "macos")]
     {
         let icon_bytes = include_bytes!("../icons/tray-template.rgba");
-        (Image::new(icon_bytes, 64, 64).to_owned(), true)
+        Image::new(icon_bytes, 64, 64).to_owned()
     }
 
     #[cfg(not(target_os = "macos"))]
     {
-        let icon = _app
-            .default_window_icon()
+        _app.default_window_icon()
             .map(|img| {
                 let rgba = img.rgba().to_vec();
                 Image::new_owned(rgba, img.width(), img.height())
@@ -505,8 +504,7 @@ fn build_tray_icon(_app: &tauri::App) -> (Image<'static>, bool) {
                 log::warn!("default window icon unavailable; falling back to template tray icon");
                 let icon_bytes = include_bytes!("../icons/tray-template.rgba");
                 Image::new(icon_bytes, 64, 64).to_owned()
-            });
-        (icon, false)
+            })
     }
 }
 
@@ -524,16 +522,10 @@ pub fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let state_handle = app.state::<TrayStateHandle>();
     state_handle.set_state(initial_state, false);
 
-    let (tray_icon, tray_icon_as_template) = build_tray_icon(app);
-
     let menu = Menu::with_items(app.handle(), &[])?;
-    let tray = TrayIconBuilder::with_id(MAIN_TRAY_ID);
-    let tray = if tray_icon_as_template {
-        tray.icon_templated(tray_icon)
-    } else {
-        tray.icon(tray_icon)
-    };
-    let tray = tray
+    let tray = TrayIconBuilder::with_id(MAIN_TRAY_ID)
+        // Template rendering applies only on macOS; elsewhere this sets a normal icon.
+        .icon_templated(build_tray_icon(app))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle: &AppHandle, event| {
