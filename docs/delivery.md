@@ -38,7 +38,7 @@ Optional `maxFixRounds` (default 3) limits build/review cycles and `maxNewIssues
 1. An Opus planner selects ready issues without overlapping scope. The default route is Codex for frontend and native work, with Claude Opus available through `implementer:claude`.
 2. Implementers use isolated worktrees and existing Taurent checks. On the Codex route, Sonnet drives the companion, verifies the changes and publishes the PR. Quota exhaustion allows a documented Claude fallback.
 3. An Opus reviewer checks each criterion and the actual commit, runs the relevant checks and records its review on the PR. Findings return to the implementer.
-4. Merges are serialized. The merger checks the review SHA, current main and every PR CI and Code Security job. If it updates a branch from main, the reviewer reviews the new head. The merge uses a SHA precondition.
+4. Merges are serialized. The merger checks the review SHA and current main, adds the `ci` label, and requires `CI gate` and both Code Security jobs to pass. PR CI runs only the jobs a change reaches (`.github/test-sections.txt`); `main` runs everything nightly and on demand. If it updates a branch from main, the reviewer reviews the new head. The merge uses a SHA precondition.
 5. The planner resolves missing prerequisites or owner decisions and records them on the issue. The cleaner removes clean, unlocked Claude worktrees while preserving branches.
 
 ## Recovery

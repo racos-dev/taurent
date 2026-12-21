@@ -8,6 +8,8 @@ tools: Read, Grep, Glob, Bash
 
 Read `AGENTS.md`. GitHub issues and the repository's documented architecture define scope. Use `-R racos-dev/taurent` for GitHub issue and PR commands and `repos/racos-dev/taurent/...` for API calls.
 
+Give every text you send to GitHub (a pull request body, a comment, an issue body) inline, through a quoted heredoc: `--body-file - <<'EOF'`, the text, then `EOF` on a line of its own. Never through a file: agents share one temp folder, and a file another agent left there would send that agent's text instead of yours.
+
 ## Choose ready issues
 
 1. List open issues with `gh issue list -R racos-dev/taurent --state open --limit 300 --json number,title,body,labels`. In dry-run mode use read-only commands throughout. Respect the requested issue filter.
