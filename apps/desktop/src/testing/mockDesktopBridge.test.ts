@@ -20,6 +20,14 @@ describe('mockDesktopBridge', () => {
   const automation = () => getAutomation<DesktopAutomationControl>();
   describeMockBridgeContract(bridge);
 
+  describe('polling spy', () => {
+    it('records an unexpected syncMaindata call', async () => {
+      automation().reset();
+      await expect((bridge.qBClient as unknown as { syncMaindata(): Promise<unknown> }).syncMaindata()).rejects.toThrow('Unexpected renderer syncMaindata poll');
+      expect(automation().getRecordedCalls().map((call) => call.name)).toEqual(['syncMaindata']);
+    });
+  });
+
   describe('updater mock', () => {
     it('returns null when no update is configured', async () => {
       await expect(bridge.checkForUpdate()).resolves.toBeNull();

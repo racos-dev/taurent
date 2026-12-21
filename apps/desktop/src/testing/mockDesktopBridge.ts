@@ -222,32 +222,6 @@ function torrentCount(s: Scenario): number {
 let _currentState: MaindataState = createMaindataState(torrentCount(getScenario()));
 let _deltaCounter = 0;
 
-// Track syncMaindata calls so tests can assert polling happened
-let _syncCallCount = 0;
-
-// When a delta is injected, we return it on the NEXT syncMaindata call
-// (simulating the server responding to a poll with fresh data)
-let _pendingDelta: SyncMainData | null = null;
-
-// ─── Phase 5 automation controls ────────────────────────────────────────────
-
-// Simulated response delay (ms) — set via setSyncDelayMs()
-let _syncDelayMs = 0;
-
-// Number of consecutive errors to throw before recovering — set via setSyncErrorCount()
-let _syncErrorRemaining = 0;
-
-// Number of malformed sync payloads to emit before recovering.
-let _syncMalformedRemaining = 0;
-
-// In-flight tracking for overlap guard assertions
-let _syncInFlightCount = 0;
-let _maxSyncInFlightCount = 0;
-let _syncGeneration = 0;
-
-// Track RIDs returned per call for RID-sequence assertions
-const _syncRids: (number | undefined)[] = [];
-
 // Visibility override for document.visibilityState
 let _visibilityOverride: 'visible' | 'hidden' | null = null;
 let _appScenario: AppScenario = getAppScenario();
@@ -270,38 +244,6 @@ function setAppState(appScenario: AppScenario) {
 
 setAppState(_appScenario);
 
-// Build a full-update SyncMainData from the current state
-function buildFullUpdate(state: MaindataState): SyncMainData {
-  // Deep-copy the torrents to avoid mutation aliasing
-  const torrents: Record<string, typeof state.torrents[string]> = {};
-  for (const [h, t] of Object.entries(state.torrents)) {
-    torrents[h] = { ...t };
-  }
-  return {
-    rid: state.rid,
-    full_update: true,
-    torrents,
-    categories: {
-      videos: { name: 'videos', savePath: '/data/videos' },
-      audio: { name: 'audio', savePath: '/data/audio' },
-    },
-    tags: ['tag-a', 'tag-b', 'tag-c'],
-    server_state: {
-      dl_info_speed: 1024 * 1024,
-      dl_info_data: 1024 * 1024 * 100,
-      up_info_speed: 512 * 1024,
-      up_info_data: 1024 * 1024 * 50,
-      dl_rate_limit: 0,
-      up_rate_limit: 0,
-      dht_nodes: 42,
-      connection_status: 'connected',
-      queueing: true,
-      use_alt_speed_limits: false,
-      refresh_interval: 1500,
-    },
-  };
-}
-
 // ─── Automation control ────────────────────────────────────────────────────────
 
 interface AutomationControl {
@@ -311,7 +253,6 @@ interface AutomationControl {
   injectDelta: () => SyncMainData;
   injectCustomDelta: (delta: SyncMainData) => void;
   deltaCount: () => number;
-  syncCallCount: () => number;
   getRecordedCalls: () => RecordedCall[];
   clearRecordedCalls: () => void;
   setUpdateAvailable: (update?: Partial<AppUpdateInfo> | null) => void;
@@ -323,18 +264,9 @@ interface AutomationControl {
   emitResourceInvalidated: (event: ResourceInvalidatedEvent) => void;
   emitMaindataSyncChanged: (event: MaindataSyncChangedEvent) => void;
   emitWorkspaceViewChanged: (event: WorkspaceView) => void;
-  // Phase 5 controls
-  setSyncDelayMs: (ms: number) => void;
-  setSyncErrorCount: (count: number) => void;
-  setMalformedSyncCount: (count: number) => void;
-  clearSyncFaults: () => void;
-  syncInFlightCount: () => number;
-  maxSyncInFlightCount: () => number;
-  syncRids: () => (number | undefined)[];
   // Visibility override — controls document.visibilityState for useMaindataSync polling
   setVisibilityState: (state: 'visible' | 'hidden') => void;
   getVisibilityState: () => 'visible' | 'hidden';
-  // /Phase 5
   reset: () => void;
   scenario: Scenario;
 }
@@ -425,8 +357,6 @@ const _ctrl: AutomationControl = {
     }
     _currentState.rid = (delta.rid ?? _currentState.rid) + 1;
 
-    // Queue the delta to be returned on the next syncMaindata poll
-    _pendingDelta = delta;
     return delta;
   },
   injectCustomDelta: (delta: SyncMainData) => {
@@ -441,10 +371,8 @@ const _ctrl: AutomationControl = {
       }
     }
     _currentState.rid = (delta.rid ?? _currentState.rid) + 1;
-    _pendingDelta = delta;
   },
   deltaCount: () => _deltaCounter,
-  syncCallCount: () => _syncCallCount,
   getRecordedCalls: () => session.state.recordedCalls.map((call) => ({ ...call, args: [...call.args] })),
   clearRecordedCalls: () => {
     session.state.recordedCalls = [];
@@ -483,22 +411,6 @@ const _ctrl: AutomationControl = {
       listener(event);
     }
   },
-  // Phase 5 controls
-  setSyncDelayMs: (ms: number) => { _syncDelayMs = ms; },
-  setSyncErrorCount: (count: number) => {
-    _syncErrorRemaining = count;
-  },
-  setMalformedSyncCount: (count: number) => {
-    _syncMalformedRemaining = count;
-  },
-  clearSyncFaults: () => {
-    _syncDelayMs = 0;
-    _syncErrorRemaining = 0;
-    _syncMalformedRemaining = 0;
-  },
-  syncInFlightCount: () => _syncInFlightCount,
-  maxSyncInFlightCount: () => _maxSyncInFlightCount,
-  syncRids: () => [..._syncRids],
   // Visibility override
   setVisibilityState: (state: 'visible' | 'hidden') => {
     _visibilityOverride = state;
@@ -517,24 +429,14 @@ const _ctrl: AutomationControl = {
     }
     return 'visible';
   },
-  // /Phase 5
   reset: () => {
-    _syncGeneration++;
     _currentState = createMaindataState(torrentCount(getScenario()));
     setAppState(getAppScenario());
     _deltaCounter = 0;
-    _syncCallCount = 0;
-    _pendingDelta = null;
     session.state.recordedCalls = [];
     session.state.nextMutationFailure = null;
     _availableUpdate = null;
     _updateError = null;
-    _syncDelayMs = 0;
-    _syncErrorRemaining = 0;
-    _syncMalformedRemaining = 0;
-    _syncInFlightCount = 0;
-    _maxSyncInFlightCount = 0;
-    _syncRids.length = 0;
     // Clear any registered maindata sync listeners so a stale scenario
     // cannot leak listeners into the next run.
     _maindataSyncListeners.clear();
@@ -943,53 +845,10 @@ function createMockBridge(): DesktopBridge {
     // ── QB Client ─────────────────────────────────────────────────────────────
 
     qBClient: {
-      syncMaindata(_rid?: number) {
-        const syncGeneration = _syncGeneration;
-        _syncCallCount++;
-        _syncInFlightCount++;
-        if (_syncInFlightCount > _maxSyncInFlightCount) {
-          _maxSyncInFlightCount = _syncInFlightCount;
-        }
-
-        // Simulate error if errors are configured
-        if (_syncErrorRemaining > 0) {
-          _syncErrorRemaining--;
-          if (syncGeneration === _syncGeneration) _syncInFlightCount--;
-          return Promise.reject(new Error('MockSyncError'));
-        }
-
-        // Simulate slow response
-        const delayMs = _syncDelayMs;
-        const requestedRid = _rid;
-
-        return new Promise<SyncMainData>((resolve) => {
-          setTimeout(() => {
-            if (syncGeneration !== _syncGeneration) {
-              resolve(buildFullUpdate(_currentState));
-              return;
-            }
-
-            _syncInFlightCount--;
-            _syncRids.push(requestedRid);
-
-            if (_syncMalformedRemaining > 0) {
-              _syncMalformedRemaining--;
-              resolve(null as unknown as SyncMainData);
-              return;
-            }
-
-            // If a delta was injected, return it on the next poll call
-            // so the app's React Query polling picks it up and re-renders
-            if (_pendingDelta) {
-              const d = _pendingDelta;
-              _pendingDelta = null;
-              resolve(d);
-            } else {
-              // Otherwise return a full update reflecting current state
-              resolve(buildFullUpdate(_currentState));
-            }
-          }, delayMs);
-        });
+      // Spy: the renderer must not poll; sync is backend-owned.
+      syncMaindata() {
+        recordCall('syncMaindata', []);
+        return Promise.reject(new Error('Unexpected renderer syncMaindata poll'));
       },
       getMaindataSnapshot(): Promise<MaindataSnapshotResponse> {
         recordCall('qBClient.getMaindataSnapshot', []);
