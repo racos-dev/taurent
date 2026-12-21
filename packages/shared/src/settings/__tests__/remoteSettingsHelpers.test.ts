@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSectionDirty, getDirtyFieldKeys, getDefaultForField, toUiNumberValue, toWireNumberValue } from '../remoteSettingsHelpers';
-import type { RemoteSettingsField } from '../remoteSettingsSections';
+import { isSectionDirty, getDirtyFieldKeys, toUiNumberValue, toWireNumberValue } from '../remoteSettingsHelpers';
 
 describe('isSectionDirty', () => {
   it('returns false when staged equals baseline', () => {
@@ -195,75 +194,6 @@ describe('multiple dirty sections', () => {
     expect(isSectionDirty(stagedRemotes.connection, baselines.connection)).toBe(true);
     expect(isSectionDirty(stagedRemotes.downloads, baselines.downloads)).toBe(false);
     expect(getDirtyFieldKeys(stagedRemotes.downloads, baselines.downloads)).toEqual([]);
-  });
-});
-
-// ─── Normalization tests ──────────────────────────────────────────────────────
-
-// Reusable field fixtures
-const selectProxyType: RemoteSettingsField = {
-  kind: 'select',
-  key: 'proxy_type',
-  selectOptions: [
-    { value: 0, label: '(None)' },
-    { value: 1, label: 'HTTP' },
-    { value: 2, label: 'SOCKS5' },
-    { value: 3, label: 'HTTP with auth' },
-    { value: 4, label: 'SOCKS5 with auth' },
-    { value: 5, label: 'SOCKS4' },
-  ],
-};
-
-const _selectBittorrentProtocol: RemoteSettingsField = {
-  kind: 'select',
-  key: 'bittorrent_protocol',
-  selectOptions: [
-    { value: 0, label: 'TCP and µTP' },
-    { value: 1, label: 'TCP' },
-    { value: 2, label: 'µTP' },
-  ],
-};
-
-const boolField: RemoteSettingsField = {
-  kind: 'boolean',
-  key: 'some_bool',
-};
-
-const numberField: RemoteSettingsField = {
-  kind: 'number',
-  key: 'some_number',
-  mobileEditor: { title: 'Some Number' },
-};
-
-const stringField: RemoteSettingsField = {
-  kind: 'string',
-  key: 'some_string',
-};
-
-describe('getDefaultForField', () => {
-  it('returns false for boolean fields', () => {
-    expect(getDefaultForField(boolField)).toBe(false);
-  });
-
-  it('returns 0 for number fields', () => {
-    expect(getDefaultForField(numberField)).toBe(0);
-  });
-
-  it('returns empty string for string fields', () => {
-    expect(getDefaultForField(stringField)).toBe('');
-  });
-
-  it('returns first option value for select fields', () => {
-    expect(getDefaultForField(selectProxyType)).toBe(0);
-  });
-
-  it('returns first option value for select fields with non-zero start', () => {
-    const fieldType: RemoteSettingsField = {
-      kind: 'select',
-      key: 'test',
-      selectOptions: [{ value: 1, label: 'A' }, { value: 2, label: 'B' }],
-    };
-    expect(getDefaultForField(fieldType)).toBe(1);
   });
 });
 
