@@ -865,10 +865,14 @@ pub fn run() {
                 }
             }
 
-            // Register single-instance plugin to handle .torrent file opens from a second instance.
-            // Queue + emit because renderer may not be listening yet (cold-start case).
             app.handle()
                 .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+                    // A plain shortcut launch passes only the executable path.
+                    if args.len() <= 1 {
+                        show_main_window(app);
+                        return;
+                    }
+
                     let cwd = Path::new(&cwd);
                     TorrentsFileOpen::handle_raw_paths(
                         app,
