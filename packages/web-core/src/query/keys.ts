@@ -8,16 +8,6 @@
 
 import type { QueryScope } from './scope';
 
-export interface TorrentListKeyParams {
-  filter?: string;
-  category?: string;
-  tag?: string;
-  sort?: string;
-  reverse?: boolean;
-  limit?: number;
-  offset?: number;
-}
-
 /** Base resource names */
 export const RESOURCE = {
   CATEGORIES: 'categories',
@@ -59,22 +49,6 @@ export function tagsKey(scope: QueryScope): (string | null | number)[] {
 /** App-level preferences key */
 export function preferencesKey(scope: QueryScope): (string | null | number)[] {
   return [RESOURCE.PREFERENCES, scope.serverId, scope.sessionGeneration];
-}
-
-/** Full torrent list key */
-export function torrentsKey(scope: QueryScope, params?: TorrentListKeyParams): (string | null | number | boolean | undefined)[] {
-  return [
-    RESOURCE.TORRENTS,
-    scope.serverId,
-    scope.sessionGeneration,
-    params?.filter,
-    params?.category,
-    params?.tag,
-    params?.sort,
-    params?.reverse,
-    params?.limit,
-    params?.offset,
-  ];
 }
 
 /** Single torrent detail key (hash is the detail identifier) */
