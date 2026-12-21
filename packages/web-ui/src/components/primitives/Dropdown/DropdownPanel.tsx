@@ -1,34 +1,9 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@taurent/shared';
-import type { DropdownRole, PanelPosition } from './types';
+import type { DropdownPanelProps, DropdownRole } from './types';
 
 const VIEWPORT_PADDING = 8;
-
-export interface DropdownPanelProps {
-  /** Whether to render the portal. */
-  isOpen: boolean;
-  /** Viewport-aware position values. */
-  panelPosition: PanelPosition | null;
-  /** ARIA role for the panel container. */
-  role: DropdownRole;
-  /** Ref forwarded to the panel div. */
-  panelRef: React.RefObject<HTMLDivElement | null>;
-  /** Blur handler for the panel. */
-  onBlur: (event: React.FocusEvent<HTMLDivElement>) => void;
-  /** Mouse enter handler for the panel. Used for menubar hover dismiss coordination. */
-  onMouseEnter?: React.MouseEventHandler<HTMLDivElement>;
-  /** Mouse leave handler for the panel. Used for menubar hover dismiss coordination. */
-  onMouseLeave?: React.MouseEventHandler<HTMLDivElement>;
-  /** Keyboard handler for the panel. */
-  onKeyDown: (event: React.KeyboardEvent) => void;
-  /** Child elements: option/menu rows rendered by the consumer. */
-  children?: React.ReactNode;
-  /** Extra class names for the panel container. */
-  className?: string;
-  /** Unique identifier for the panel element. Used for ARIA aria-controls/activedescendant. */
-  panelId?: string;
-}
 
 function getAriaAttributes(role: DropdownRole): Record<string, unknown> {
   return { role, tabIndex: -1 };
