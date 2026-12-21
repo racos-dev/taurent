@@ -31,51 +31,11 @@ export interface FiltersScreenInitialValues {
   tracker: string | null;
 }
 
-export interface FiltersScreenFormActions {
-  createCategory: {
-    mutate: (variables: { categoryName: string; savePath?: string }, options?: { onSuccess?: () => void }) => void;
-  };
-  removeCategories: {
-    mutate: (categoryNames: string[], options?: { onSuccess?: () => void }) => void;
-  };
-  createTags: {
-    mutate: (tags: string[], options?: { onSuccess?: () => void }) => void;
-  };
-  deleteTags: {
-    mutate: (tags: string[], options?: { onSuccess?: () => void }) => void;
-  };
-}
-
-export interface FiltersScreenCategoryTagResult {
-  categories: Record<string, import('@taurent/shared').Category> | undefined;
-  tags: string[] | undefined;
-}
-
 export interface FiltersScreenOptions {
   /** Initial values parsed from URL search params */
   initialValues: FiltersScreenInitialValues;
   /** Category/tag form state (from useFiltersFormState) */
-  formState: Pick<
-    UseFiltersFormStateResult,
-    | 'categoryList'
-    | 'categorySavePaths'
-    | 'tagList'
-    | 'newCategoryName'
-    | 'setNewCategoryName'
-    | 'newCategorySavePath'
-    | 'setNewCategorySavePath'
-    | 'showAddCategory'
-    | 'setShowAddCategory'
-    | 'newTagName'
-    | 'setNewTagName'
-    | 'showAddTag'
-    | 'setShowAddTag'
-    | 'handleAddCategory'
-    | 'handleEditCategory'
-    | 'handleAddTag'
-    | 'handleDeleteCategory'
-    | 'handleDeleteTag'
-  >;
+  formState: UseFiltersFormStateResult;
   /** Tracker entries list */
   trackerEntries: TrackerEntry[];
   /** Called when user taps back / apply — receives current filter selections */
