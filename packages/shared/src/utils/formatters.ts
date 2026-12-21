@@ -26,27 +26,6 @@ export const formatSpeedInKB = (bytesPerSecond: number): string => {
   return `${Number.isInteger(kb) ? kb : kb.toFixed(2)} KB/s`;
 };
 
-export const formatTime = (seconds: number | undefined): string => {
-  if (seconds === undefined || seconds === null) {
-    return 'N/A';
-  }
-  if (seconds < 0) {
-    return '∞';
-  }
-
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  }
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  }
-  return `${minutes}m`;
-};
-
 export const formatRatio = (ratio: unknown): string => {
   if (ratio === undefined || ratio === null || typeof ratio !== 'number') {
     return 'N/A';
@@ -172,13 +151,6 @@ export const formatCountWithTotal = (
   return `${formatCount(current)} (${formatCount(total)}${suffix})`;
 };
 
-export const formatLabeledCount = (
-  label: string,
-  count: number | undefined | null,
-): string => {
-  return `${label} ${formatCount(count)}`;
-};
-
 export const formatLabel = (value: string): string => {
   return value
     .replace(/[_-]/g, ' ')
@@ -192,26 +164,6 @@ export const formatAvailability = (availability: number): string => {
     return '-';
   }
   return availability.toFixed(3);
-};
-
-export const formatAvailabilityMultiplier = (
-  availability: number | undefined | null,
-  decimals = 2,
-): string => {
-  if (availability === undefined || availability === null || !Number.isFinite(availability) || availability < 0) {
-    return '-';
-  }
-  return `${availability.toFixed(decimals)}x`;
-};
-
-export const formatAvailabilityPercent = (
-  availability: number | undefined | null,
-  decimals = 1,
-): string => {
-  if (availability === undefined || availability === null || !Number.isFinite(availability) || availability < 0) {
-    return '-';
-  }
-  return `${(availability * 100).toFixed(decimals)}%`;
 };
 
 export const formatTransferLimit = (bytesPerSecond: number | undefined | null): string => {
