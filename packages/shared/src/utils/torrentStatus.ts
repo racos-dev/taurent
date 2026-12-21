@@ -37,69 +37,6 @@ export const getTorrentDisplayStatus = (torrent: Torrent): TorrentDisplayStatus 
   return STATE_TO_DISPLAY_STATUS[torrent.state] || 'error';
 };
 
-export const getStatusLabel = (status: TorrentDisplayStatus): string => {
-  const labels: Record<TorrentDisplayStatus, string> = {
-    downloading: 'Downloading',
-    seeding: 'Seeding',
-    paused: 'Paused',
-    completed: 'Completed',
-    error: 'Error',
-    queued: 'Queued',
-    checking: 'Checking',
-    moving: 'Moving',
-  };
-  return labels[status];
-};
-
-export const TORRENT_STATE_LABELS: Record<string, string> = {
-  error: 'Error',
-  missingFiles: 'Missing Files',
-  uploading: 'Seeding',
-  stoppedUP: 'Completed',
-  queuedUP: 'Queued',
-  stalledUP: 'Stalled',
-  checkingUP: 'Checking',
-  forcedUP: 'Seeding',
-  allocating: 'Allocating',
-  downloading: 'Downloading',
-  metaDL: 'Metadata DL',
-  stoppedDL: 'Paused',
-  queuedDL: 'Queued',
-  stalledDL: 'Stalled',
-  checkingDL: 'Checking',
-  forcedDL: 'Downloading',
-  checkingResumeData: 'Checking',
-  moving: 'Moving',
-  unknown: 'Unknown',
-};
-
-/**
- * Detailed raw-state labels for detail/state displays.
- * Preserves (DL)/(UP) suffix for states where direction matters.
- * Use getStatusLabel + getTorrentDisplayStatus for normalized summary labels.
- */
-export const TORRENT_DETAILED_STATE_LABELS: Record<string, string> = {
-  error: 'Error',
-  missingFiles: 'Missing Files',
-  uploading: 'Seeding',
-  stoppedUP: 'Paused (UP)',
-  queuedUP: 'Queued (UP)',
-  stalledUP: 'Stalled (UP)',
-  checkingUP: 'Checking (UP)',
-  forcedUP: 'Forced Upload',
-  allocating: 'Allocating',
-  downloading: 'Downloading',
-  metaDL: 'Downloading Metadata',
-  stoppedDL: 'Paused (DL)',
-  queuedDL: 'Queued (DL)',
-  stalledDL: 'Stalled (DL)',
-  checkingDL: 'Checking (DL)',
-  forcedDL: 'Forced Download',
-  checkingResumeData: 'Checking Resume',
-  moving: 'Moving',
-  unknown: 'Unknown',
-};
-
 export type TorrentDetailedStateKey =
   | 'status.allocating'
   | 'status.checking'
@@ -134,23 +71,6 @@ export function localizeTorrentDetailedState(
   const key = TORRENT_DETAILED_STATE_KEYS[state];
   return key ? translate(key) : state;
 }
-
-/**
- * Returns a detailed raw-state label for use in detail/state displays.
- * Unlike getStatusLabel which returns normalized summary labels (e.g. "Seeding"),
- * this preserves direction suffix for stopped/queued/stalled states.
- */
-export const getTorrentDetailedStateLabel = (state: string): string => {
-  return TORRENT_DETAILED_STATE_LABELS[state] || state;
-};
-
-export const formatTorrentStatus = (state: string, torrent?: Torrent): string => {
-  if (torrent) {
-    const displayStatus = getTorrentDisplayStatus(torrent);
-    return getStatusLabel(displayStatus);
-  }
-  return TORRENT_STATE_LABELS[state] || state;
-};
 
 /**
  * Maps TorrentDisplayStatus to StatusType for use with StatusBadge.

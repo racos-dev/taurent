@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatBytes,
   formatSpeed,
-  formatTime,
   formatRatio,
   formatEta,
   formatDate,
@@ -16,11 +15,8 @@ import {
   formatCount,
   formatCountFraction,
   formatCountWithTotal,
-  formatLabeledCount,
   formatLabel,
   formatAvailability,
-  formatAvailabilityMultiplier,
-  formatAvailabilityPercent,
   formatTransferLimit,
   formatRatioLimit,
   formatSeenComplete,
@@ -82,40 +78,6 @@ describe('formatSpeed', () => {
 
   it('handles large speeds', () => {
     expect(formatSpeed(1048576)).toBe('1.00 MB/s');
-  });
-});
-
-// ─── formatTime ─────────────────────────────────────────────────────────────
-
-describe('formatTime', () => {
-  it('returns N/A for undefined', () => {
-    expect(formatTime(undefined)).toBe('N/A');
-  });
-
-  it('returns N/A for null', () => {
-    expect(formatTime(null as unknown as number | undefined)).toBe('N/A');
-  });
-
-  it('returns ∞ for negative seconds', () => {
-    expect(formatTime(-1)).toBe('∞');
-    expect(formatTime(-100)).toBe('∞');
-  });
-
-  it('formats minutes when hours are zero', () => {
-    expect(formatTime(30)).toBe('0m');
-    expect(formatTime(60)).toBe('1m');
-    expect(formatTime(3599)).toBe('59m');
-  });
-
-  it('formats hours and minutes for 1-23 hours', () => {
-    expect(formatTime(3600)).toBe('1h 0m');
-    expect(formatTime(3660)).toBe('1h 1m');
-    expect(formatTime(7200)).toBe('2h 0m');
-  });
-
-  it('formats days for 24+ hours', () => {
-    expect(formatTime(86400)).toBe('1d 0h');
-    expect(formatTime(90000)).toBe('1d 1h');
   });
 });
 
@@ -395,13 +357,6 @@ describe('formatCountWithTotal', () => {
   });
 });
 
-describe('formatLabeledCount', () => {
-  it('keeps labels while masking invalid counts', () => {
-    expect(formatLabeledCount('Seeds', 3)).toBe('Seeds 3');
-    expect(formatLabeledCount('Tier', -1)).toBe('Tier -');
-  });
-});
-
 // ─── formatLabel ─────────────────────────────────────────────────────────────
 
 describe('formatLabel', () => {
@@ -440,32 +395,6 @@ describe('formatAvailability', () => {
     expect(formatAvailability(0)).toBe('0.000');
     expect(formatAvailability(1)).toBe('1.000');
     expect(formatAvailability(0.5)).toBe('0.500');
-  });
-});
-
-describe('formatAvailabilityMultiplier', () => {
-  it('masks unavailable sentinels instead of rendering negative multipliers', () => {
-    expect(formatAvailabilityMultiplier(-1)).toBe('-');
-    expect(formatAvailabilityMultiplier(undefined)).toBe('-');
-    expect(formatAvailabilityMultiplier(Number.NaN)).toBe('-');
-  });
-
-  it('formats available values with an x suffix', () => {
-    expect(formatAvailabilityMultiplier(0)).toBe('0.00x');
-    expect(formatAvailabilityMultiplier(1.234)).toBe('1.23x');
-    expect(formatAvailabilityMultiplier(1.234, 3)).toBe('1.234x');
-  });
-});
-
-describe('formatAvailabilityPercent', () => {
-  it('masks unavailable sentinels instead of rendering a fake 0 percent', () => {
-    expect(formatAvailabilityPercent(-1)).toBe('-');
-    expect(formatAvailabilityPercent(null)).toBe('-');
-  });
-
-  it('formats available values as percentages', () => {
-    expect(formatAvailabilityPercent(0)).toBe('0.0%');
-    expect(formatAvailabilityPercent(0.456)).toBe('45.6%');
   });
 });
 

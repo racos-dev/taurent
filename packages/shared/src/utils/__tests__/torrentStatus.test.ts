@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   getTorrentDisplayStatus,
-  getStatusLabel,
-  getTorrentDetailedStateLabel,
-  formatTorrentStatus,
   toStatusBadgeStatus,
   getStatusColorClass,
-  TORRENT_STATE_LABELS,
-  TORRENT_DETAILED_STATE_LABELS,
   type TorrentDisplayStatus,
 } from '../torrentStatus';
 import type { Torrent } from '../../types/qbittorrent';
@@ -107,60 +102,6 @@ describe('getTorrentDisplayStatus', () => {
   });
 });
 
-// ─── getStatusLabel ──────────────────────────────────────────────────────────
-
-describe('getStatusLabel', () => {
-  const cases: Array<[TorrentDisplayStatus, string]> = [
-    ['downloading', 'Downloading'],
-    ['seeding', 'Seeding'],
-    ['paused', 'Paused'],
-    ['completed', 'Completed'],
-    ['error', 'Error'],
-    ['queued', 'Queued'],
-    ['checking', 'Checking'],
-    ['moving', 'Moving'],
-  ];
-
-  it.each(cases)('labels "%s" as "%s"', (status, expected) => {
-    expect(getStatusLabel(status)).toBe(expected);
-  });
-});
-
-// ─── getTorrentDetailedStateLabel ────────────────────────────────────────────
-
-describe('getTorrentDetailedStateLabel', () => {
-  it('preserves direction suffix for stopped states', () => {
-    expect(getTorrentDetailedStateLabel('stoppedUP')).toBe('Paused (UP)');
-    expect(getTorrentDetailedStateLabel('stoppedDL')).toBe('Paused (DL)');
-  });
-
-  it('labels forced states distinctly', () => {
-    expect(getTorrentDetailedStateLabel('forcedUP')).toBe('Forced Upload');
-    expect(getTorrentDetailedStateLabel('forcedDL')).toBe('Forced Download');
-  });
-
-  it('returns the raw state unchanged when unknown', () => {
-    expect(getTorrentDetailedStateLabel('somethingNew')).toBe('somethingNew');
-  });
-});
-
-// ─── formatTorrentStatus ─────────────────────────────────────────────────────
-
-describe('formatTorrentStatus', () => {
-  it('uses the normalized display-status label when a torrent is provided', () => {
-    // forcedUP normalizes to "seeding" -> "Seeding" (not the detailed "Forced Upload")
-    expect(formatTorrentStatus('forcedUP', makeTorrent({ state: 'forcedUP' }))).toBe('Seeding');
-  });
-
-  it('uses the summary state label when no torrent is provided', () => {
-    expect(formatTorrentStatus('stalledDL')).toBe('Stalled');
-  });
-
-  it('returns the raw state when no torrent is provided and the state is unknown', () => {
-    expect(formatTorrentStatus('mysteryState')).toBe('mysteryState');
-  });
-});
-
 // ─── toStatusBadgeStatus ─────────────────────────────────────────────────────
 
 describe('toStatusBadgeStatus', () => {
@@ -206,15 +147,5 @@ describe('getStatusColorClass', () => {
   it('falls back to paused tokens for paused and queued', () => {
     expect(getStatusColorClass('paused', 'bar')).toBe('bg-status-paused');
     expect(getStatusColorClass('queued', 'bar')).toBe('bg-status-paused');
-  });
-});
-
-// ─── Label table integrity ───────────────────────────────────────────────────
-
-describe('state label tables', () => {
-  it('define the same set of raw states', () => {
-    expect(Object.keys(TORRENT_DETAILED_STATE_LABELS).sort()).toEqual(
-      Object.keys(TORRENT_STATE_LABELS).sort()
-    );
   });
 });

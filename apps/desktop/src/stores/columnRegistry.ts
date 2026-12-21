@@ -36,10 +36,7 @@ import {
 // Desktop-specific Formatters (not available in shared)
 // ============================================================================
 
-/**
- * Desktop-specific torrent state formatter.
- * Uses shared getTorrentDetailedStateLabel for raw-state detail labels.
- */
+// Use the shared localized formatter for raw torrent states.
 function formatState(state: string): string {
   const { locale } = getLanguageState();
   return createLocalizedFormatters(locale, localization.t.bind(localization)).formatTorrentState(state) || '-';
