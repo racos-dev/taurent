@@ -1,6 +1,5 @@
 import type { EnglishCatalogs } from '../en';
 import type { CatalogShape } from '../shape';
-
 export const romanianManagement = {
   filters: 'Filtre', status: 'Stare', categories: 'Categorii', tags: 'Etichete', trackers: 'Trackere',
   selected: '{{name}} selectat',
@@ -11,7 +10,6 @@ export const romanianManagement = {
   savePath: 'Cale de salvare', optionalSavePath: 'Cale de salvare (opțională)',
   add: 'Adaugă', adding: 'Se adaugă…', cancel: 'Anulează', save: 'Salvează',
   addCategory: 'Adaugă categoria', addTag: 'Adaugă eticheta',
-  addNewCategory: 'Adaugă o categorie nouă', addNewTag: 'Adaugă o etichetă nouă',
   refreshCategories: 'Reîmprospătează categoriile', refreshTags: 'Reîmprospătează etichetele',
   closeAddCategory: 'Închide formularul de adăugare a categoriei',
   cancelAddCategory: 'Anulează adăugarea categoriei',
@@ -20,20 +18,15 @@ export const romanianManagement = {
   deleteNamed: 'Șterge {{name}}', editNamed: 'Editează {{name}}',
   loadingCategories: 'Se încarcă categoriile…', loadingTags: 'Se încarcă etichetele…',
   noCategories: 'Nicio categorie', noCategoriesYet: 'Încă nu există categorii',
-  noCategoriesDefined: 'Nu este definită nicio categorie', noTags: 'Nicio etichetă',
-  noTagsYet: 'Încă nu există etichete', noTagsDefined: 'Nu este definită nicio etichetă',
+  noTags: 'Nicio etichetă',
+  noTagsYet: 'Încă nu există etichete',
   noTrackersYet: 'Încă nu există trackere',
   trackerTorrents_one: '{{count}} torrent', trackerTorrents_few: '{{count}} torrente',
   trackerTorrents_other: '{{count}} de torrente',
-  categoriesCount: 'Categorii ({{count}})', tagsCount: 'Etichete ({{count}})',
   duplicateCategory: 'Există deja o categorie cu acest nume', duplicateTag: 'Există deja o etichetă cu acest nume',
   deleteCategoryTitle: 'Ștergi „{{name}}”?',
   deleteCategoryMessage: 'Torrentele din această categorie vor rămâne fără categorie. Această acțiune nu poate fi anulată.',
-  deleteCategoryHeading: 'Șterge categoria',
-  deleteCategoryConfirm: 'Sigur vrei să ștergi categoria „{{name}}”? Torrentele din această categorie vor rămâne fără categorie.',
   deleteTagTitle: 'Ștergi „{{name}}”?',
   deleteTagMessage: 'Această acțiune nu poate fi anulată.',
-  deleteTagHeading: 'Șterge eticheta',
-  deleteTagConfirm: 'Sigur vrei să ștergi eticheta „{{name}}”? Această acțiune nu poate fi anulată.',
   deleteAction: 'Șterge',
 } satisfies CatalogShape<EnglishCatalogs['management']>;
