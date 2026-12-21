@@ -10,6 +10,7 @@ import {
   ServerCard,
   ScreenHeader,
   CredentialWarningBanner,
+  AllowInvalidCertsToggle,
 } from '@taurent/web-ui';
 import { useLoginScreenController } from '@taurent/web-core';
 import type { Server } from '@taurent/shared/types/server';
@@ -42,6 +43,7 @@ export function LoginScreen() {
   const [editUrl, setEditUrl] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [editAllowInvalidCerts, setEditAllowInvalidCerts] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingServerId, setSavingServerId] = useState<string | null>(null);
   const warningServer = servers.find((s) => s.credentialWarning);
@@ -53,6 +55,7 @@ export function LoginScreen() {
     setEditUrl(server.url);
     setEditUsername(server.username);
     setEditPassword('');
+    setEditAllowInvalidCerts(server.allowInvalidCerts ?? false);
     setEditError(null);
   };
 
@@ -81,6 +84,7 @@ export function LoginScreen() {
         name: editName.trim(),
         url: editUrl.trim(),
         username: editUsername.trim(),
+        allowInvalidCerts: editAllowInvalidCerts,
         ...(editPassword.trim()
           ? { password: editPassword, rememberPassword: true }
           : {}),
@@ -109,7 +113,7 @@ export function LoginScreen() {
     classifyError,
   });
 
-  if (loading || !isHydrated) {
+  if ((loading && servers.length === 0) || !isHydrated) {
     return (
       <div className={mobileCenteredStateClassName()}>
         <StateCard
@@ -134,7 +138,7 @@ export function LoginScreen() {
                 <Icon name="alert" iconSize="md" className="mt-1 flex-shrink-0 text-error" />
                 <div>
                   <p className="text-sm font-medium text-error">
-                    {rawError && typeof rawError === 'string' && rawError.toLowerCase().includes('auth')
+                    {rawError && typeof rawError === 'string' && classifyError(rawError) !== 'certificate' && rawError.toLowerCase().includes('auth')
                       ? t('authenticationFailed')
                       : t('connectionFailed')}
                   </p>
@@ -187,12 +191,14 @@ export function LoginScreen() {
                       url={editUrl}
                       username={editUsername}
                       password={editPassword}
+                      allowInvalidCerts={editAllowInvalidCerts}
                       error={editError}
                       isSaving={savingServerId === server.id}
                       onNameChange={setEditName}
                       onUrlChange={setEditUrl}
                       onUsernameChange={setEditUsername}
                       onPasswordChange={setEditPassword}
+                      onAllowInvalidCertsChange={setEditAllowInvalidCerts}
                       onSave={() => void saveEditServer()}
                       onCancel={cancelEditServer}
                     />
@@ -236,12 +242,14 @@ function ServerEditForm({
   url,
   username,
   password,
+  allowInvalidCerts,
   error,
   isSaving,
   onNameChange,
   onUrlChange,
   onUsernameChange,
   onPasswordChange,
+  onAllowInvalidCertsChange,
   onSave,
   onCancel,
 }: {
@@ -249,12 +257,14 @@ function ServerEditForm({
   url: string;
   username: string;
   password: string;
+  allowInvalidCerts: boolean;
   error: string | null;
   isSaving: boolean;
   onNameChange: (value: string) => void;
   onUrlChange: (value: string) => void;
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
+  onAllowInvalidCertsChange: (value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
 }) {
@@ -292,6 +302,11 @@ function ServerEditForm({
         onChange={onPasswordChange}
         autoComplete="current-password"
         helperText={t('form.keepSavedPassword')}
+      />
+      <AllowInvalidCertsToggle
+        checked={allowInvalidCerts}
+        onChange={onAllowInvalidCertsChange}
+        disabled={isSaving}
       />
       {error ? <p className="text-sm text-error">{error}</p> : null}
       <div className="grid grid-cols-2 gap-2">

@@ -28,6 +28,9 @@ pub struct ServerIdentity {
     /// `Authorization: Bearer qbt_<key>` and username/password are unused.
     #[serde(default)]
     pub api_key: Option<String>,
+    /// Skip TLS certificate verification for this server.
+    #[serde(default)]
+    pub allow_invalid_certs: bool,
 }
 
 /// Public session state returned to Tauri host (renderer).

@@ -1,12 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
 import { useServerManager } from '../connection/ServerManager';
-import { Button, StateCard } from '@taurent/web-ui';
-import { Icon } from '../ui/Icon';
+import { Button } from '@taurent/web-ui';
 import { AddServerForm } from '@taurent/web-ui';
 import { useAddServerScreenController } from '@taurent/web-core/screens';
 import {
-  mobileCenteredStateClassName,
   mobileScreenHeaderInnerClassName,
   mobileScreenRootClassName,
 } from '../ui/mobileScreenLayout';
@@ -17,10 +15,11 @@ export function AddServerScreen() {
   const formatError = useLocalizedErrorFormatter();
   const { t: commonT } = useTaurentTranslation('common');
   const navigate = useNavigate();
-  const { addServer, switchServer, loading } = useServerManager();
+  const { addServer, removeServer, switchServer, loading } = useServerManager();
 
   const controller = useAddServerScreenController({
     addServer,
+    removeServer,
     bridgeServers: BridgeAdapter.servers,
     formatError: (error) => formatError(error, 'add-server'),
     requiredFieldsMessage: t('form.requiredFields'),
@@ -42,18 +41,6 @@ export function AddServerScreen() {
     }
     await controller.handleSubmit();
   };
-
-  if (loading) {
-    return (
-      <div className={mobileCenteredStateClassName()}>
-        <StateCard
-          title={t('loading.servers')}
-          icon={<Icon name="server" iconSize="lg" />}
-          className="max-w-sm"
-        />
-      </div>
-    );
-  }
 
   return (
     <div className={mobileScreenRootClassName({ className: 'flex flex-col' })}>
@@ -98,9 +85,11 @@ export function AddServerScreen() {
                 onRememberPasswordChange={controller.setRememberPassword}
                 useApiKey={controller.useApiKey}
                 onUseApiKeyChange={controller.setUseApiKey}
+                allowInvalidCerts={controller.allowInvalidCerts}
+                onAllowInvalidCertsChange={controller.setAllowInvalidCerts}
                 validationErrors={controller.validationErrors}
                 error={controller.error}
-                isSubmitting={controller.isSubmitting}
+                isSubmitting={controller.isSubmitting || loading}
                 onSubmit={handleAddServer}
                 onCancel={handleCancel}
               />

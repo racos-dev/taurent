@@ -177,6 +177,7 @@ export interface SavedServerSummary {
   name: string;
   url: string;
   username: string;
+  allow_invalid_certs?: boolean;
   credential_status?: CredentialStatus;
   credential_warning?: string;
 }
@@ -197,6 +198,8 @@ export interface AddServerInput {
    * the `Authorization: Bearer qbt_<key>` header instead of username/password.
    */
   api_key?: string;
+  /** Skip TLS certificate verification for this server. Defaults to false. */
+  allow_invalid_certs?: boolean;
 }
 
 export interface UpdateServerInput {
@@ -211,6 +214,8 @@ export interface UpdateServerInput {
    */
   api_key?: string | null;
   remember_password?: boolean;
+  /** Omit to leave unchanged. */
+  allow_invalid_certs?: boolean;
 }
 
 // Torrent list params

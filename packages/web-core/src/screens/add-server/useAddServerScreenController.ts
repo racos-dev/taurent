@@ -36,7 +36,10 @@ export interface AddServerScreenControllerOptions {
     password: string,
     rememberPassword?: boolean,
     apiKey?: string,
+    allowInvalidCerts?: boolean,
   ) => Promise<{ id: string }>;
+  /** When provided, the added server is removed again if `onSuccess` fails. */
+  removeServer?: (serverId: string) => Promise<void>;
   /** Called after successful server addition with the new server id */
   onSuccess: (serverId: string) => void | Promise<void>;
   /** Bridge servers interface for URL normalization */
@@ -60,6 +63,7 @@ export interface AddServerScreenControllerResult {
   apiKey: string;
   rememberPassword: boolean;
   useApiKey: boolean;
+  allowInvalidCerts: boolean;
   setName: (value: string) => void;
   setUrl: (value: string) => void;
   setUsername: (value: string) => void;
@@ -67,6 +71,7 @@ export interface AddServerScreenControllerResult {
   setApiKey: (value: string) => void;
   setRememberPassword: (value: boolean) => void;
   setUseApiKey: (value: boolean) => void;
+  setAllowInvalidCerts: (value: boolean) => void;
 
   // ─── Validation ────────────────────────────────────────────
   validationErrors: {
@@ -88,6 +93,7 @@ export interface AddServerScreenControllerResult {
 
 export function useAddServerScreenController({
   addServer,
+  removeServer,
   onSuccess,
   bridgeServers,
   formatError = (error) => formatUserMessageForContext(error, 'add-server'),
@@ -101,6 +107,7 @@ export function useAddServerScreenController({
   const [apiKey, setApiKeyState] = useState('');
   const [rememberPassword, setRememberPasswordState] = useState(true);
   const [useApiKey, setUseApiKeyState] = useState(false);
+  const [allowInvalidCerts, setAllowInvalidCerts] = useState(false);
 
   // ─── Error state ──────────────────────────────────────────
   const [rawError, setRawError] = useState<unknown | null>(null);
@@ -210,8 +217,20 @@ export function useAddServerScreenController({
         useApiKey ? '' : password,
         rememberPassword,
         useApiKey ? apiKey.trim() : undefined,
+        allowInvalidCerts,
       );
-      await onSuccess(newServer.id);
+      try {
+        await onSuccess(newServer.id);
+      } catch (error) {
+        // A failed first connection should not leave a saved server behind: it
+        // would be duplicated on retry. Preserve the original error.
+        try {
+          await removeServer?.(newServer.id);
+        } catch (cleanupError) {
+          console.warn('Failed to roll back server after connection failure', cleanupError);
+        }
+        throw error;
+      }
     } catch (err) {
       setRawError(err);
     } finally {
@@ -226,7 +245,9 @@ export function useAddServerScreenController({
     apiKey,
     rememberPassword,
     useApiKey,
+    allowInvalidCerts,
     addServer,
+    removeServer,
     onSuccess,
     bridgeServers,
   ]);
@@ -239,6 +260,7 @@ export function useAddServerScreenController({
     apiKey,
     rememberPassword,
     useApiKey,
+    allowInvalidCerts,
     setName,
     setUrl,
     setUsername,
@@ -246,6 +268,7 @@ export function useAddServerScreenController({
     setApiKey,
     setRememberPassword,
     setUseApiKey,
+    setAllowInvalidCerts,
     validationErrors,
     isFormValid,
     error,

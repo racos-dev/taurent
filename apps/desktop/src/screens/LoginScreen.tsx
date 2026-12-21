@@ -8,6 +8,7 @@ import { Button } from '@taurent/web-ui';
 import { cn, Icon } from '@taurent/shared';
 import { classifyError } from '@taurent/shared/utils/error';
 import { openServerDeleteDialogWindow } from '../windows/dialogs/serverDeleteDialogWindow';
+import { openSettingsWindow } from '../windows/settings/settingsWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
 export function LoginScreen() {
@@ -16,7 +17,7 @@ export function LoginScreen() {
   const navigate = useNavigate();
   const location = useLocation();
   const { connect, isConnecting, isConnected, isHydrated, error: connectError, serverId: connectedServerId } = useQBClient();
-  const { servers, removeServer } = useServerManager();
+  const { servers, loading, removeServer } = useServerManager();
   const locationState = location.state as { error?: string; errorCategory?: string; suppressConnectedRedirect?: boolean } | null;
   const rawError = locationState?.error ?? connectError ?? null;
   const visibleError = rawError ? formatError(rawError, 'connection') : null;
@@ -33,6 +34,7 @@ export function LoginScreen() {
     servers,
     removeServer,
     isConnecting,
+    isConnected,
     connectedServerId,
     onConnectSuccess: () => navigate('/', { replace: true }),
     onConnectError: (msg, category) => navigate('/login', { replace: true, state: { error: msg, errorCategory: category } }),
@@ -53,8 +55,8 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background p-4">
-      <div className="max-w-md w-full">
+    <div className="h-screen flex overflow-y-auto bg-background p-4">
+      <div className="m-auto max-w-md w-full">
         {/* Header Section */}
         <div className="mb-8 text-center">
           <div className="w-16 h-16 rounded-md bg-primary/10 flex items-center justify-center mx-auto mb-4 shadow-sm">
@@ -84,7 +86,11 @@ export function LoginScreen() {
 
         {/* Server List Section */}
         <div className="flex flex-col gap-4">
-          {servers.length === 0 ? (
+          {loading && servers.length === 0 ? (
+            <div className="flex justify-center p-6">
+              <Spinner variant="ring" size="md" />
+            </div>
+          ) : servers.length === 0 ? (
             <div className="bg-surface border border-border rounded-md p-6 shadow-sm">
               <StateCard
                 title={t('server.noneFound')}
@@ -150,6 +156,19 @@ export function LoginScreen() {
                         </div>
                       ) : (
                         <>
+                          {/* Settings is otherwise only reachable while connected. */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-text-secondary hover:text-primary hover:bg-primary/10 h-8 w-8 p-0"
+                            aria-label={t('server.edit')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openSettingsWindow('desktop-servers');
+                            }}
+                          >
+                            <Icon name="settings" className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"

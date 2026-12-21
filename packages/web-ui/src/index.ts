@@ -4,6 +4,8 @@ export { AddTorrentScreenBody } from './components/server-setup/AddTorrentScreen
 export type { AddTorrentScreenBodyProps, AddTorrentFileItem } from './components/server-setup/AddTorrentScreenBody';
 export { AddServerForm } from './components/server-setup/AddServerForm';
 export type { AddServerFormProps } from './components/server-setup/AddServerForm';
+export { AllowInvalidCertsToggle } from './components/server-setup/AllowInvalidCertsToggle';
+export type { AllowInvalidCertsToggleProps } from './components/server-setup/AllowInvalidCertsToggle';
 export {
   TorrentDetailsOverviewSection,
   TorrentDetailsTrackersSection,

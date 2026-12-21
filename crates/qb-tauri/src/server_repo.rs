@@ -52,6 +52,10 @@ pub struct ServerRecordMeta {
     pub name: String,
     pub url: String,
     pub username: String,
+    // `default` is required: records saved by older versions lack this field, and a
+    // parse failure would silently empty the whole server list.
+    #[serde(default)]
+    pub allow_invalid_certs: bool,
 }
 
 /// Managed state handle for the server repository.
@@ -354,6 +358,7 @@ pub fn list_servers(repo: &ServerRepositoryState) -> Vec<SavedServerSummary> {
             name: r.name.clone(),
             url: r.url.clone(),
             username: r.username.clone(),
+            allow_invalid_certs: r.allow_invalid_certs,
             credential_status: Some(credential_status_from_memory(repo, &r.id)),
             credential_warning: None,
         })
@@ -372,6 +377,7 @@ pub fn get_active_server(repo: &ServerRepositoryState) -> Option<SavedServerSumm
             name: r.name.clone(),
             url: r.url.clone(),
             username: r.username.clone(),
+            allow_invalid_certs: r.allow_invalid_certs,
             credential_status: Some(credential_status_from_memory(repo, &r.id)),
             credential_warning: None,
         })
@@ -447,6 +453,7 @@ pub fn add_server<R: Runtime>(
         name: input.name.clone(),
         url: normalized_url.clone(),
         username: input.username.clone(),
+        allow_invalid_certs: input.allow_invalid_certs,
     };
 
     repo.servers.insert(id.clone(), meta);
@@ -456,6 +463,7 @@ pub fn add_server<R: Runtime>(
         name: input.name,
         url: normalized_url,
         username: input.username,
+        allow_invalid_certs: input.allow_invalid_certs,
         credential_status: Some(credential_status),
         credential_warning,
     };
@@ -502,6 +510,9 @@ pub fn update_server<R: Runtime>(
         }
         if let Some(username) = input.username {
             meta_mut.username = username;
+        }
+        if let Some(allow_invalid_certs) = input.allow_invalid_certs {
+            meta_mut.allow_invalid_certs = allow_invalid_certs;
         }
 
         // Build the new credentials from the existing entry (if any).
@@ -567,6 +578,7 @@ pub fn update_server<R: Runtime>(
         name: meta_final.name.clone(),
         url: meta_final.url.clone(),
         username: meta_final.username.clone(),
+        allow_invalid_certs: meta_final.allow_invalid_certs,
         credential_status: Some(final_credential_status),
         credential_warning: final_credential_warning,
     })
@@ -671,6 +683,7 @@ mod tests {
                         name: "Candidate".to_string(),
                         url: "localhost:8080".to_string(),
                         username: "admin".to_string(),
+                        allow_invalid_certs: false,
                     },
                 ),
                 (
@@ -680,12 +693,26 @@ mod tests {
                         name: "Current".to_string(),
                         url: "https://example.test".to_string(),
                         username: "admin".to_string(),
+                        allow_invalid_certs: false,
                     },
                 ),
             ]),
             active_server_id: Some("current".to_string()),
             transient_credentials: HashMap::new(),
         }
+    }
+
+    #[test]
+    fn records_saved_before_allow_invalid_certs_still_load() {
+        let meta: ServerRecordMeta = serde_json::from_value(serde_json::json!({
+            "id": "old",
+            "name": "Old",
+            "url": "https://example.test",
+            "username": "admin",
+        }))
+        .unwrap();
+
+        assert!(!meta.allow_invalid_certs);
     }
 
     #[test]

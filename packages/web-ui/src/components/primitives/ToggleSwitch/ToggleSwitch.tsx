@@ -22,7 +22,7 @@ const TOGGLE_GEOMETRY = {
   },
 } as const;
 
-export const ToggleSwitch = React.memo<ToggleSwitchProps>(({ checked, onChange }) => {
+export const ToggleSwitch = React.memo<ToggleSwitchProps>(({ checked, onChange, disabled }) => {
   const density = useControlDensity();
   const geometry = TOGGLE_GEOMETRY[density];
   const thumbTravel = geometry.trackWidth - geometry.thumbSize - (geometry.inset * 2);
@@ -32,7 +32,8 @@ export const ToggleSwitch = React.memo<ToggleSwitchProps>(({ checked, onChange }
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className="inline-flex shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+      disabled={disabled}
+      className="inline-flex shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:opacity-50"
       style={{
         width: geometry.hitWidth,
         height: geometry.hitHeight,

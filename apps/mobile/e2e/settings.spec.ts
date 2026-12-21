@@ -165,6 +165,7 @@ test.describe('mobile settings screen in shell', () => {
         url: 'https://edited.example:9443',
         username: 'edited-user',
         password: 'edited-password',
+        allow_invalid_certs: false,
         remember_password: true,
       });
   });

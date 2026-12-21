@@ -33,6 +33,8 @@ export const romanianAuth = {
       usernameRequired: 'Nume de utilizator *', password: 'Parolă', passwordPlaceholder: 'Introdu parola',
       apiKey: 'Cheie API', rememberPassword: 'Reține parola', useApiKey: 'Folosește cheia API',
       useApiKeyDescription: 'Autentifică-te cu o cheie API qBittorrent în locul numelui de utilizator și parolei',
+      allowInvalidCerts: 'Permite certificat nesigur',
+      allowInvalidCertsDescription: 'Conectează-te chiar dacă certificatul HTTPS al serverului este autosemnat sau nu poate fi verificat. Taurent nu poate confirma că vorbește cu serverul real, așa că folosește opțiunea doar în rețele de încredere.',
       adding: 'Se adaugă…',
       requiredFields: 'Completează toate câmpurile obligatorii', enterApiKey: 'Introdu cheia API',
       enterPasswordUpdate: 'Introdu parola pentru actualizare',

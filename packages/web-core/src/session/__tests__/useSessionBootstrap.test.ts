@@ -250,3 +250,20 @@ describe('useSessionBootstrap — startup restore failure', () => {
     });
   });
 });
+
+describe('useSessionBootstrap — loading screen on public paths', () => {
+  it.each([{ serversLoading: true }, { isConnecting: true }])(
+    'keeps a public screen mounted but still blocks a protected one for %o',
+    (busy) => {
+      const publicRoute = renderHook(() =>
+        useSessionBootstrap({ ...baseOptions, ...busy, pathname: '/add-server' }),
+      );
+      expect(publicRoute.result.current.isLoading).toBe(false);
+
+      const protectedRoute = renderHook(() =>
+        useSessionBootstrap({ ...baseOptions, ...busy, connect: vi.fn(() => new Promise<void>(() => {})) }),
+      );
+      expect(protectedRoute.result.current.isLoading).toBe(true);
+    },
+  );
+});

@@ -54,6 +54,7 @@ export function createServerManagerContextValue({
         password?: string;
         rememberPassword?: boolean;
         apiKey?: string | null;
+        allowInvalidCerts?: boolean;
       },
     ) => {
       await controller.updateServer(serverId, {
@@ -63,6 +64,7 @@ export function createServerManagerContextValue({
         password: updates.password,
         rememberPassword: updates.rememberPassword,
         apiKey: updates.apiKey,
+        allowInvalidCerts: updates.allowInvalidCerts,
       });
     },
   };

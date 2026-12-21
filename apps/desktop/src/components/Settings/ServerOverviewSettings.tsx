@@ -36,7 +36,7 @@ export const ServerOverviewSettings = React.memo(() => {
   const handleSaveServer = React.useCallback(
     async (
       serverId: string,
-      data: { name: string; url: string; username: string; password?: string; apiKey?: string },
+      data: { name: string; url: string; username: string; password?: string; apiKey?: string; allowInvalidCerts: boolean },
     ) => {
       await updateServer(serverId, {
         name: data.name,
@@ -44,6 +44,7 @@ export const ServerOverviewSettings = React.memo(() => {
         username: data.username,
         password: data.password,
         apiKey: data.apiKey ? data.apiKey : data.password ? null : undefined,
+        allowInvalidCerts: data.allowInvalidCerts,
       });
 
       // Reconnect if the edited server is the currently active one.

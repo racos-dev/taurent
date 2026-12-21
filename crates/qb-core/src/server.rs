@@ -30,6 +30,9 @@ pub struct SavedServerSummary {
     pub name: String,
     pub url: String,
     pub username: String,
+    /// Skip TLS certificate verification for this server.
+    #[serde(default)]
+    pub allow_invalid_certs: bool,
     /// Current credential persistence status.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub credential_status: Option<CredentialStatus>,
@@ -76,6 +79,9 @@ pub struct AddServerInput {
     /// Defaults to true when omitted.
     #[serde(default = "default_remember_password")]
     pub remember_password: bool,
+    /// Skip TLS certificate verification for this server.
+    #[serde(default)]
+    pub allow_invalid_certs: bool,
 }
 
 fn default_remember_password() -> bool {
@@ -102,6 +108,9 @@ pub struct UpdateServerInput {
     /// - Some(false): remove from secure storage; keep only in transient map for session
     #[serde(default = "default_remember_password_option")]
     pub remember_password: Option<bool>,
+    /// - None: do not change current setting
+    #[serde(default)]
+    pub allow_invalid_certs: Option<bool>,
 }
 
 fn default_remember_password_option() -> Option<bool> {

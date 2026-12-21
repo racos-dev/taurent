@@ -342,6 +342,7 @@ pub async fn qb_sync_maindata_with_request(
                 identity.api_key.as_deref(),
                 &identity.username,
                 &identity.password,
+                identity.allow_invalid_certs,
             )
             .await
             .map_err(|e| format!("refresh login failed: {}", e))?;

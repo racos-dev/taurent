@@ -229,14 +229,17 @@ export function isInvalidResponseError(error: unknown): boolean {
 /**
  * Extended error category classification covering all user-facing error types.
  */
-export type ErrorCategory = 'auth' | 'network' | 'http' | 'conflict' | 'parse' | 'invalid-response' | 'unknown';
+export type ErrorCategory = 'certificate' | 'auth' | 'network' | 'http' | 'conflict' | 'parse' | 'invalid-response' | 'unknown';
 
 /**
  * Classify an error into a broad cause category.
  * Uses existing `isAuthError` and `isNetworkError` checks;
  * auth takes precedence over network when both patterns match.
+ * A rejected TLS certificate comes first: its message also reads as a
+ * connection failure, and its URL may contain an auth-looking number.
  */
 export function classifyError(error: unknown): ErrorCategory {
+  if (getErrorMessage(error).toLowerCase().includes('invalid peer certificate')) return 'certificate';
   if (isAuthError(error)) return 'auth';
   if (isNetworkError(error)) return 'network';
   if (isConflictError(error)) return 'conflict';
@@ -247,6 +250,7 @@ export function classifyError(error: unknown): ErrorCategory {
 }
 
 const ERROR_MESSAGES: Record<ErrorCategory, string> = {
+  certificate: 'The server\'s HTTPS certificate isn\'t trusted. If this is your server, turn on "Allow untrusted certificate" in its settings and try again.',
   auth: 'Authentication failed. Check your username and password.',
   network: 'Cannot reach the server. Check the address and your network connection.',
   http: 'The server returned an error. Try again.',
