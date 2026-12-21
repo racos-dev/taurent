@@ -31,7 +31,3 @@ export interface StatusBadgeWebProps extends StatusBadgeBaseProps {
   onClick?: () => void;
   className?: string;
 }
-
-export interface StatusBadgeNativeProps extends StatusBadgeBaseProps {
-  onPress?: () => void;
-}
