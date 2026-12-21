@@ -28,7 +28,19 @@ jobs:
     outputs:
       # The jobs to run, between commas: ",all," or for example ",js,rust,".
       programs: ${{ steps.select.outputs.programs }}
+      local: ${{ steps.pool.outputs.available }}
     steps:
+      - name: Check local worker availability
+        id: pool
+        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')
+        env:
+          LAST_SEEN: ${{ vars.TAURENT_RUNNERS_SEEN }}
+        run: |
+          now=$(date +%s)
+          if [[ $LAST_SEEN =~ ^[0-9]{10}$ ]] && (( LAST_SEEN <= now && now - LAST_SEEN < 180 )); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Two commits, so that the merge commit of a pull request can be compared with its base.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,7 +63,7 @@ jobs:
     name: JS Quality
     needs: changes
     if: contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,')
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.local == 'true' && 'taurent-ci' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -122,7 +134,7 @@ jobs:
     name: Rust Quality
     needs: changes
     if: contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',rust,')
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.local == 'true' && 'taurent-ci' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -150,9 +162,11 @@ jobs:
           components: rustfmt, clippy
 
       - name: Rust cache
+        if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
       - name: Install Linux deps
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file
@@ -171,13 +185,11 @@ jobs:
 
   native-build:
     name: Desktop Tauri Build (Linux)
-    needs: [changes, js-quality, rust-quality]
-    # Runs when either quality job runs, once neither has failed.
+    needs: changes
     if: >-
-      !cancelled() && needs.changes.result == 'success' && !contains(needs.*.result, 'failure') &&
       (contains(needs.changes.outputs.programs, ',all,') || contains(needs.changes.outputs.programs, ',js,') ||
        contains(needs.changes.outputs.programs, ',rust,'))
-    runs-on: ubuntu-22.04
+    runs-on: ${{ needs.changes.outputs.local == 'true' && 'taurent-ci' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -197,6 +209,7 @@ jobs:
         uses: dtolnay/rust-toolchain@0a0b1db3a4e40d68af9ce1f11281259916528f39 # 1.90.0
 
       - name: Rust cache
+        if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
       - name: Install dependencies
@@ -206,6 +219,7 @@ jobs:
         run: pnpm codegen:capabilities
 
       - name: Install Linux deps
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file
