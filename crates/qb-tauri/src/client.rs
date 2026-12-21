@@ -122,70 +122,9 @@ fn log_request_failure(
     );
 }
 
+/// Capture request context for a command or background task. Commands pass `&State`,
+/// which derefs to the shared handle.
 pub fn capture_request_context(
-    state: &State<'_, SessionStateHandle>,
-) -> Result<SessionRequestContext, String> {
-    let session = state.lock().map_err(|err| err.to_string())?;
-
-    if session.get_state().status != SessionStatus::Connected {
-        return Err("Not connected to server".to_string());
-    }
-
-    let server = session
-        .get_state()
-        .server
-        .as_ref()
-        .ok_or_else(|| "No server configured".to_string())?;
-
-    let raw_base_url = server.url.clone();
-    let server_id: Option<String> = Some(server.id.clone());
-    let normalized_base_url = normalize_server_url(&raw_base_url, "https://");
-
-    let session_cookie = session
-        .get_session_cookie()
-        .cloned()
-        .ok_or_else(|| "No session cookie - login may have failed".to_string())?;
-
-    // Use trace in debug builds (filtered out by default), info in release
-    #[cfg(debug_assertions)]
-    log::trace!(
-        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}, cookie={}",
-        server_id.as_deref().unwrap_or("<none>"),
-        session.get_state().session_generation,
-        raw_base_url,
-        normalized_base_url,
-        summarize_cookie(&session_cookie)
-    );
-    #[cfg(not(debug_assertions))]
-    log::info!(
-        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}, cookie={}",
-        server_id.as_deref().unwrap_or("<none>"),
-        session.get_state().session_generation,
-        raw_base_url,
-        normalized_base_url,
-        summarize_cookie(&session_cookie)
-    );
-
-    let client = session
-        .get_http_client()
-        .cloned()
-        .ok_or_else(|| "HTTP client not available".to_string())?;
-
-    Ok(SessionRequestContext {
-        client,
-        base_url: normalized_base_url,
-        session_cookie,
-        session_generation: session.get_state().session_generation,
-        server_id,
-        supports_pause_resume: session.get_state().supports_pause_resume,
-    })
-}
-
-/// Capture request context using a direct `SessionStateHandle` reference.
-/// Unlike `capture_request_context`, this does not require a Tauri `State`
-/// wrapper, making it suitable for use in background tasks that receive the
-/// handle through other means (e.g., shared state passed to spawned tasks).
-pub fn capture_request_context_from_handle(
     state: &SessionStateHandle,
 ) -> Result<SessionRequestContext, String> {
     let session = state.lock().map_err(|err| err.to_string())?;
@@ -211,7 +150,7 @@ pub fn capture_request_context_from_handle(
 
     #[cfg(debug_assertions)]
     log::trace!(
-        "Request context (from handle): server_id={}, generation={}, raw_url={}, normalized_url={}",
+        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}",
         server_id.as_deref().unwrap_or("<none>"),
         session.get_state().session_generation,
         raw_base_url,
@@ -219,7 +158,7 @@ pub fn capture_request_context_from_handle(
     );
     #[cfg(not(debug_assertions))]
     log::info!(
-        "Request context (from handle): server_id={}, generation={}, raw_url={}, normalized_url={}",
+        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}",
         server_id.as_deref().unwrap_or("<none>"),
         session.get_state().session_generation,
         raw_base_url,
@@ -329,21 +268,15 @@ pub async fn qb_post_multipart(
     })
 }
 
-/// Fetch sync maindata from the qBittorrent sync endpoint.
 /// Core sync maindata HTTP logic, accepting an already-captured request context.
 ///
 /// Handles the HTTP call and the HTTP-403 stale-cookie recovery path.
 /// The caller is responsible for providing a valid, connected session context.
 ///
 /// **Boundary ownership (T144):** this function returns the raw `serde_json::Value`
-/// payload. Envelope/container validation is deliberately *not* applied here so
-/// the live sync manager and the renderer fallback `sync_maindata` command can
-/// see the same upstream data. The hardened validator (`SyncDelta::parse` in
-/// `qb-core::sync::accumulator`) runs downstream in `MaindataAccumulator::apply`
-/// for the live sync path, which is the strict backend boundary. The fallback
-/// Tauri command remains permissive (returns raw JSON to the renderer) because
-/// the renderer fallback poller's `mergeMaindata` is intentionally tolerant of
-/// weird shapes; see T144.2 / T144.3 for the boundary decision rationale.
+/// payload. The hardened validator (`SyncDelta::parse` in
+/// `qb-core::sync::accumulator`) validates it downstream in
+/// `MaindataAccumulator::apply`, which is the strict backend boundary.
 ///
 pub async fn qb_sync_maindata_with_request(
     request: &SessionRequestContext,
@@ -488,24 +421,9 @@ pub async fn qb_sync_maindata_with_request(
     }
 }
 
-/// Fetch sync maindata from the qBittorrent sync endpoint.
-/// Uses the session cookie and returns (new_rid, data).
-/// On HTTP 403 (stale session cookie after server restart), automatically
-/// re-authenticates and retries once with `rid=None` to recover a clean poll stream.
-#[allow(unused_variables)]
-pub async fn qb_sync_maindata(
-    state: &State<'_, SessionStateHandle>,
-    path: &str,
-    rid: Option<u64>,
-) -> Result<(u64, serde_json::Value), String> {
-    let request = capture_request_context(state)?;
-    qb_sync_maindata_with_request(&request, state, rid).await
-}
-
-/// Fetch RSS items from the qBittorrent RSS endpoint.
 /// Fetch sync maindata using a direct `SessionStateHandle` reference.
 ///
-/// Wraps `capture_request_context_from_handle` and `qb_sync_maindata_with_request`.
+/// Wraps `capture_request_context` and `qb_sync_maindata_with_request`.
 /// Intended for background tasks that receive the session handle directly rather
 /// than through a Tauri `State`, while still reusing the full stale-cookie refresh
 /// behavior.
@@ -513,7 +431,7 @@ pub async fn qb_sync_maindata_from_handle(
     state: &SessionStateHandle,
     rid: Option<u64>,
 ) -> Result<(u64, serde_json::Value), String> {
-    let request = capture_request_context_from_handle(state)?;
+    let request = capture_request_context(state)?;
     qb_sync_maindata_with_request(&request, state, rid).await
 }
 

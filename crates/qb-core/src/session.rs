@@ -306,8 +306,8 @@ impl SessionManager {
     /// Refresh the session after a server restart by updating the HTTP client
     /// and session cookie without changing the generation.
     /// This allows the backend to silently recover from stale sessions without
-    /// notifying the frontend (which will self-correct on the next maindata poll
-    /// via the generation check in the sync_maindata command).
+    /// notifying the frontend (which will self-correct on the next sync via the
+    /// backend sync manager's generation check).
     pub fn refresh_session(&mut self, client: Client, session_cookie: String) {
         self.http_client = Some(client);
         self.session_cookie = Some(session_cookie);
