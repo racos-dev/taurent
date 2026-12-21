@@ -216,7 +216,8 @@ jobs:
   gate:
     name: CI gate
     needs: [changes, js-quality, rust-quality, native-build]
-    if: always() && (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci') && (github.event.action != 'labeled' || github.event.label.name == 'ci')))
+    # Not on a cancelled run: a newer run of the same pull request replaced it and reports its own gate.
+    if: "!cancelled() && (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci') && (github.event.action != 'labeled' || github.event.label.name == 'ci')))"
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:
