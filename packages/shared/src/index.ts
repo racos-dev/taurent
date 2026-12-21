@@ -25,7 +25,7 @@ export * from './utils/formatters';
 export * from './utils/torrentStatus';
 export * from './utils/buildMetadata';
 export { cn } from './utils/cn';
-export { measure, measureAsync, flushAudit, count, flushCounters, isPerfAuditEnabled } from './utils/perfAudit';
+export { measure, count, flushCounters, isPerfAuditEnabled } from './utils/perfAudit';
 
 export * from './icons/index';
 export { RatioIcon } from './icons/custom';

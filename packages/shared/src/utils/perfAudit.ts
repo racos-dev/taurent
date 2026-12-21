@@ -156,39 +156,6 @@ export function measure<T>(label: string, fn: () => T): T {
 }
 
 /**
- * Async variant — wraps await and records wall-time including the suspension.
- */
-export async function measureAsync<T>(label: string, fn: () => Promise<T>): Promise<T> {
-  if (!isPerfAuditEnabled()) return fn();
-  const t0 = now();
-  try {
-    return await fn();
-  } finally {
-    _record(label, now() - t0);
-  }
-}
-
-/**
- * Flush all pending samples for a given label, or all labels if no label given.
- * Useful for manual verification in tests or console snippets.
- */
-export function flushAudit(label?: string): void {
-  if (label) {
-    const s = _stores.get(label);
-    if (s) _flush(label, s);
-    const cs = _counterStores.get(label);
-    if (cs) _flushCounter(label, cs);
-  } else {
-    for (const [lbl, s] of _stores) {
-      _flush(lbl, s);
-    }
-    for (const [lbl, cs] of _counterStores) {
-      _flushCounter(lbl, cs);
-    }
-  }
-}
-
-/**
  * Increment a named counter.
  * label   — dot-delimited path, e.g. "render.TorrentTable"
  * key     — sub-key within the counter, e.g. "mount" or "update"
@@ -246,21 +213,4 @@ export function mark(label: string): void {
   const marks = _getMarks();
   marks[label] = t;
   console.info(`[perf-audit] mark ${label} t=${t.toFixed(3)}`);
-}
-
-/**
- * Returns a snapshot of all recorded marks.
- * Returns an empty object if not in a browser environment.
- */
-export function getPerfMarks(): Record<string, number> {
-  return Object.assign({}, _getMarks());
-}
-
-/**
- * Resets all recorded marks to empty.
- */
-export function resetPerfMarks(): void {
-  if (typeof window !== 'undefined' && window.__TAURENT_PERF_MARKS__) {
-    window.__TAURENT_PERF_MARKS__ = {};
-  }
 }
