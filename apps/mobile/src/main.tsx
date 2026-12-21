@@ -1,8 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { setupTauriLogging } from '@taurent/bridge/logging'
-import { registerOperationFailedNotifier } from '@taurent/bridge'
-import { createOperationFailedListener } from '@taurent/bridge/transport/tauri'
 
 async function bootstrap(): Promise<void> {
   try {
@@ -15,12 +13,6 @@ async function bootstrap(): Promise<void> {
   await initializeLocalization()
 
   const { default: App } = await import('./App.tsx')
-
-  registerOperationFailedNotifier((callback) => {
-    let unlisten: (() => void) | undefined;
-    createOperationFailedListener(callback).then(fn => { unlisten = fn; });
-    return () => { unlisten?.(); };
-  });
 
   const rootElement = document.getElementById('root')
   if (!rootElement) {

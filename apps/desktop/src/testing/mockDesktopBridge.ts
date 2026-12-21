@@ -39,7 +39,7 @@ import {
   DEFAULT_SERVER,
   type RecordedCall,
 } from '@taurent/bridge/testing/mockSession';
-import { emitResourceInvalidated, emitMaindataSyncChanged, emitWorkspaceViewChanged } from '@taurent/bridge/testing/mockTauriTransport';
+import { emitResourceInvalidated } from '@taurent/bridge/testing/mockTauriTransport';
 
 type Scenario = 'empty' | 'small-100' | 'large-1000' | 'stress-5000';
 const APP_SCENARIOS = [
@@ -474,15 +474,11 @@ const _ctrl: AutomationControl = {
     emitResourceInvalidated(event);
   },
   emitMaindataSyncChanged: (event: MaindataSyncChangedEvent) => {
-    emitMaindataSyncChanged(event);
-    // Also notify qBClient maindata sync listeners
     for (const listener of _maindataSyncListeners) {
       listener(event);
     }
   },
   emitWorkspaceViewChanged: (event: WorkspaceView) => {
-    emitWorkspaceViewChanged(event);
-    // Also notify qBClient workspace view listeners
     for (const listener of _workspaceViewListeners) {
       listener(event);
     }
@@ -1061,10 +1057,7 @@ function createMockBridge(): DesktopBridge {
       setWorkspaceView(request: WorkspaceViewRequest): Promise<WorkspaceView> {
         recordCall('qBClient.setWorkspaceView', [request]);
         const view = computeWorkspaceView(request, _currentState);
-        emitWorkspaceViewChanged(view);
-        for (const listener of _workspaceViewListeners) {
-          listener(view);
-        }
+        _ctrl.emitWorkspaceViewChanged(view);
         return Promise.resolve(view);
       },
       getWorkspaceView(): Promise<WorkspaceView | null> {

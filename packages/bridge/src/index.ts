@@ -11,7 +11,4 @@ export * from './types';
 // Runtime-agnostic transport contract
 export * from './transport/transport';
 
-// Operation notification registration (runtime-agnostic)
-export { registerOperationFailedNotifier, onOperationFailed } from './operationNotifications';
-
 export type { UnlistenFn } from './transport/transport';
