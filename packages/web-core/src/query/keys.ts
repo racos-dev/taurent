@@ -51,11 +51,6 @@ export function preferencesKey(scope: QueryScope): (string | null | number)[] {
   return [RESOURCE.PREFERENCES, scope.serverId, scope.sessionGeneration];
 }
 
-/** Single torrent detail key (hash is the detail identifier) */
-export function torrentDetailKey(scope: QueryScope, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_DETAIL, scope.serverId, scope.sessionGeneration, hash];
-}
-
 /** Torrent properties key for a specific hash */
 export function torrentPropertiesKey(scope: QueryScope, hash: string): (string | null | number)[] {
   return [RESOURCE.TORRENT_PROPERTIES, scope.serverId, scope.sessionGeneration, hash];
@@ -97,45 +92,10 @@ export function buildTagsKey(serverId: string | null, sessionGeneration: number)
 }
 
 /**
- * Convenience: build the full preferences queryKey.
- */
-export function buildPreferencesKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
-  return [RESOURCE.PREFERENCES, serverId, sessionGeneration];
-}
-
-/**
  * Convenience: build the full torrents list queryKey.
  */
 export function buildTorrentsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
   return [RESOURCE.TORRENTS, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full torrent properties queryKey for a specific hash.
- */
-export function buildTorrentPropertiesKey(serverId: string | null, sessionGeneration: number, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_PROPERTIES, serverId, sessionGeneration, hash];
-}
-
-/**
- * Convenience: build the full torrent trackers queryKey for a specific hash.
- */
-export function buildTorrentTrackersKey(serverId: string | null, sessionGeneration: number, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_TRACKERS, serverId, sessionGeneration, hash];
-}
-
-/**
- * Convenience: build the full torrent files queryKey for a specific hash.
- */
-export function buildTorrentFilesKey(serverId: string | null, sessionGeneration: number, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_FILES, serverId, sessionGeneration, hash];
-}
-
-/**
- * Convenience: build the full torrent web seeds queryKey for a specific hash.
- */
-export function buildTorrentWebseedsKey(serverId: string | null, sessionGeneration: number, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_WEBSEEDS, serverId, sessionGeneration, hash];
 }
 
 /**
@@ -168,13 +128,6 @@ export function buildSearchKey(serverId: string | null, sessionGeneration: numbe
  */
 export function buildSearchPluginsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
   return [RESOURCE.SEARCH_PLUGINS, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full torrent peers queryKey for a specific hash.
- */
-export function buildTorrentPeersKey(serverId: string | null, sessionGeneration: number, hash: string): (string | null | number)[] {
-  return [RESOURCE.TORRENT_PEERS, serverId, sessionGeneration, hash];
 }
 
 /**
