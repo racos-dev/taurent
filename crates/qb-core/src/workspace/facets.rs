@@ -399,7 +399,7 @@ mod tests {
         // Two downloading torrents; only one in category "docs". The
         // status pass should ignore status, so both contribute, but with
         // the category filter active only the docs one counts.
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "docs", "", ""),
             row("b", "downloading", "other", "", ""),
         ];
@@ -414,7 +414,7 @@ mod tests {
 
     #[test]
     fn category_counts_includes_uncategorized_bucket() {
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "docs", "", ""),
             row("b", "downloading", "", "", ""),
             row("c", "uploading", "", "", ""),
@@ -430,7 +430,7 @@ mod tests {
     fn category_counts_ignores_category_filter() {
         // Category filter is active ("docs") but the facet pass must still
         // count torrents in other categories.
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "docs", "", ""),
             row("b", "downloading", "other", "", ""),
         ];
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn tag_counts_only_emit_known_tags() {
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "", "a, b", ""),
             row("b", "downloading", "", "a", ""),
             row("c", "downloading", "", "c", ""), // c not in known tags
@@ -463,7 +463,7 @@ mod tests {
     #[test]
     fn tag_counts_dedupe_within_torrent() {
         // A torrent with two copies of "a" should still only contribute 1.
-        let torrents = vec![row("a", "downloading", "", "a, a, b", "")];
+        let torrents = [row("a", "downloading", "", "a, a, b", "")];
         let known = vec!["a".to_string(), "b".to_string()];
         let (counts, _total) = derive_tag_counts(torrents.iter(), &known, &Filters::default());
         assert_eq!(counts.get("a").copied(), Some(1));
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn tag_counts_ignores_tag_filter() {
         // Tag filter active ("a") but the facet pass must still count all tags.
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "", "a", ""),
             row("b", "downloading", "", "b", ""),
         ];
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn tracker_counts_skip_invalid_urls() {
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "", "", "udp://tracker.example.com:80"),
             row(
                 "b",
@@ -511,7 +511,7 @@ mod tests {
 
     #[test]
     fn tracker_counts_ignore_tracker_filter() {
-        let torrents = vec![
+        let torrents = [
             row("a", "downloading", "", "", "udp://a.example.com"),
             row("b", "downloading", "", "", "udp://b.example.com"),
         ];

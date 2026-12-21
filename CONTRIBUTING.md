@@ -17,7 +17,7 @@ Requirements:
 
 - Node.js `>=24.0.0`
 - pnpm `>=11.0.0`
-- Rust `1.90.0`
+- Rust `1.94.0`
 - Tauri 2 platform dependencies for your OS
 
 Install dependencies:

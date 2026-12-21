@@ -142,7 +142,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@0a0b1db3a4e40d68af9ce1f11281259916528f39 # 1.90.0
+        uses: dtolnay/rust-toolchain@8fb61af69707f5f85ec8c197f40cb6180e027d91 # 1.94.0
         with:
           components: rustfmt, clippy
 
@@ -188,7 +188,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@0a0b1db3a4e40d68af9ce1f11281259916528f39 # 1.90.0
+        uses: dtolnay/rust-toolchain@8fb61af69707f5f85ec8c197f40cb6180e027d91 # 1.94.0
 
       - name: Rust cache
         if: runner.environment == 'github-hosted'

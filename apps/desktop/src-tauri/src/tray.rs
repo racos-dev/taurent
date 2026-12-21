@@ -527,9 +527,13 @@ pub fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let (tray_icon, tray_icon_as_template) = build_tray_icon(app);
 
     let menu = Menu::with_items(app.handle(), &[])?;
-    let tray = TrayIconBuilder::with_id(MAIN_TRAY_ID)
-        .icon(tray_icon)
-        .icon_as_template(tray_icon_as_template)
+    let tray = TrayIconBuilder::with_id(MAIN_TRAY_ID);
+    let tray = if tray_icon_as_template {
+        tray.icon_templated(tray_icon)
+    } else {
+        tray.icon(tray_icon)
+    };
+    let tray = tray
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle: &AppHandle, event| {
