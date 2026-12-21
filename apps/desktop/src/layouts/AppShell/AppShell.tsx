@@ -130,14 +130,7 @@ export function AppShell({ children }: AppShellProps) {
     const prevServerId = prevServerIdRef.current;
     const prevGen = prevSessionGenRef.current;
 
-    if (!isConnected && prevServerId !== null) {
-      queryClient.removeQueries({ queryKey: buildTorrentsKey(prevServerId, prevGen) });
-      queryClient.removeQueries({ queryKey: buildCategoriesKey(prevServerId, prevGen) });
-      queryClient.removeQueries({ queryKey: buildTagsKey(prevServerId, prevGen) });
-      queryClient.removeQueries({ queryKey: buildSyncMaindataKey(prevServerId, prevGen) });
-    }
-
-    if (isConnected && prevServerId !== null && prevServerId !== serverId) {
+    if (prevServerId !== null && (!isConnected || prevServerId !== serverId)) {
       queryClient.removeQueries({ queryKey: buildTorrentsKey(prevServerId, prevGen) });
       queryClient.removeQueries({ queryKey: buildCategoriesKey(prevServerId, prevGen) });
       queryClient.removeQueries({ queryKey: buildTagsKey(prevServerId, prevGen) });
