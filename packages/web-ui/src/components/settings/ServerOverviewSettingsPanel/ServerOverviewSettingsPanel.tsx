@@ -138,7 +138,6 @@ const InlineAddServerForm = React.memo<InlineAddServerFormProps>(({
         onSubmit={addController.handleSubmit}
         onCancel={onCancel}
         validationErrors={addController.validationErrors}
-        urlSuggestion={addController.urlSuggestion}
       />
     </div>
   );
