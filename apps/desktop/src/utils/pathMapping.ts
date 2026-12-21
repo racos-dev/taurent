@@ -4,6 +4,8 @@
  * (e.g. //nas/torrents/movie.mkv) using user-configured mappings.
  */
 
+import type { FileTreeNode } from '@taurent/web-ui/components/torrents/TorrentDetailsSections/types';
+
 /** Matches packages/bridge/src/types.ts PathMapping */
 export interface PathMapping {
   serverPath: string;
@@ -76,4 +78,23 @@ export function buildServerTargetPath(
   }
 
   return normalized + '/' + relativeRowPath;
+}
+
+/**
+ * Builds the server-side path for a folder row in the details panel.
+ * qBittorrent reports the file itself as `contentPath` for single-file torrents, even when
+ * the file sits inside folders, so walk up one level per tree level between folder and file.
+ */
+export function buildServerFolderRowPath(
+  contentPath: string,
+  node: Pick<FileTreeNode, 'path' | 'children'>,
+  isSingleFile: boolean,
+): string {
+  let path = buildServerTargetPath(contentPath, node.path, isSingleFile);
+  if (isSingleFile) {
+    for (let current = node; current.children.length > 0; current = current.children[0]) {
+      path = dirname(path);
+    }
+  }
+  return path;
 }
