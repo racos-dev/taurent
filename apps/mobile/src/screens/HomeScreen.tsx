@@ -5,8 +5,8 @@ import { useServerManager } from '../connection/ServerManager';
 import { useSelection } from '../hooks/useSelection';
 import { useSortPreference } from '../hooks/useSortPreference';
 import { useTorrentActions } from '../hooks/useTorrentActions';
-import { useTorrents, useMobileHomeController, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks';
-import { useHomeScreenController } from '@taurent/web-core/screens';
+import { useTorrents, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks';
+import { useHomeScreenController, useMobileHomeController, type SortOption } from '@taurent/web-core/screens';
 import {
   buildPrimaryBatchActions,
   buildSecondaryBatchActions,
@@ -17,7 +17,6 @@ import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
 import { Icon } from '../ui/Icon';
 import { RetryButton, StateCard, Button } from '@taurent/web-ui';
 import { HomeScreenBody, SpeedLimitsModal } from '@taurent/web-ui';
-import type { SortOption } from '@taurent/web-core/screens';
 import { mobileCenteredStateClassName } from '../ui/mobileScreenLayout';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -135,7 +134,6 @@ export function HomeScreen() {
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showSpeedLimitsModal, setShowSpeedLimitsModal] = useState(false);
 
-  // ── Mobile home controller (sort/summary shaping) ──────────────────────────
   const { resultCount, summaryItems } = useMobileHomeController({
     torrents,
     statusFilter: urlFilter,
