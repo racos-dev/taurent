@@ -30,7 +30,8 @@
     "./testing/mockTauriTransport": "./src/testing/mockTauriTransport.ts",
     "./testing/fixtures/torrent": "./src/testing/fixtures/torrent.ts",
     "./testing/workspaceView": "./src/testing/workspaceView.ts",
-    "./testing/mockSession": "./src/testing/mockSession.ts"
+    "./testing/mockSession": "./src/testing/mockSession.ts",
+    "./testing/mockBridgeContract": "./src/testing/mockBridgeContract.ts"
   },
   "scripts": {
     "test": "vitest run",
