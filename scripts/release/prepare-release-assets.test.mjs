@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -86,6 +86,19 @@ test('copies only public assets with tag-prefixed names', () => {
   assert.ok(result.skipped.includes('taurent-windows/taurent.exe'));
   assert.ok(result.skipped.includes('taurent-windows/Taurent_1.0.0_x64_en-US.msi'));
   assert.ok(result.skipped.includes('taurent-linux/Taurent-1.0.0-1.x86_64.rpm'));
+});
+
+test('ignores symlinks and directories during discovery', () => {
+  const fixture = createFixture(completeAssetSet);
+  const linux = join(fixture.sourceDir, 'taurent-linux');
+  symlinkSync(join(linux, 'Taurent_1.0.0_amd64.deb'), join(linux, 'link.deb'));
+  symlinkSync(linux, join(fixture.sourceDir, 'linux-link'));
+  mkdirSync(join(fixture.sourceDir, 'empty'));
+
+  const result = prepareReleaseAssets({ ...fixture, releaseTag: 'v0.9.0-beta.3' });
+
+  assert.equal(result.copied.length, 17);
+  assert.ok(!result.skipped.some((file) => file.includes('link')));
 });
 
 test('fails when split Android APKs would map to the universal APK name', () => {

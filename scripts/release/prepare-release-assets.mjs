@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -22,19 +22,15 @@ const REQUIRED_SUFFIXES = new Set([
 ]);
 
 function findFiles(root) {
-  const files = [];
-  const entries = readdirSync(root, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...findFiles(path));
-    } else if (entry.isFile()) {
-      files.push(path);
-    }
-  }
-
-  return files;
+  const realRoot = realpathSync(root);
+  // Node's recursive listing follows symlinked directories; skip entries reached through one.
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        realpathSync(entry.parentPath) === join(realRoot, relative(root, entry.parentPath)),
+    )
+    .map((entry) => join(entry.parentPath, entry.name));
 }
 
 function firstPathSegment(path) {
