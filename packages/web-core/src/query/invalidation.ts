@@ -15,13 +15,13 @@ import type { QueryScope } from './scope';
 import {
   buildCategoriesKey,
   buildTagsKey,
-  buildPreferencesKey,
+  preferencesKey,
   buildTorrentsKey,
-  buildTorrentPropertiesKey,
-  buildTorrentTrackersKey,
-  buildTorrentFilesKey,
-  buildTorrentWebseedsKey,
-  buildTorrentPeersKey,
+  torrentPropertiesKey,
+  torrentTrackersKey,
+  torrentFilesKey,
+  torrentWebseedsKey,
+  torrentPeersKey,
   buildTransferInfoKey,
   buildSyncMaindataKey,
   buildRSSItemsKey,
@@ -60,7 +60,7 @@ export function invalidateTags(queryClient: QueryClient, scope: QueryScope): voi
  * Call after setPreferences / setGlobalDownloadLimit / setGlobalUploadLimit.
  */
 export function invalidatePreferences(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildPreferencesKey(scope.serverId, scope.sessionGeneration) });
+  queryClient.invalidateQueries({ queryKey: preferencesKey(scope) });
 }
 
 /**
@@ -101,7 +101,7 @@ export function invalidateTagsAndTorrents(queryClient: QueryClient, scope: Query
  * Call after setName, setLocation, or other property-affecting mutations.
  */
 export function invalidateTorrentProperties(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentPropertiesKey(scope.serverId, scope.sessionGeneration, hash) });
+  queryClient.invalidateQueries({ queryKey: torrentPropertiesKey(scope, hash) });
 }
 
 /**
@@ -109,7 +109,7 @@ export function invalidateTorrentProperties(queryClient: QueryClient, scope: Que
  * Call after reannounce.
  */
 export function invalidateTorrentTrackers(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentTrackersKey(scope.serverId, scope.sessionGeneration, hash) });
+  queryClient.invalidateQueries({ queryKey: torrentTrackersKey(scope, hash) });
 }
 
 /**
@@ -117,7 +117,7 @@ export function invalidateTorrentTrackers(queryClient: QueryClient, scope: Query
  * Call after setFilePriority.
  */
 export function invalidateTorrentFiles(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentFilesKey(scope.serverId, scope.sessionGeneration, hash) });
+  queryClient.invalidateQueries({ queryKey: torrentFilesKey(scope, hash) });
 }
 
 /**
@@ -125,18 +125,7 @@ export function invalidateTorrentFiles(queryClient: QueryClient, scope: QuerySco
  * Call after add/edit/remove web seed operations.
  */
 export function invalidateTorrentWebseeds(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentWebseedsKey(scope.serverId, scope.sessionGeneration, hash) });
-}
-
-/**
- * Invalidate all torrent detail resources (properties, trackers, files) for a specific hash.
- * Use when a mutation affects multiple detail views.
- */
-export function invalidateTorrentDetails(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  invalidateTorrentProperties(queryClient, scope, hash);
-  invalidateTorrentTrackers(queryClient, scope, hash);
-  invalidateTorrentFiles(queryClient, scope, hash);
-  invalidateTorrentWebseeds(queryClient, scope, hash);
+  queryClient.invalidateQueries({ queryKey: torrentWebseedsKey(scope, hash) });
 }
 
 /**
@@ -154,7 +143,7 @@ export function invalidateTransferInfo(queryClient: QueryClient, scope: QuerySco
  * Call after banPeers or any peer-affecting mutation.
  */
 export function invalidateTorrentPeers(queryClient: QueryClient, scope: QueryScope, hash: string): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentPeersKey(scope.serverId, scope.sessionGeneration, hash) });
+  queryClient.invalidateQueries({ queryKey: torrentPeersKey(scope, hash) });
 }
 
 /**
