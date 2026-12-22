@@ -37,7 +37,7 @@ it('clears only the previous hydrated scope once on server switch and disconnect
   );
   const { rerender } = render(shell());
   const removals = (serverId: string, generation: number) =>
-    ['torrents', 'categories', 'tags', 'sync-maindata'].map(resource => [
+    ['categories', 'tags'].map(resource => [
       { queryKey: [resource, serverId, generation] },
     ]);
 

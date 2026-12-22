@@ -7,7 +7,7 @@ use qb_core::{
     ServerIdentity, SessionManager, SessionState, SessionStatus,
 };
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 use url::Url;
 
 use crate::client::response_text;
@@ -15,6 +15,7 @@ use crate::server_repo::{
     get_server_credentials as repo_get_server_credentials, get_server_meta as repo_get_server_meta,
     persist_authenticated_server as repo_persist_authenticated_server, ServerRepoStateHandle,
 };
+use crate::sync::{refresh_sync, SyncManagerRegistry};
 
 const STARTUP_PROBE_PATH: &str = "/api/v2/app/version";
 const WEBAPI_VERSION_PATH: &str = "/api/v2/app/webapiVersion";
@@ -629,6 +630,18 @@ pub fn emit_resource_invalidated<R: tauri::Runtime>(
     server_id: Option<String>,
     resource: String,
 ) {
+    // Changes visible in maindata get an immediate poll. Done here, not on the
+    // event, so it runs once per mutation however many windows are listening.
+    if matches!(
+        resource.as_str(),
+        "torrents" | "categories" | "tags" | "transfer" | "preferences"
+    ) {
+        if let (Some(registry), Some(server_id)) =
+            (app.try_state::<SyncManagerRegistry>(), server_id.as_deref())
+        {
+            refresh_sync(&registry, server_id, generation);
+        }
+    }
     let payload = ResourceInvalidatedEvent {
         session_generation: generation,
         server_id,

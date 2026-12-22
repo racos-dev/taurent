@@ -17,10 +17,8 @@ import { Sidebar } from '../Sidebar';
 import { StatusBar } from '../StatusBar';
 import { DetailPanel } from '../../components/DetailPanel';
 import {
-  buildTorrentsKey,
   buildCategoriesKey,
   buildTagsKey,
-  buildSyncMaindataKey,
 } from '@taurent/web-core/query';
 import { WorkspaceFrame } from '@taurent/web-ui';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
@@ -131,10 +129,8 @@ export function AppShell({ children }: AppShellProps) {
     const prevGen = prevSessionGenRef.current;
 
     if (prevServerId !== null && (!isConnected || prevServerId !== serverId)) {
-      queryClient.removeQueries({ queryKey: buildTorrentsKey(prevServerId, prevGen) });
       queryClient.removeQueries({ queryKey: buildCategoriesKey(prevServerId, prevGen) });
       queryClient.removeQueries({ queryKey: buildTagsKey(prevServerId, prevGen) });
-      queryClient.removeQueries({ queryKey: buildSyncMaindataKey(prevServerId, prevGen) });
     }
 
     prevServerIdRef.current = serverId;

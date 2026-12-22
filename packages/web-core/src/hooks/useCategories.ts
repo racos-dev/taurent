@@ -154,10 +154,7 @@ export function createCategoriesHooks({ adapters, scopeProvider }: CreateCategor
   }
 
   function useSetTorrentCategory() {
-    const { serverId, sessionGeneration, isConnected } = scopeProvider();
-
     return setTorrentCategoryCore({
-      scope: { serverId, sessionGeneration, isConnected },
       mutationFn: ({ hashes, category }) => {
         const hashArray = Array.isArray(hashes) ? hashes : [hashes];
         return adapters.setTorrentCategory(hashArray, category);

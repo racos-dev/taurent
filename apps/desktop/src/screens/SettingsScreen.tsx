@@ -157,9 +157,7 @@ export function SettingsScreen() {
   // Emit once for the successful mutation, even if the session changes later.
   const emitSettingsSavedInvalidation = useEffectEvent(() => {
     invalidatePreferences(queryClient, { serverId, sessionGeneration, isConnected });
-    for (const resource of [RESOURCE.PREFERENCES, RESOURCE.TORRENTS]) {
-      void emitResourceInvalidated({ session_generation: sessionGeneration, server_id: serverId, resource });
-    }
+    void emitResourceInvalidated({ session_generation: sessionGeneration, server_id: serverId, resource: RESOURCE.PREFERENCES });
   });
 
   useEffect(() => {

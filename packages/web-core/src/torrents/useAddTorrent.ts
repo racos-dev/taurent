@@ -10,19 +10,15 @@
 //   import { useAddTorrent } from '@taurent/web-core/torrents';
 //   const { addByUrl, addByFiles, isPending, error } = useAddTorrent({
 //     addTorrentFn: (options) => BridgeAdapter.torrents.addTorrent(options),
-//     scope,
 //   });
 
 import { useCallback } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { QueryScope } from '../query/scope';
-import { invalidateTorrents } from '../query';
+import { useMutation } from '@tanstack/react-query';
 import type { AddTorrentOptions } from '@taurent/bridge';
 
 export interface UseAddTorrentOptions {
   /** Injected bridge mutation function — platform provides at call site. */
   addTorrentFn: (options: AddTorrentOptions) => Promise<unknown>;
-  scope: QueryScope;
 }
 
 export interface UseAddTorrentResult {
@@ -36,17 +32,12 @@ export interface UseAddTorrentResult {
   error: Error | null;
 }
 
-export function useAddTorrent({ addTorrentFn, scope }: UseAddTorrentOptions): UseAddTorrentResult {
-  const queryClient = useQueryClient();
-
+export function useAddTorrent({ addTorrentFn }: UseAddTorrentOptions): UseAddTorrentResult {
   const mutation = useMutation({
     mutationFn: async (options: AddTorrentOptions) => {
       return addTorrentFn(options);
     },
     retry: false,
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
   });
 
   const addByUrl = useCallback(

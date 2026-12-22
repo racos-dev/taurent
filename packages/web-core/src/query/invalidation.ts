@@ -4,11 +4,6 @@
 // These are plain functions that take a QueryClient and scope,
 // then call invalidateQueries with the correct key pattern.
 // App-local mutations call these instead of re-defining the key inline.
-//
-// Architecture note: the sync/maindata query is now the primary data source for
-// torrents, categories, and tags. When those entities change, invalidating the
-// sync-maindata key triggers an immediate re-poll so the UI updates promptly
-// instead of waiting for the next 3-second interval.
 
 import type { QueryClient } from '@tanstack/react-query';
 import type { QueryScope } from './scope';
@@ -16,25 +11,15 @@ import {
   buildCategoriesKey,
   buildTagsKey,
   preferencesKey,
-  buildTorrentsKey,
   torrentPropertiesKey,
   torrentTrackersKey,
   torrentFilesKey,
   torrentWebseedsKey,
   torrentPeersKey,
-  buildTransferInfoKey,
-  buildSyncMaindataKey,
   buildRSSItemsKey,
   buildRSSRulesKey,
   buildSearchPluginsKey,
 } from './keys';
-
-/** Trigger an immediate re-poll of the sync/maindata endpoint. */
-function invalidateSyncMaindata(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({
-    queryKey: buildSyncMaindataKey(scope.serverId, scope.sessionGeneration),
-  });
-}
 
 /**
  * Invalidate all category queries for the given scope.
@@ -42,7 +27,6 @@ function invalidateSyncMaindata(queryClient: QueryClient, scope: QueryScope): vo
  */
 export function invalidateCategories(queryClient: QueryClient, scope: QueryScope): void {
   queryClient.invalidateQueries({ queryKey: buildCategoriesKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
 }
 
 /**
@@ -51,7 +35,6 @@ export function invalidateCategories(queryClient: QueryClient, scope: QueryScope
  */
 export function invalidateTags(queryClient: QueryClient, scope: QueryScope): void {
   queryClient.invalidateQueries({ queryKey: buildTagsKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
 }
 
 /**
@@ -60,39 +43,6 @@ export function invalidateTags(queryClient: QueryClient, scope: QueryScope): voi
  */
 export function invalidatePreferences(queryClient: QueryClient, scope: QueryScope): void {
   queryClient.invalidateQueries({ queryKey: preferencesKey(scope) });
-}
-
-/**
- * Invalidate all torrent list queries for the given scope and trigger a sync
- * refetch so the UI reflects mutation results without waiting for the next
- * 3-second poll interval.
- *
- * Call after any operation that changes torrent state: setTorrentCategory,
- * addTorrentTags, removeTorrentTags, pause, resume, delete, recheck, etc.
- */
-export function invalidateTorrents(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildTorrentsKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
-}
-
-/**
- * Invalidate both categories and torrents.
- * Used after removeCategories (categories are removed and affected torrents need refresh).
- */
-export function invalidateCategoriesAndTorrents(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildCategoriesKey(scope.serverId, scope.sessionGeneration) });
-  queryClient.invalidateQueries({ queryKey: buildTorrentsKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
-}
-
-/**
- * Invalidate both tags and torrents.
- * Used after deleteTags.
- */
-export function invalidateTagsAndTorrents(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildTagsKey(scope.serverId, scope.sessionGeneration) });
-  queryClient.invalidateQueries({ queryKey: buildTorrentsKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
 }
 
 /**
@@ -125,16 +75,6 @@ export function invalidateTorrentFiles(queryClient: QueryClient, scope: QuerySco
  */
 export function invalidateTorrentWebseeds(queryClient: QueryClient, scope: QueryScope, hash: string): void {
   queryClient.invalidateQueries({ queryKey: torrentWebseedsKey(scope, hash) });
-}
-
-/**
- * Invalidate transfer info for the given scope.
- * Call after toggleSpeedLimitsMode, setDownloadLimit, setUploadLimit, banPeers.
- * Also triggers a sync/maindata re-poll so server_state (speeds, alt limits) updates immediately.
- */
-export function invalidateTransferInfo(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildTransferInfoKey(scope.serverId, scope.sessionGeneration) });
-  invalidateSyncMaindata(queryClient, scope);
 }
 
 /**

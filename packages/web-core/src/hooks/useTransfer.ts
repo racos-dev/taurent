@@ -11,7 +11,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
-import { invalidateTransferInfo, invalidateTorrentPeers } from '../query/invalidation';
+import { invalidateTorrentPeers } from '../query/invalidation';
 
 // ---------------------------------------------------------------------------
 // Global speed limits
@@ -61,7 +61,6 @@ export async function setSpeedLimitsViaTransfer(
  * Options for speed limits mode mutation hooks.
  */
 export interface UseSpeedLimitsModeMutationOptions {
-  scope: QueryScope;
   mutationFn: () => Promise<unknown>;
   onSuccess?: () => void;
   onMutate?: () => unknown;
@@ -72,22 +71,16 @@ export interface UseSpeedLimitsModeMutationOptions {
  * Hook for toggling the alternative speed limits mode on/off.
  */
 export function useToggleSpeedLimitsMode({
-  scope,
   mutationFn,
   onSuccess,
   onMutate,
   onError,
 }: UseSpeedLimitsModeMutationOptions) {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn,
     onMutate,
     onError,
-    onSuccess: () => {
-      invalidateTransferInfo(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -122,7 +115,6 @@ export function useBanPeersWithPeerInvalidation({
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      invalidateTransferInfo(queryClient, scope);
       if (hash) {
         invalidateTorrentPeers(queryClient, scope, hash);
       }

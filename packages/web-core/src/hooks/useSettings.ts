@@ -114,7 +114,6 @@ export function createSettingsHooks({ adapters, scopeProvider }: CreateSettingsH
     const key = preferencesKey(scope);
 
     const mutation = useCoreToggleSpeedLimitsMode({
-      scope,
       mutationFn: async () => {
         return adapters.toggleSpeedLimitsMode();
       },

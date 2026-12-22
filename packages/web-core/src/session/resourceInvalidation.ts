@@ -11,12 +11,10 @@ import {
   invalidateCategories,
   invalidateTags,
   invalidatePreferences,
-  invalidateTorrents,
   invalidateTorrentProperties,
   invalidateTorrentTrackers,
   invalidateTorrentFiles,
   invalidateTorrentWebseeds,
-  invalidateTransferInfo,
   invalidateRss,
   invalidateSearchPlugins,
 } from '../query/invalidation';
@@ -99,11 +97,8 @@ export function handleResourceInvalidated(
       break;
     case RESOURCE.TORRENTS:
     case RESOURCE.TORRENT_DETAIL:
-      // TORRENT_DETAIL is treated as a bulk torrent list invalidation
-      invalidateTorrents(queryClient, scope);
-      break;
     case RESOURCE.TRANSFER:
-      invalidateTransferInfo(queryClient, scope);
+      // No query to evict: this is live maindata, which the Rust poller refreshes.
       break;
     case RESOURCE.SEARCH_PLUGINS:
       invalidateSearchPlugins(queryClient, scope);
@@ -119,8 +114,8 @@ export function handleResourceInvalidated(
 }
 
 /**
- * Creates a standard QueryInvalidator that invalidates torrents, preferences,
- * categories, and tags on connect, and delegates resource-invalidated events
+ * Creates a standard QueryInvalidator that invalidates preferences,
+ * categories, tags, and RSS on connect, and delegates resource-invalidated events
  * to handleResourceInvalidated.
  *
  * Both desktop and mobile use this same invalidation strategy.
@@ -129,7 +124,6 @@ export function createDefaultInvalidator(queryClient: QueryClient): QueryInvalid
   return {
     invalidateOnConnect: (serverId: string, sessionGeneration: number) => {
       const scope: QueryScope = { serverId, sessionGeneration, isConnected: true };
-      invalidateTorrents(queryClient, scope);
       invalidatePreferences(queryClient, scope);
       invalidateCategories(queryClient, scope);
       invalidateTags(queryClient, scope);

@@ -212,11 +212,6 @@ test.describe('desktop dialog host flows', () => {
     await submitPrimary(page, 'Add Tags');
 
     await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
-    const events = await readEmittedTauriEvents(page);
-    expect(events.filter(({ event }) => event === 'resource-invalidated')).toMatchObject([
-      { payload: { resource: 'torrents', server_id: 'mock-server-id', session_generation: 1 } },
-    ]);
-
     const calls = await readRecordedCalls(page);
     expect(calls).toEqual(
       expect.arrayContaining([

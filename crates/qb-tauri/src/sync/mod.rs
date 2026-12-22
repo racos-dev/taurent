@@ -16,6 +16,6 @@ pub use manager::{
     LiveSyncHandle, LiveSyncManager, MaindataSnapshotEnvelope, MaindataSnapshotResponse,
 };
 pub use registry::{
-    create_sync_manager_registry, get_maindata_snapshot, start_sync_for_session,
+    create_sync_manager_registry, get_maindata_snapshot, refresh_sync, start_sync_for_session,
     stop_sync_for_server, SyncManagerRegistry,
 };
