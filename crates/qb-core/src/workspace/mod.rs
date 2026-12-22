@@ -43,7 +43,6 @@ pub use view::{SidebarCategoryItem, SidebarTagItem, SidebarTrackerItem, Workspac
 
 use std::collections::HashMap;
 
-use crate::dto::{MaindataCategoryRow, MaindataTorrentRow};
 use crate::sync::MaindataSnapshot;
 use crate::workspace::filter::TORRENT_STATES_FOR_FILTER;
 
@@ -349,28 +348,6 @@ impl WorkspaceViewEngine {
             is_filtered,
         }
     }
-}
-
-/// Helper: resolve a torrent row by hash, returning `None` if missing.
-///
-/// Engine code must never assume the requested hash exists in the snapshot
-/// — it can be evicted between request and compute.
-#[inline]
-pub fn lookup_row<'a>(
-    snapshot: &'a MaindataSnapshot,
-    hash: &str,
-) -> Option<&'a MaindataTorrentRow> {
-    snapshot.torrents.get(hash)
-}
-
-/// Helper: walk all categories in server-declared order (BTreeMap iteration).
-pub fn category_rows(
-    snapshot: &MaindataSnapshot,
-) -> impl Iterator<Item = (&str, &MaindataCategoryRow)> {
-    snapshot
-        .categories
-        .iter()
-        .map(|(name, row)| (name.as_str(), row))
 }
 
 /// Hand-written fixture for unit tests. Re-exported from the test module.
