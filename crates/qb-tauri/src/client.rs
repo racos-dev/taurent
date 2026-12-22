@@ -163,6 +163,23 @@ pub async fn qb_get(
     .map_err(|err| request_failure(request, "GET", path, err))
 }
 
+pub async fn qb_get_free_space_at_path(
+    request: &SessionRequestContext,
+    path: &str,
+) -> Result<Option<u64>, String> {
+    if !request.capabilities.supports_free_space_at_path {
+        return Err("This server does not report free space for a path".into());
+    }
+    qb_client::qb_get_free_space_at_path(
+        &request.client,
+        &request.base_url,
+        &request.session_cookie,
+        path,
+    )
+    .await
+    .map_err(|err| request_failure(request, "GET", "/api/v2/app/getFreeSpaceAtPath", err))
+}
+
 pub async fn qb_post(
     request: &SessionRequestContext,
     path: &str,

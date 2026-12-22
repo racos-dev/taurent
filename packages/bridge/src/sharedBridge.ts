@@ -20,6 +20,7 @@ import type {
   TagsResponse,
   PreferencesResponse,
   DefaultSavePathResponse,
+  FreeSpaceResponse,
   SavedServerSummary,
   AddServerInput,
   UpdateServerInput,
@@ -241,6 +242,10 @@ export function createCommonCommandHelpers(t: Transport) {
       async setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_preferences', { prefs });
       },
+      async getFreeSpaceAtPath(path: string): Promise<FreeSpaceResponse> {
+        return t.invoke('get_free_space_at_path', { path });
+      },
+
       async getDefaultSavePath(): Promise<DefaultSavePathResponse> {
         return t.invoke('get_default_save_path');
       },

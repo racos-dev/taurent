@@ -987,6 +987,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
     // ── Application ───────────────────────────────────────────────────────────
 
     application: {
+      getFreeSpaceAtPath: session.getFreeSpaceAtPath,
+
       getDefaultSavePath() {
         recordCall('application.getDefaultSavePath', []);
         return Promise.resolve({ session_generation: GEN, server_id: session.state.activeServerId, path: _preferences.save_path });

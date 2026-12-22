@@ -1596,6 +1596,7 @@ describe('bridge contract coverage', () => {
     await bridge.categories.editCategory('videos', '/downloads/videos');
     await bridge.tags.createTags(['tag-a', 'tag-b']);
     await bridge.application.setPreferences({ save_path: '/downloads' });
+    await bridge.application.getFreeSpaceAtPath('/downloads');
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
@@ -1605,6 +1606,7 @@ describe('bridge contract coverage', () => {
       ['edit_category', { category: 'videos', savePath: '/downloads/videos' }],
       ['create_tags', { tags: ['tag-a', 'tag-b'] }],
       ['set_preferences', { prefs: { save_path: '/downloads' } }],
+      ['get_free_space_at_path', { path: '/downloads' }],
     ]);
   });
 });

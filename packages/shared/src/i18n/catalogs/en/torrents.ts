@@ -179,6 +179,7 @@ export const englishTorrents = {
       sequentialOrder: 'Download in sequential order', firstLastPieces: 'Download first and last pieces first',
       rateLimits: 'Rate Limits', limitDownloadRate: 'Limit download rate', limitUploadRate: 'Limit upload rate',
       zeroUnlimited: '0 = unlimited', pasteMagnet: 'Paste a magnet link', selectTorrentFiles: 'Select torrent files',
+      freeSpaceUnavailable: 'Free space unavailable',
       savePathRequired: 'Please enter a save path', magnetRequired: 'Please enter a URL or magnet link',
       invalidMagnet: 'Invalid URL or magnet format', fileRequired: 'Please select at least one torrent file',
       deleteSourceFilesAfterAdd: 'Delete selected .torrent files after adding',

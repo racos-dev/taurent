@@ -18,6 +18,13 @@ pub struct PreferencesResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FreeSpaceResponse {
+    pub session_generation: u64,
+    pub server_id: Option<String>,
+    pub free_space: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DefaultSavePathResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
@@ -102,6 +109,21 @@ pub async fn get_default_save_path(
         session_generation: gen,
         server_id,
         path,
+    })
+}
+
+#[tauri::command]
+pub async fn get_free_space_at_path(
+    state: State<'_, SessionStateHandle>,
+    path: String,
+) -> Result<FreeSpaceResponse, String> {
+    let request = capture_request_context(&state)?;
+    let free_space = crate::client::qb_get_free_space_at_path(&request, &path).await?;
+
+    Ok(FreeSpaceResponse {
+        session_generation: request.session_generation,
+        server_id: request.server_id,
+        free_space,
     })
 }
 

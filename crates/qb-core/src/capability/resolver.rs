@@ -301,6 +301,12 @@ mod tests {
     }
 
     #[test]
+    fn free_space_at_path_starts_at_webapi_2_15_2() {
+        assert!(!QbResolver::resolve("2.15.1", "v5.2.0").supports_free_space_at_path);
+        assert!(QbResolver::resolve("2.15.2", "v5.3.0").supports_free_space_at_path);
+    }
+
+    #[test]
     fn test_resolve_garbage_version_falls_back_to_default() {
         let caps = QbResolver::resolve("not-a-version", "");
         assert_eq!(caps, ResolvedCapabilities::default());
@@ -327,6 +333,7 @@ mod tests {
                 "supports_file_download" => caps.supports_file_download,
                 "supports_file_renaming" => caps.supports_file_renaming,
                 "supports_inactive_seeding_time_limit" => caps.supports_inactive_seeding_time_limit,
+                "supports_free_space_at_path" => caps.supports_free_space_at_path,
                 "supports_folder_renaming" => caps.supports_folder_renaming,
                 "supports_latency_statistics" => caps.supports_latency_statistics,
                 "supports_metadata_api" => caps.supports_metadata_api,
@@ -379,6 +386,7 @@ mod tests {
                     "supports_inactive_seeding_time_limit" => {
                         caps.supports_inactive_seeding_time_limit
                     }
+                    "supports_free_space_at_path" => caps.supports_free_space_at_path,
                     "supports_folder_renaming" => caps.supports_folder_renaming,
                     "supports_latency_statistics" => caps.supports_latency_statistics,
                     "supports_metadata_api" => caps.supports_metadata_api,

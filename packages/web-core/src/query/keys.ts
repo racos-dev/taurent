@@ -23,6 +23,7 @@ export const RESOURCE = {
   TRANSFER: 'transfer',
   RSS: 'rss',
   SEARCH_PLUGINS: 'search-plugins',
+  FREE_SPACE: 'free-space',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -47,6 +48,11 @@ export function tagsKey(scope: QueryScope): (string | null | number)[] {
 /** App-level preferences key */
 export function preferencesKey(scope: QueryScope): (string | null | number)[] {
   return [RESOURCE.PREFERENCES, scope.serverId, scope.sessionGeneration];
+}
+
+/** Free space at a server path */
+export function freeSpaceKey(scope: QueryScope, path: string | null): (string | null | number)[] {
+  return [RESOURCE.FREE_SPACE, scope.serverId, scope.sessionGeneration, path];
 }
 
 /** Torrent properties key for a specific hash */

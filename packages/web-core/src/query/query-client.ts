@@ -11,8 +11,8 @@ export function createQueryClient() {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        // Log query errors
-        logger.error(`${query.queryKey.join('/')}:`, error);
+        // Log resource and scope only: key details can hold server paths
+        logger.error(`${query.queryKey.slice(0, 3).join('/')}:`, error);
         // Report protected query failures for connected-server outage detection
         reportProtectedFailure(query.queryKey, error);
       },

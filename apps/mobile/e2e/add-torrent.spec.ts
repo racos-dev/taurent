@@ -112,6 +112,40 @@ test.describe('mobile add torrent flows', () => {
     await expect(cleanupToggle).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('shows free space for the default and an edited destination', async ({ page }) => {
+    await gotoMobile(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
+    const savePath = page.getByPlaceholder('/downloads');
+    const status = page.getByRole('status').filter({ hasText: /free space/i });
+
+    await expect(savePath).toHaveValue('/downloads');
+    await expect(status).toHaveText('Free Space: 500.00 GB');
+
+    // The prefilled default must not overwrite what the user types.
+    await savePath.fill('/full');
+    await expect(savePath).toHaveValue('/full');
+    await savePath.press('Enter');
+    await expect(status).toHaveText('Free Space: 0 B');
+    await savePath.fill('/unknown');
+    await expect(status).toHaveCount(0);
+    await savePath.blur();
+    await expect(status).toHaveText('Free space unavailable');
+  });
+
+  test('can add when the free space lookup fails', async ({ page }) => {
+    await gotoMobile(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
+    // Let the prefilled default's lookup finish so it cannot consume the failure.
+    await expect(page.getByText('Free Space: 500.00 GB')).toBeVisible();
+    await failNextMutation(page, 'application.getFreeSpaceAtPath', 'offline');
+    await page.getByPlaceholder('magnet:?xt=urn:btih:...').fill('magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567');
+    await page.getByPlaceholder('/downloads').fill('/data');
+    await page.getByPlaceholder('/downloads').blur();
+    await expect(page.getByText('Free space unavailable')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add Torrent', exact: true }).click();
+
+    await expect(page).toHaveURL('about:blank');
+  });
+
   test('cancels without adding', async ({ page }) => {
     await gotoMobile(page, { appScenario: 'connected', scenario: 'empty' });
     await waitForHomeReady(page);

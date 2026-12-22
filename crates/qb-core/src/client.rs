@@ -498,6 +498,35 @@ pub async fn qb_get(
     parse_response(response).await
 }
 
+/// Free bytes on the server volume holding `path`. `None` means qBittorrent
+/// could not determine it (it answers -1), which is not the same as a full disk.
+pub async fn qb_get_free_space_at_path(
+    client: &Client,
+    base_url: &str,
+    cookie: &str,
+    path: &str,
+) -> BackendResult<Option<u64>> {
+    let url = format!(
+        "{}/api/v2/app/getFreeSpaceAtPath",
+        normalize_server_url(base_url, "https://")
+    );
+    let response = qb_authenticated_request(client, Method::GET, url, base_url, cookie)?
+        .query(&[("path", path)])
+        .send()
+        .await?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(BackendError::http(status.as_u16()));
+    }
+    match response.text().await?.trim().parse::<i64>() {
+        Ok(-1) => Ok(None),
+        Ok(bytes) if bytes >= 0 => Ok(Some(bytes as u64)),
+        _ => Err(BackendError::invalid_response(
+            "Invalid free space response",
+        )),
+    }
+}
+
 pub async fn qb_post_form(
     client: &Client,
     base_url: &str,
