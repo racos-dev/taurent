@@ -18,7 +18,6 @@ import {
   invalidateTorrentWebseeds,
   invalidateTransferInfo,
   invalidateRss,
-  invalidateSearch,
   invalidateSearchPlugins,
 } from '../query/invalidation';
 import { RESOURCE } from '../query/keys';
@@ -105,9 +104,6 @@ export function handleResourceInvalidated(
       break;
     case RESOURCE.TRANSFER:
       invalidateTransferInfo(queryClient, scope);
-      break;
-    case RESOURCE.SEARCH:
-      invalidateSearch(queryClient, scope);
       break;
     case RESOURCE.SEARCH_PLUGINS:
       invalidateSearchPlugins(queryClient, scope);

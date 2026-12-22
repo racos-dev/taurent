@@ -26,7 +26,6 @@ import {
   buildSyncMaindataKey,
   buildRSSItemsKey,
   buildRSSRulesKey,
-  buildSearchKey,
   buildSearchPluginsKey,
 } from './keys';
 
@@ -144,14 +143,6 @@ export function invalidateTransferInfo(queryClient: QueryClient, scope: QuerySco
  */
 export function invalidateTorrentPeers(queryClient: QueryClient, scope: QueryScope, hash: string): void {
   queryClient.invalidateQueries({ queryKey: torrentPeersKey(scope, hash) });
-}
-
-/**
- * Invalidate all search queries for the given scope.
- * Call after startSearch, stopSearch, deleteSearch.
- */
-export function invalidateSearch(queryClient: QueryClient, scope: QueryScope): void {
-  queryClient.invalidateQueries({ queryKey: buildSearchKey(scope.serverId, scope.sessionGeneration) });
 }
 
 /**

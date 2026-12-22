@@ -23,7 +23,6 @@ export const RESOURCE = {
   TRANSFER: 'transfer',
   SYNC_MAINDATA: 'sync-maindata',
   RSS: 'rss',
-  SEARCH: 'search',
   SEARCH_PLUGINS: 'search-plugins',
 } as const;
 
@@ -114,13 +113,6 @@ export function buildTransferInfoKey(serverId: string | null, sessionGeneration:
  */
 export function buildSyncMaindataKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
   return [RESOURCE.SYNC_MAINDATA, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full search queryKey.
- */
-export function buildSearchKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
-  return [RESOURCE.SEARCH, serverId, sessionGeneration];
 }
 
 /**
