@@ -57,7 +57,7 @@ export function invalidateTags(queryClient: QueryClient, scope: QueryScope): voi
 
 /**
  * Invalidate all preferences queries for the given scope.
- * Call after setPreferences / setGlobalDownloadLimit / setGlobalUploadLimit.
+ * Call after setPreferences or a global speed-limit write.
  */
 export function invalidatePreferences(queryClient: QueryClient, scope: QueryScope): void {
   queryClient.invalidateQueries({ queryKey: preferencesKey(scope) });
