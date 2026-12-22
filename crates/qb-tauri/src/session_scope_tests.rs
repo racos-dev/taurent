@@ -1281,6 +1281,11 @@ mod file_download {
                 "metadata_unavailable",
             ),
             (409, "File not fully downloaded", "file_incomplete"),
+            (
+                409,
+                "Datei nicht vollständig heruntergeladen",
+                "file_unavailable",
+            ),
             (409, "Invalid file index", "file_unavailable"),
             (500, "private response", "download_failed"),
             (200, "short", "download_failed"),

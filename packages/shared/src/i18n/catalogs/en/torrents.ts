@@ -215,7 +215,7 @@ export const englishTorrents = {
         torrentMissing: 'Torrent not found. Refresh the torrent list and try again.',
         metadataMissing: 'Wait for the torrent metadata to download, then try again.',
         fileIncomplete: 'Wait for this file to finish downloading, then try again.',
-        fileUnavailable: 'File not found. Refresh the file list and try again.',
+        fileUnavailable: 'This file is not available. Check that it has finished downloading, refresh the file list and try again.',
         sessionChanged: 'The server connection changed. Reopen the torrent and try again.',
         writeFailed: 'Cannot save the file. Check free space and folder permissions.',
         downloadFailed: 'Cannot download the file. Check the server connection and try again.',

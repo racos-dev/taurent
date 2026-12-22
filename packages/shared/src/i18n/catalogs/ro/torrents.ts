@@ -163,7 +163,7 @@ export const romanianTorrents = {
         torrentMissing: 'Torrentul nu a fost găsit. Reîmprospătează lista de torrente și încearcă din nou.',
         metadataMissing: 'Așteaptă descărcarea metadatelor torrentului, apoi încearcă din nou.',
         fileIncomplete: 'Așteaptă finalizarea descărcării fișierului, apoi încearcă din nou.',
-        fileUnavailable: 'Fișierul nu a fost găsit. Reîmprospătează lista de fișiere și încearcă din nou.',
+        fileUnavailable: 'Fișierul nu este disponibil. Verifică dacă descărcarea s-a încheiat, reîmprospătează lista de fișiere și încearcă din nou.',
         sessionChanged: 'Conexiunea la server s-a schimbat. Redeschide torrentul și încearcă din nou.',
         writeFailed: 'Fișierul nu poate fi salvat. Verifică spațiul liber și permisiunile dosarului.',
         downloadFailed: 'Fișierul nu poate fi descărcat. Verifică conexiunea la server și încearcă din nou.',
