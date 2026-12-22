@@ -106,6 +106,7 @@ export interface TorrentDetailScreenBodyProps {
   addHttpSourcesIsPending?: boolean;
   editHttpSourceIsPending?: boolean;
   removeHttpSourceIsPending?: boolean;
+  supportsPeerContribution: boolean;
   supportsWebseedManagement?: boolean;
   supportsFileRenaming?: boolean;
 

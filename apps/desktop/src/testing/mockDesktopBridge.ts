@@ -28,7 +28,7 @@ import type {
 } from '@taurent/bridge/types';
 import { DESKTOP_CAPABILITIES } from '@taurent/bridge/contracts/capabilities';
 import type { ResourceInvalidatedEvent, SessionChangedEvent } from '@taurent/bridge/events';
-import { createMaindataState, createDeltaMaindata } from '@taurent/bridge/testing/fixtures/torrent';
+import { createMaindataState, createDeltaMaindata, torrentPeers } from '@taurent/bridge/testing/fixtures/torrent';
 import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
 import type { MaindataState, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 import {
@@ -720,7 +720,7 @@ function createMockBridge(): DesktopBridge {
       renameFolder() { return Promise.resolve(OK()); },
       getDownloadLimit() { return Promise.resolve({ limit: 0, session_generation: GEN, server_id: null } as never); },
       getUploadLimit() { return Promise.resolve({ limit: 0, session_generation: GEN, server_id: null } as never); },
-      syncTorrentPeers() { return Promise.resolve({ rid: 0, full_update: true } as never); },
+      syncTorrentPeers() { return Promise.resolve(torrentPeers); },
       setAutoManagement() { return Promise.resolve(OK()); },
       setShareLimits(input: SetShareLimitsInput) {
         recordCall('torrents.setShareLimits', [input]);

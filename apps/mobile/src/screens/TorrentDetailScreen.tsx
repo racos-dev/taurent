@@ -199,6 +199,7 @@ export function TorrentDetailScreen() {
         files={files ?? null}
         trackers={trackers}
         peers={peers}
+        supportsPeerContribution={capabilities.supportsPeerContribution}
         webSeeds={webSeeds}
         statusBarClass={statusBarClass}
         propertiesLoading={propertiesLoading}

@@ -226,6 +226,7 @@ mod tests {
     #[test]
     fn test_resolve_v216_all_webapi_caps() {
         assert!(!QbResolver::resolve("2.15.4", "").supports_latency_statistics);
+        assert!(!QbResolver::resolve("2.15.4", "").supports_peer_contribution);
         let caps = QbResolver::resolve("2.16.0", "");
         assert!(caps.supports_api_key_auth);
         assert!(caps.supports_basic_auth);
@@ -235,6 +236,7 @@ mod tests {
         assert!(caps.supports_folder_renaming);
         assert!(caps.supports_latency_statistics);
         assert!(caps.supports_metadata_api);
+        assert!(caps.supports_peer_contribution);
         assert!(caps.supports_piece_availability);
         assert!(caps.supports_process_info);
         assert!(caps.supports_rss);
@@ -345,6 +347,7 @@ mod tests {
                 "supports_latency_statistics" => caps.supports_latency_statistics,
                 "supports_metadata_api" => caps.supports_metadata_api,
                 "supports_pause_resume" => caps.supports_pause_resume,
+                "supports_peer_contribution" => caps.supports_peer_contribution,
                 "supports_piece_availability" => caps.supports_piece_availability,
                 "supports_process_info" => caps.supports_process_info,
                 "supports_rss" => caps.supports_rss,
@@ -399,6 +402,7 @@ mod tests {
                     "supports_latency_statistics" => caps.supports_latency_statistics,
                     "supports_metadata_api" => caps.supports_metadata_api,
                     "supports_pause_resume" => caps.supports_pause_resume,
+                    "supports_peer_contribution" => caps.supports_peer_contribution,
                     "supports_piece_availability" => caps.supports_piece_availability,
                     "supports_process_info" => caps.supports_process_info,
                     "supports_rss" => caps.supports_rss,

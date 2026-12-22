@@ -247,7 +247,7 @@ export const englishTorrents = {
       },
       peers: {
         countryRegion: 'Country/Region', ip: 'IP', port: 'Port', connection: 'Connection', flags: 'Flags',
-        client: 'Client', relevance: 'Relevance', files: 'Files', add: 'Add peers…', copyAddress: 'Copy IP:port',
+        client: 'Client', contribution: 'Contribution', relevance: 'Relevance', files: 'Files', add: 'Add peers…', copyAddress: 'Copy IP:port',
         banPermanently: 'Ban peer permanently', banThisPeer: 'Ban this peer', ban: 'Ban', down: 'Down', up: 'Up',
         loadError: 'Could not load peers', banTitle: 'Ban peer', banning: 'Banning…', empty: 'No peers connected',
         unknownClient: 'Unknown client', banConfirm: 'Ban peer {{address}}?',

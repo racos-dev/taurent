@@ -99,6 +99,7 @@ export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(
   addHttpSourcesIsPending = false,
   editHttpSourceIsPending = false,
   removeHttpSourceIsPending = false,
+  supportsPeerContribution,
   supportsWebseedManagement = false,
   supportsFileRenaming = false,
   handlePauseResume,
@@ -370,6 +371,7 @@ export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(
 
             <TorrentDetailsPeersSection
               peers={peers ?? undefined}
+              supportsPeerContribution={supportsPeerContribution}
               isLoading={peersLoading}
               error={peersError}
               onRetry={() => void refetchPeers()}

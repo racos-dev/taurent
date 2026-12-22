@@ -43,6 +43,7 @@ const EXPECTED_CAPABILITY_NAMES = [
   'supports_latency_statistics',
   'supports_metadata_api',
   'supports_pause_resume',
+  'supports_peer_contribution',
   'supports_piece_availability',
   'supports_process_info',
   'supports_rss',

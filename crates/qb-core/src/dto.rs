@@ -381,35 +381,37 @@ pub fn parse_tags(raw: &serde_json::Value) -> Result<Vec<String>, BackendError> 
 /// deltas. Unknown fields in the incoming JSON are ignored.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SyncTorrentPeersPeerData {
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ip: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub client: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
-    #[serde(default, alias = "dlSpeed")]
+    #[serde(skip_serializing_if = "Option::is_none", alias = "dlSpeed")]
     pub dl_speed: Option<i64>,
-    #[serde(default, alias = "upSpeed")]
+    #[serde(skip_serializing_if = "Option::is_none", alias = "upSpeed")]
     pub up_speed: Option<i64>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub downloaded: Option<i64>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub uploaded: Option<i64>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub connection: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub flags: Option<String>,
-    #[serde(default, alias = "flagsDesc")]
+    #[serde(skip_serializing_if = "Option::is_none", alias = "flagsDesc")]
     pub flags_desc: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub relevance: Option<f64>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contribution: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub files: Option<String>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
-    #[serde(default, alias = "countryCode")]
+    #[serde(skip_serializing_if = "Option::is_none", alias = "countryCode")]
     pub country_code: Option<String>,
 }
 
@@ -2950,6 +2952,22 @@ mod tests {
     }
 
     #[test]
+    fn parse_sync_torrent_peers_contribution() {
+        let json = serde_json::json!({
+            "rid": 1,
+            "peers": {"a": {"contribution": 0.0}, "b": {"contribution": 1.25}}
+        });
+        let result = parse_sync_torrent_peers(&json).unwrap();
+        assert_eq!(
+            serde_json::to_value(result).unwrap()["peers"],
+            json["peers"]
+        );
+
+        let invalid = serde_json::json!({"rid": 2, "peers": {"a": {"contribution": "1.25"}}});
+        assert!(parse_sync_torrent_peers(&invalid).unwrap_err().is_parse());
+    }
+
+    #[test]
     fn parse_sync_torrent_peers_partial_peer_row() {
         // qBittorrent sends only changed fields in incremental deltas
         let json = serde_json::json!({
@@ -2967,6 +2985,10 @@ mod tests {
         assert_eq!(peer.dl_speed, Some(1000));
         assert!(peer.ip.is_none());
         assert!(peer.port.is_none());
+        assert_eq!(
+            serde_json::to_value(peer).unwrap(),
+            serde_json::json!({"dl_speed": 1000})
+        );
     }
 
     #[test]

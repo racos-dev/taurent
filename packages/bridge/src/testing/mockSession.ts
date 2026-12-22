@@ -74,6 +74,7 @@ export function buildMockSnapshot(
       supports_latency_statistics: !params.has('mockLegacyStatistics'),
       supports_metadata_api: true,
       supports_pause_resume: true,
+      supports_peer_contribution: !params.has('mockLegacyPeerContribution'),
       supports_piece_availability: true,
       supports_process_info: true,
       supports_rss: true,

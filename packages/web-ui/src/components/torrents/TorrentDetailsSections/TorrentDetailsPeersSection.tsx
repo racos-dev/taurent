@@ -15,7 +15,9 @@ import {
 import { StateCard } from '../../shared/StateCard';
 import { RetryButton } from '../../shared/RetryButton';
 
-function compareValues(a: number | string, b: number | string, direction: DesktopDetailTableSortDirection, locale: string): number {
+function compareValues(a: number | string | undefined, b: number | string | undefined, direction: DesktopDetailTableSortDirection, locale: string): number {
+  if (a === undefined) return b === undefined ? 0 : 1;
+  if (b === undefined) return -1;
   if (typeof a === 'number' && typeof b === 'number') {
     return direction === 'asc' ? a - b : b - a;
   }
@@ -46,8 +48,9 @@ function resolveCountry(peer: PeerRow): string {
   return '—';
 }
 
-function DesktopPeersTable({ peers, onBanPeer, onAddPeers, onCopyPeerAddress, banPeerIsPending }: {
+function DesktopPeersTable({ peers, supportsPeerContribution, onBanPeer, onAddPeers, onCopyPeerAddress, banPeerIsPending }: {
   peers: PeerRow[];
+  supportsPeerContribution: boolean;
   onBanPeer?: (peerKey: string) => void;
   onAddPeers?: () => void;
   onCopyPeerAddress?: (peer: PeerRow) => void;
@@ -90,7 +93,7 @@ function DesktopPeersTable({ peers, onBanPeer, onAddPeers, onCopyPeerAddress, ba
   }, [sortColumnId]);
 
   const sortedPeers = useMemo(() => {
-    const sortValue = (peer: PeerRow): string | number => {
+    const sortValue = (peer: PeerRow) => {
       switch (sortColumnId) {
         case 'country':
           return resolveCountry(peer);
@@ -116,6 +119,8 @@ function DesktopPeersTable({ peers, onBanPeer, onAddPeers, onCopyPeerAddress, ba
           return peer.uploaded;
         case 'relevance':
           return peer.relevance ?? 0;
+        case 'contribution':
+          return peer.contribution;
         case 'files':
           return peer.files || '';
         default:
@@ -233,6 +238,15 @@ function DesktopPeersTable({ peers, onBanPeer, onAddPeers, onCopyPeerAddress, ba
       sortable: true,
       renderCell: (peer) => <span className="text-text-secondary">{peer.relevance != null ? format.formatPercent(peer.relevance) : '—'}</span>,
     },
+    ...(supportsPeerContribution ? [{
+      id: 'contribution',
+      label: t('details.peers.contribution'),
+      width: 120,
+      minWidth: 96,
+      align: 'right',
+      sortable: true,
+      renderCell: (peer) => <span className="text-text-secondary">{peer.contribution != null ? format.formatPercent(peer.contribution) : '—'}</span>,
+    } satisfies DesktopDetailTableColumn<PeerRow>] : []),
     {
       id: 'files',
       label: t('details.peers.files'),
@@ -241,7 +255,7 @@ function DesktopPeersTable({ peers, onBanPeer, onAddPeers, onCopyPeerAddress, ba
       sortable: true,
       renderCell: (peer) => <span className="block truncate text-text-secondary" title={peer.files || ''}>{peer.files || '—'}</span>,
     },
-  ], [format, t, tCommon]);
+  ], [format, supportsPeerContribution, t, tCommon]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -425,7 +439,7 @@ function PeerCard({ peer, onRequestBan, banPeerIsPending }: {
 }
 
 export const TorrentDetailsPeersSection = React.memo<TorrentDetailsPeersSectionProps>(
-  ({ variant = 'desktop', peers, isLoading, error, onRetry, onBanPeer, onAddPeers, onCopyPeerAddress, banPeerIsPending }) => {
+  ({ variant = 'desktop', peers, supportsPeerContribution, isLoading, error, onRetry, onBanPeer, onAddPeers, onCopyPeerAddress, banPeerIsPending }) => {
     const { t } = useTaurentTranslation('torrents');
     const { t: tCommon } = useTaurentTranslation('common');
     const formatError = useLocalizedErrorFormatter();
@@ -480,6 +494,7 @@ export const TorrentDetailsPeersSection = React.memo<TorrentDetailsPeersSectionP
         <div className="flex min-h-0 flex-1 flex-col">
           <DesktopPeersTable
             peers={peers ?? []}
+            supportsPeerContribution={supportsPeerContribution}
             onBanPeer={handleRequestBan}
             onAddPeers={onAddPeers}
             onCopyPeerAddress={onCopyPeerAddress}
