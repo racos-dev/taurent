@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { Checkbox, DialogActions } from '@taurent/web-ui';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { AlertCircle, ICON_SIZES } from '@taurent/shared';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
@@ -15,7 +13,7 @@ export function TorrentDeleteDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { remove } = useTorrentActions();
 
   const hashesParam = searchParams.get('hashes') ?? '';
   const hashes = hashesParam ? hashesParam.split(',') : [];
@@ -39,12 +37,7 @@ export function TorrentDeleteDialogScreen() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await BridgeAdapter.torrents.delete(hashes, deleteFiles);
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
+      await remove.mutateAsync({ hashes, deleteFiles });
       await dismissDialogWindow();
     } catch (err) {
       setError(formatError(err, 'torrent-action'));

@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions } from '@taurent/web-ui';
 import { extractHttpReason } from '@taurent/shared/utils/error';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { useCategories } from '../hooks/platform/useCategories';
 import { useLiveTorrentByHash } from '../hooks/torrents/useLiveTorrentByHash';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
@@ -17,7 +15,7 @@ export function CategorySelectDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { setCategory } = useTorrentActions();
 
   const hashesParam = searchParams.get('hashes') ?? '';
   const hashes = hashesParam ? hashesParam.split(',') : [];
@@ -40,36 +38,11 @@ export function CategorySelectDialogScreen() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await BridgeAdapter.torrents.setCategory(hashes, category);
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
+      await setCategory.mutateAsync({ hashes, category });
       await dismissDialogWindow();
     } catch (err) {
       console.error('Failed to set category:', extractHttpReason(err));
       setError(err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function handleReset() {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await BridgeAdapter.torrents.setCategory(hashes, '');
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
-      await dismissDialogWindow();
-    } catch (err) {
-      console.error('Failed to reset category:', extractHttpReason(err));
-      setError(err);
-    } finally {
       setIsSubmitting(false);
     }
   }
@@ -98,7 +71,7 @@ export function CategorySelectDialogScreen() {
       <div className="flex-1 overflow-y-auto py-1">
         <button
           type="button"
-          onClick={() => void handleReset()}
+          onClick={() => void handleSelect('')}
           disabled={isSubmitting}
           className="w-full px-3 py-2 text-left text-xs text-text-primary hover:bg-surface-interactive transition-colors disabled:text-text-disabled"
         >
