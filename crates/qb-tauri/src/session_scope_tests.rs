@@ -65,7 +65,10 @@ fn record_responses(
             if share_limits && expected.next().as_deref().map(str::as_bytes) != Some(&form) {
                 status = 400;
             }
-            if share_limits || entry.starts_with("POST /api/v2/rss/cloneRule ") {
+            if share_limits
+                || entry.starts_with("POST /api/v2/rss/cloneRule ")
+                || entry.starts_with("POST /api/v2/transfer/setSpeedLimits ")
+            {
                 entry.push(' ');
                 entry.push_str(&String::from_utf8(form).unwrap());
             }
@@ -1026,8 +1029,15 @@ async fn speed_limits_write_posts_once_and_reports_failures() {
         }
         assert_eq!(
             *s.a.lock().unwrap(),
-            ["POST /api/v2/transfer/setSpeedLimits HTTP/1.1"]
+            ["POST /api/v2/transfer/setSpeedLimits HTTP/1.1 up_limit=0&dl_limit=1500&alt_up_limit=1024&alt_dl_limit=2147483647"]
         );
+        let events = s.events.lock().unwrap();
+        if status == 200 {
+            assert_eq!(events.len(), 1, "{events:?}");
+            assert!(events[0].contains(r#""transfer""#), "{events:?}");
+        } else {
+            assert!(events.is_empty(), "{events:?}");
+        }
         assert!(s.b.lock().unwrap().is_empty());
     }
 }

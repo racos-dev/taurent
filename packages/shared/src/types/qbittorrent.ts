@@ -376,11 +376,6 @@ export interface Category {
   savePath: string;
 }
 
-// Transfer info — standalone contract for GET /api/v2/transfer/info.
-//
-// Core fields are required. `free_space_on_disk` is optional — qBittorrent
-// added it in a later API version and it may be absent on older builds.
-// Mirrors the Rust-owned `qb_core::dto::TransferInfoDto`.
 /** Both sets of global limits in bytes per second (0 = unlimited). */
 export interface SpeedLimits {
   up_limit: number;
@@ -389,6 +384,11 @@ export interface SpeedLimits {
   alt_dl_limit: number;
 }
 
+// Transfer info — standalone contract for GET /api/v2/transfer/info.
+//
+// Core fields are required. `free_space_on_disk` is optional — qBittorrent
+// added it in a later API version and it may be absent on older builds.
+// Mirrors the Rust-owned `qb_core::dto::TransferInfoDto`.
 export interface TransferInfo {
   dl_info_speed: number;
   dl_info_data: number;

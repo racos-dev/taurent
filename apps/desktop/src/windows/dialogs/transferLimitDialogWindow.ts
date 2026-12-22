@@ -48,9 +48,6 @@ export async function openTransferLimitDialogWindow(payload: {
 
 /**
  * Open the combined global speed limits dialog for the tray "Set Global Speed Limits..." action.
- * Reads current normal global download/upload limits, renders both inputs in one dialog,
- * and submits both `BridgeAdapter.transfer.setDownloadLimit(...)` and `setUploadLimit(...)`.
- * Does NOT touch alternate-speed preferences.
  */
 export async function openGlobalSpeedLimitsDialogWindow(): Promise<void> {
   const serializedPayload = {
