@@ -32,8 +32,10 @@ import type {
   SearchResults,
   SearchStatus,
 } from '@taurent/bridge';
-import { useSearchController, type SearchAdapters } from '../useSearchController';
+import { useSearchController, type SearchAdapters, type UseSearchControllerResult } from '../useSearchController';
 import { makeAppCapabilities } from '../../capabilities';
+import { buildSearchPluginsKey } from '../../query/keys';
+import { handleResourceInvalidated } from '../../session/resourceInvalidation';
 
 const SUPPORTED_CAPABILITIES = makeAppCapabilities({
   supportsSearch: true,
@@ -53,8 +55,7 @@ function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function makeWrapper() {
-  const queryClient = makeQueryClient();
+function makeWrapper(queryClient = makeQueryClient()) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return React.createElement(
       QueryClientProvider,
@@ -450,6 +451,56 @@ describe('useSearchController — typed result consumption (T141.4)', () => {
       expect(result.current.activeSearchId).toBeNull();
     });
     expect(getSearchResults).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('useSearchController — plugin invalidation', () => {
+  const target = buildSearchPluginsKey(SCOPE.serverId, SCOPE.sessionGeneration);
+  const others = [
+    buildSearchPluginsKey('srv1', 2),
+    buildSearchPluginsKey('srv2', 1),
+    buildSearchPluginsKey('srv2', 2),
+  ];
+
+  function renderPlugins(initialProps = SCOPE) {
+    const client = makeQueryClient();
+    for (const key of [target, ...others]) client.setQueryData(key, []);
+    const adapters = makeAdapters();
+    const hook = renderHook(
+      (scope) => useSearchController({ scope, adapters, capabilities: SUPPORTED_CAPABILITIES }),
+      { initialProps, wrapper: makeWrapper(client) },
+    );
+    expect(adapters.getSearchPlugins).not.toHaveBeenCalled();
+    return { ...hook, client, adapters };
+  }
+
+  it.each([
+    ['install', (c: UseSearchControllerResult) => c.installPlugin('https://example.com/plugin.py')],
+    ['uninstall', (c: UseSearchControllerResult) => c.uninstallPlugin('example')],
+    ['enable', (c: UseSearchControllerResult) => c.enablePlugin('example', true)],
+    ['update', (c: UseSearchControllerResult) => c.updatePlugins()],
+  ] as const)('invalidates only the starting scope when %s finishes after a switch', async (_, mutate) => {
+    const otherScope = { ...SCOPE, serverId: 'srv2', sessionGeneration: 2 };
+    const { result, rerender, client, adapters } = renderPlugins(otherScope);
+    rerender(SCOPE);
+    let pending!: Promise<void>;
+    act(() => { pending = mutate(result.current); });
+    rerender(otherScope);
+    await act(() => pending);
+
+    expect(client.getQueryState(target)?.isInvalidated).toBe(true);
+    for (const key of others) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    expect(adapters.getSearchPlugins).not.toHaveBeenCalled();
+  });
+
+  it('refetches only the subscribed scope on a native search-plugins event', async () => {
+    const { client, adapters, result } = renderPlugins();
+    vi.mocked(adapters.getSearchPlugins).mockResolvedValue([
+      { name: 'example', fullName: 'Example', enabled: true, version: '1', url: '' },
+    ]);
+    handleResourceInvalidated(client, { resource: 'search-plugins', server_id: 'srv1', session_generation: 1 });
+    await waitFor(() => expect(result.current.plugins).toHaveLength(1));
+    for (const key of others) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   });
 });
 
