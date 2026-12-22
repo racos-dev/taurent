@@ -16,6 +16,7 @@ import type {
 import type {
   AddTorrentOptions,
   OperationResponse,
+  SetShareLimitsInput,
   PathMapping,
   SavedServerSummary,
   SyncMainData,
@@ -721,8 +722,8 @@ function createMockBridge(): DesktopBridge {
       getUploadLimit() { return Promise.resolve({ limit: 0, session_generation: GEN, server_id: null } as never); },
       syncTorrentPeers() { return Promise.resolve({ rid: 0, full_update: true } as never); },
       setAutoManagement() { return Promise.resolve(OK()); },
-      setShareLimits(hashes: string[], ratioLimit: number, seedingLimit: number) {
-        recordCall('torrents.setShareLimits', [hashes, ratioLimit, seedingLimit]);
+      setShareLimits(input: SetShareLimitsInput) {
+        recordCall('torrents.setShareLimits', [input]);
         const error = maybeFail('torrents.setShareLimits');
         if (error) {
           return Promise.reject(error);

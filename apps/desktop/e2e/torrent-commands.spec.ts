@@ -420,22 +420,29 @@ test.describe('desktop torrent commands', () => {
     await loadMainWindow(page);
     row = getFirstVisibleTorrentRow(page);
     expectedHash = await readRequiredTorrentRowHash(row);
+    const second = getVisibleTorrentRow(page, 1);
+    const secondHash = await readRequiredTorrentRowHash(second);
+    await row.click({ modifiers: ['ControlOrMeta'] });
+    await second.click({ modifiers: ['ControlOrMeta'] });
     await openContextMenuForRow(row, page);
     await clickMenuItem(page, 'Limit Share Ratio…');
-    await waitForMockWebview(page, { dialog: 'torrent-share-limits' });
-
-    await openDialogHost(page, 'torrent-share-limits', {
-      ratio: '-2',
-      seedingTime: '-2',
-      hashes: expectedHash,
-    });
+    const dialog = await waitForMockWebview(page, { dialog: 'torrent-share-limits' });
+    const limits = new URLSearchParams(dialog.url.split('?')[1]);
+    expect(limits.get('ratio_limit')).toBe('3');
+    expect(limits.get('seeding_time_limit')).toBe('7200');
+    await openDialogHost(page, 'torrent-share-limits', Object.fromEntries(limits));
+    await expect(page.getByTestId('share-mode-select')).toContainText('Any limit is reached');
+    await expect(page.getByTestId('share-action-select')).toContainText('Leave unchanged');
+    await expect(page.getByTestId('inactive-limit-select')).toContainText('Leave unchanged');
     await page.getByTestId('ratio-limit-select').click();
     await page.getByRole('option', { name: 'Unlimited' }).click();
     await page.getByTestId('seeding-time-limit-select').click();
     await page.getByRole('option', { name: 'Unlimited' }).click();
     await submitPrimary(page, 'Set');
     call = await expectRecordedCall(page, 'torrents.setShareLimits');
-    expect(call.args).toEqual([[expectedHash], -1, -1]);
+    expect(call.args).toEqual([{
+      hashes: [expectedHash, secondHash], sessionGeneration: 1, changes: { ratio_limit: -1, seeding_time_limit: -1 },
+    }]);
   });
 });
 

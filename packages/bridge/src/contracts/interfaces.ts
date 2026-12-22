@@ -22,6 +22,7 @@ import type {
   SessionSnapshot,
   SessionStatus,
   OperationResponse,
+  SetShareLimitsInput,
   TorrentListResponse,
   TorrentListParams,
   TorrentPropertiesResponse,
@@ -84,6 +85,7 @@ export interface TorrentBridgeBase {
   getTrackers(hash: string): Promise<TorrentTrackersResponse>;
   getFiles(hash: string): Promise<TorrentFilesResponse>;
   addTorrent(options: AddTorrentOptions): Promise<OperationResponse>;
+  setShareLimits(input: SetShareLimitsInput): Promise<OperationResponse>;
   addTrackers(hash: string, urls: string): Promise<OperationResponse>;
   editTracker(hash: string, origUrl: string, newUrl: string): Promise<OperationResponse>;
   removeTrackers(hash: string, urls: string): Promise<OperationResponse>;
@@ -113,7 +115,6 @@ export interface DesktopTorrentBridge extends TorrentBridgeBase {
   getUploadLimit(hashes: string[]): Promise<UploadLimitResponse>;
   syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers>;
   setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse>;
-  setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse>;
   setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse>;
   setFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse>;
   setSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse>;
@@ -465,7 +466,6 @@ export interface MobileTorrentBridge extends TorrentBridgeBase {
   getUploadLimit(hashes: string[]): Promise<UploadLimitResponse>;
   syncTorrentPeers(hash: string, rid?: number): Promise<SyncTorrentPeers>;
   setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse>;
-  setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse>;
   setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse>;
   setFirstLastPiecePriority(hashes: string[], value: boolean): Promise<OperationResponse>;
   setSuperSeeding(hashes: string[], value: boolean): Promise<OperationResponse>;

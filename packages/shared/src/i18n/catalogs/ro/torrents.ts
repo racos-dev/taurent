@@ -218,6 +218,13 @@ export const romanianTorrents = {
         description: 'Setează limitele raportului și timpului de partajare pentru torrent.',
         ratioLimit: 'Limită raport', globalSetting: 'Setare globală', customRatio: 'Raport personalizat',
         seedingTimeLimit: 'Limită timp de partajare', customMinutes: 'Personalizat (minute)',
+        inactive: 'Limită de timp de partajare inactivă', unchanged: 'Lasă neschimbat',
+        mode: 'Aplică acțiunea când', any: 'Se atinge oricare limită', all: 'Se ating toate limitele',
+        action: 'Acțiune', stop: 'Oprește torrentul', remove: 'Elimină torrentul', removeFiles: 'Elimină torrentul și șterge fișierele',
+        superSeeding: 'Activează super seeding',
+        confirm: 'Permiți eliminarea automată la atingerea limitelor de partajare? Aceasta poate avea loc imediat.',
+        stale: 'Sesiunea sau acțiunea de eliminare s-a schimbat. Redeschide dialogul pentru a verifica setările actuale.',
+        partial: 'Limitele de partajare au fost aplicate doar parțial. Redeschide dialogul pentru a verifica setările înainte de a reîncerca.',
         ratioExample: 'de ex. 2,0', minutesExample: 'de ex. 1440 (24 h)',
       },
       delete: {

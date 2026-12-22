@@ -11,6 +11,7 @@
  // For screens that need presentation descriptors (icon, label, tone), compose
  // helpers from web-ui instead.
 
+import type { SetShareLimitsInput } from '@taurent/bridge/types';
 import type { QueryScope } from '../query/scope';
 import type { UseTorrentActionsResult } from './useTorrentActions';
 import { useTorrentActions } from './useTorrentActions';
@@ -36,7 +37,7 @@ export interface UseTorrentActionControllerOptions {
   addTags?: (vars: { hashes: string[]; tags: string[] }) => Promise<void>;
   removeTags?: (vars: { hashes: string[]; tags: string[] }) => Promise<void>;
   setAutoManagement?: (vars: { hashes: string[]; enable: boolean }) => Promise<void>;
-  setShareLimits?: (vars: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }) => Promise<void>;
+  setShareLimits?: (vars: SetShareLimitsInput) => Promise<void>;
   setSequentialDownload?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
   setFirstLastPiecePriority?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
   setSuperSeeding?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;

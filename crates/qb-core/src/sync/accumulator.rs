@@ -545,6 +545,12 @@ fn torrent_row_is_noop(baseline: &MaindataTorrentRow, delta: &MaindataTorrentRow
         && opt_eq(&baseline.num_incomplete, &delta.num_incomplete)
         && opt_eq(&baseline.seeding_time, &delta.seeding_time)
         && opt_eq(&baseline.seeding_time_limit, &delta.seeding_time_limit)
+        && opt_eq(
+            &baseline.inactive_seeding_time_limit,
+            &delta.inactive_seeding_time_limit,
+        )
+        && opt_eq(&baseline.share_limit_action, &delta.share_limit_action)
+        && opt_eq(&baseline.share_limits_mode, &delta.share_limits_mode)
         && opt_eq(&baseline.amount_left, &delta.amount_left)
         && opt_eq(&baseline.completed, &delta.completed)
         && opt_eq(&baseline.dl_limit, &delta.dl_limit)
@@ -681,6 +687,15 @@ fn merge_torrent_rows(
     }
     if let Some(ref v) = delta.seeding_time_limit {
         result.seeding_time_limit = Some(*v);
+    }
+    if let Some(ref v) = delta.inactive_seeding_time_limit {
+        result.inactive_seeding_time_limit = Some(*v);
+    }
+    if let Some(ref v) = delta.share_limit_action {
+        result.share_limit_action = Some(v.clone());
+    }
+    if let Some(ref v) = delta.share_limits_mode {
+        result.share_limits_mode = Some(v.clone());
     }
     if let Some(ref v) = delta.amount_left {
         result.amount_left = Some(*v);
@@ -951,6 +966,27 @@ mod tests {
         assert!((t.progress.unwrap() - 0.9).abs() < 1e-10);
         // state should be preserved
         assert_eq!(t.state.as_ref().unwrap(), "downloading");
+    }
+
+    #[test]
+    fn share_limit_edits_refresh_even_when_other_fields_are_unchanged() {
+        let mut acc = MaindataAccumulator::new();
+        acc.apply(&serde_json::json!({"rid": 1, "full_update": true,
+            "torrents": {"abc": {"ratio_limit": -2}}}))
+            .unwrap();
+        for (rid, edit) in [
+            (2, serde_json::json!({"inactive_seeding_time_limit": 60})),
+            (3, serde_json::json!({"share_limit_action": "Stop"})),
+            (4, serde_json::json!({"share_limits_mode": "MatchAll"})),
+        ] {
+            acc.apply(&serde_json::json!({"rid": rid, "torrents": {"abc": edit}}))
+                .unwrap();
+        }
+        let row = &acc.snapshot().torrents["abc"];
+        assert_eq!(row.ratio_limit, Some(-2.0));
+        assert_eq!(row.inactive_seeding_time_limit, Some(60));
+        assert_eq!(row.share_limit_action.as_deref(), Some("Stop"));
+        assert_eq!(row.share_limits_mode.as_deref(), Some("MatchAll"));
     }
 
     #[test]

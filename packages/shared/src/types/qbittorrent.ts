@@ -52,6 +52,9 @@ export interface Torrent {
   save_path: string;
   seeding_time: number;
   inactive_seeding_time?: number;
+  inactive_seeding_time_limit?: number;
+  share_limit_action?: 'Default' | 'Stop' | 'Remove' | 'RemoveWithContent' | 'EnableSuperSeeding';
+  share_limits_mode?: 'Default' | 'MatchAny' | 'MatchAll';
   seeding_time_limit: number;
   seen_complete: number;
   seq_dl: boolean;

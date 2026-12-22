@@ -1,36 +1,27 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import type { SetShareLimitsInput } from '@taurent/bridge/types';
 import { DialogActions, NumberInput, Select } from '@taurent/web-ui';
+import { getErrorMessage } from '@taurent/shared/utils/error';
+import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
+import { useQBClient } from '../connection';
 import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
-import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
-type RatioMode = 'global' | 'unlimited' | 'custom';
-type SeedingMode = 'global' | 'unlimited' | 'custom';
+type Changes = SetShareLimitsInput['changes'];
 
-function resolveRatioMode(v: number): RatioMode {
-  if (v === -2) return 'global';
-  if (v === -1) return 'unlimited';
-  return 'custom';
-}
-
-function resolveSeedingMode(v: number): SeedingMode {
-  if (v === -2) return 'global';
-  if (v === -1) return 'unlimited';
-  return 'custom';
-}
-
-function ratioToSentinel(mode: RatioMode, custom: number): number {
-  if (mode === 'global') return -2;
-  if (mode === 'unlimited') return -1;
-  return custom;
-}
-
-function seedingToSentinel(mode: SeedingMode, custom: number): number {
-  if (mode === 'global') return -2;
-  if (mode === 'unlimited') return -1;
-  return custom;
+function useLimit(initial: string | null, minutes = false) {
+  const numeric = initial !== null && Number(initial) >= 0;
+  const [mode, setMode] = useState(numeric ? 'custom' : initial ?? '');
+  const [custom, setCustom] = useState(numeric ? initial : '');
+  const value = mode === 'custom' ? Number(custom) : Number(mode);
+  const invalid = mode === 'custom' && (
+    !custom || !Number.isFinite(value) || value < 0 ||
+    (minutes && (!Number.isInteger(value) || value > 2147483647))
+  );
+  const change = mode && (initial === null || value !== Number(initial)) ? value : undefined;
+  return { mode, setMode, custom, setCustom, change, invalid, minutes };
 }
 
 export function TorrentShareLimitsDialogScreen() {
@@ -38,129 +29,164 @@ export function TorrentShareLimitsDialogScreen() {
   const { t: tTorrent } = useTaurentTranslation('torrents');
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const { capabilities } = useQBClient();
   const { setShareLimits } = useTorrentActions();
-
-  const initialRatio = Number(searchParams.get('ratio') ?? '-2');
-  const initialSeedingTime = Number(searchParams.get('seedingTime') ?? '-2');
-  const hashesParam = searchParams.get('hashes') ?? '';
-  const hashes = hashesParam ? hashesParam.split(',') : [];
-
-  const [ratioMode, setRatioMode] = useState<RatioMode>(() => resolveRatioMode(initialRatio));
-  const [ratioCustom, setRatioCustom] = useState(initialRatio >= 0 ? initialRatio : 0);
-
-  const [seedingMode, setSeedingMode] = useState<SeedingMode>(() => resolveSeedingMode(initialSeedingTime));
-  const [seedingCustom, setSeedingCustom] = useState(initialSeedingTime >= 0 ? initialSeedingTime : 0);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const hashes = params.get('hashes')?.split(',') ?? [];
+  const sessionGeneration = Number(params.get('sessionGeneration'));
+  const ratio = useLimit(params.get('ratio_limit'));
+  const seeding = useLimit(params.get('seeding_time_limit'), true);
+  const inactive = useLimit(params.get('inactive_seeding_time_limit'), true);
+  const [action, setAction] = useState<Changes['share_limit_action'] | ''>(
+    (params.get('share_limit_action') ?? '') as Changes['share_limit_action'] | '',
+  );
+  const [mode, setMode] = useState<Changes['share_limits_mode'] | ''>(
+    (params.get('share_limits_mode') ?? '') as Changes['share_limits_mode'] | '',
+  );
+  const [confirmedRemoval, setConfirmedRemoval] = useState<SetShareLimitsInput['confirmedRemoval']>();
   const [error, setError] = useState<string | null>(null);
-
-  // Re-sync all form state when the torrent selection changes (e.g. dialog reused for different torrents)
-  useEffect(() => {
-    setRatioMode(resolveRatioMode(initialRatio));
-    setRatioCustom(initialRatio >= 0 ? initialRatio : 0);
-    setSeedingMode(resolveSeedingMode(initialSeedingTime));
-    setSeedingCustom(initialSeedingTime >= 0 ? initialSeedingTime : 0);
-    setError(null);
-  }, [hashesParam, initialRatio, initialSeedingTime]);
+  const isSubmitting = setShareLimits.isPending;
 
   useEffect(() => {
     void getCurrentWindow().setTitle(t('windows.limitShareRatio'));
   }, [t]);
 
+  const changes: Changes = {};
+  if (ratio.change !== undefined) changes.ratio_limit = ratio.change;
+  if (seeding.change !== undefined) changes.seeding_time_limit = seeding.change;
+  if (capabilities.supportsInactiveSeedingTimeLimit && inactive.change !== undefined) {
+    changes.inactive_seeding_time_limit = inactive.change;
+  }
+  if (capabilities.supportsShareLimitAction && action && action !== params.get('share_limit_action')) {
+    changes.share_limit_action = action;
+  }
+  if (capabilities.supportsShareLimitsMode && mode && mode !== params.get('share_limits_mode')) {
+    changes.share_limits_mode = mode;
+  }
+  const invalid = ratio.invalid || seeding.invalid || inactive.invalid || !Object.keys(changes).length;
+  const effectiveAction = changes.share_limit_action ?? params.get('removal') ?? params.get('share_limit_action');
+
   async function handleSubmit() {
-    setIsSubmitting(true);
     setError(null);
+    if (!confirmedRemoval && (effectiveAction === 'Remove' || effectiveAction === 'RemoveWithContent')) {
+      setConfirmedRemoval(effectiveAction);
+      return;
+    }
     try {
-      const ratioLimit = ratioToSentinel(ratioMode, ratioCustom);
-      const seedingTimeLimit = seedingToSentinel(seedingMode, seedingCustom);
-      await setShareLimits.mutateAsync({ hashes, ratioLimit, seedingTimeLimit });
+      await setShareLimits.mutateAsync({ hashes, sessionGeneration, changes, confirmedRemoval });
       await dismissDialogWindow();
     } catch (err) {
-      setError(formatError(err, 'torrent-action'));
-      setIsSubmitting(false);
+      setConfirmedRemoval(undefined);
+      const message = getErrorMessage(err);
+      if (message.startsWith('share_limits_partial:')) {
+        setError(tTorrent('dialogs.shareLimits.partial'));
+      } else if (message === 'share_limits_removal_unconfirmed' || message === 'stale_session_generation') {
+        setError(tTorrent('dialogs.shareLimits.stale'));
+      } else {
+        setError(formatError(err, 'torrent-action'));
+      }
     }
   }
 
-  function handleCancel() {
-    void dismissDialogWindow();
+  const unchanged = { value: '', label: tTorrent('dialogs.shareLimits.unchanged') } as const;
+  const global = tTorrent('dialogs.shareLimits.globalSetting');
+
+  function limitField(limit: ReturnType<typeof useLimit>, label: string, id: string) {
+    const isRatio = !limit.minutes;
+    return (
+      <div className="flex flex-col gap-2">
+        <Select
+          dataTestid={id}
+          label={label}
+          value={limit.mode}
+          onChange={limit.setMode}
+          options={[
+            unchanged,
+            { value: '-2', label: global },
+            { value: '-1', label: tCommon('values.unlimited') },
+            { value: 'custom', label: isRatio ? tTorrent('dialogs.shareLimits.customRatio') : tTorrent('dialogs.shareLimits.customMinutes') },
+          ]}
+        />
+        {limit.mode === 'custom' && (
+          <NumberInput
+            aria-label={label}
+            min={0}
+            step={isRatio ? 0.1 : 1}
+            value={limit.custom}
+            onChange={(e) => limit.setCustom(e.target.value)}
+            className="w-full"
+            placeholder={isRatio ? tTorrent('dialogs.shareLimits.ratioExample') : tTorrent('dialogs.shareLimits.minutesExample')}
+          />
+        )}
+      </div>
+    );
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* scrollable body */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-text-secondary">{tTorrent('dialogs.shareLimits.title')}</label>
-          <p className="text-xs text-text-secondary">{tTorrent('dialogs.shareLimits.description')}</p>
-        </div>
-
-        <div className="flex flex-col gap-4 rounded-md border border-border-subtle p-4">
-          <div className="flex flex-col gap-2">
-            <Select
-              dataTestid="ratio-limit-select"
-              label={tTorrent('dialogs.shareLimits.ratioLimit')}
-              value={ratioMode}
-              onChange={(value) => setRatioMode(value as RatioMode)}
-              options={[
-                { value: 'global', label: tTorrent('dialogs.shareLimits.globalSetting') },
-                { value: 'unlimited', label: tCommon('values.unlimited') },
-                { value: 'custom', label: tTorrent('dialogs.shareLimits.customRatio') },
-              ]}
-            />
-            {ratioMode === 'custom' && (
-              <NumberInput
-                min={0}
-                step={0.1}
-                value={ratioCustom}
-                onChange={(e) => setRatioCustom(Number.parseFloat(e.target.value) || 0)}
-                className="w-full"
-                placeholder={tTorrent('dialogs.shareLimits.ratioExample')}
-              />
-            )}
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Select
-              dataTestid="seeding-time-limit-select"
-              label={tTorrent('dialogs.shareLimits.seedingTimeLimit')}
-              value={seedingMode}
-              onChange={(value) => setSeedingMode(value as SeedingMode)}
-              options={[
-                { value: 'global', label: tTorrent('dialogs.shareLimits.globalSetting') },
-                { value: 'unlimited', label: tCommon('values.unlimited') },
-                { value: 'custom', label: tTorrent('dialogs.shareLimits.customMinutes') },
-              ]}
-            />
-            {seedingMode === 'custom' && (
-              <NumberInput
-                min={0}
-                value={seedingCustom}
-                onChange={(e) => setSeedingCustom(Number.parseInt(e.target.value, 10) || 0)}
-                className="w-full"
-                placeholder={tTorrent('dialogs.shareLimits.minutesExample')}
-              />
-            )}
-          </div>
-        </div>
-
-        {error && (
-          <p className="max-h-16 overflow-y-auto break-words whitespace-pre-wrap text-xs text-error">
-            {error}
+      {confirmedRemoval ? (
+        <div className="flex flex-1 flex-col gap-2 p-5">
+          <p className="text-sm font-medium text-text-primary">{tTorrent('dialogs.shareLimits.confirm')}</p>
+          <p className="text-xs text-error">
+            {confirmedRemoval === 'RemoveWithContent' ? tTorrent('dialogs.delete.filesDeleted') : tTorrent('dialogs.delete.filesKept')}
           </p>
-        )}
-      </div>
-
-      {/* pinned footer */}
-      <div className="shrink-0 px-5 pb-4 pt-4">
+        </div>
+      ) : (
+        <fieldset disabled={isSubmitting} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <div className="flex flex-col gap-1">
+            <p className="text-xs font-medium text-text-secondary">{tTorrent('dialogs.shareLimits.title')}</p>
+            <p className="text-xs text-text-secondary">{tTorrent('dialogs.shareLimits.description')}</p>
+          </div>
+          {limitField(ratio, tTorrent('dialogs.shareLimits.ratioLimit'), 'ratio-limit-select')}
+          {limitField(seeding, tTorrent('dialogs.shareLimits.seedingTimeLimit'), 'seeding-time-limit-select')}
+          {capabilities.supportsInactiveSeedingTimeLimit &&
+            limitField(inactive, tTorrent('dialogs.shareLimits.inactive'), 'inactive-limit-select')}
+          {capabilities.supportsShareLimitsMode && (
+            <Select
+              dataTestid="share-mode-select"
+              label={tTorrent('dialogs.shareLimits.mode')}
+              value={mode}
+              onChange={setMode}
+              options={[
+                unchanged,
+                { value: 'Default', label: global },
+                { value: 'MatchAny', label: tTorrent('dialogs.shareLimits.any') },
+                { value: 'MatchAll', label: tTorrent('dialogs.shareLimits.all') },
+              ]}
+            />
+          )}
+          {capabilities.supportsShareLimitAction && (
+            <Select
+              dataTestid="share-action-select"
+              label={tTorrent('dialogs.shareLimits.action')}
+              value={action}
+              onChange={setAction}
+              options={[
+                unchanged,
+                { value: 'Default', label: global },
+                { value: 'Stop', label: tTorrent('dialogs.shareLimits.stop') },
+                { value: 'Remove', label: tTorrent('dialogs.shareLimits.remove') },
+                { value: 'RemoveWithContent', label: tTorrent('dialogs.shareLimits.removeFiles') },
+                { value: 'EnableSuperSeeding', label: tTorrent('dialogs.shareLimits.superSeeding') },
+              ]}
+            />
+          )}
+        </fieldset>
+      )}
+      <div className="shrink-0 space-y-3 px-5 pb-4 pt-4">
+        {error && <p role="alert" className="text-xs text-error">{error}</p>}
         <DialogActions
           actions={[
-            { label: tCommon('actions.cancel'), onClick: handleCancel, disabled: isSubmitting },
             {
-              label: isSubmitting ? tTorrent('dialogs.saving') : tCommon('actions.set'),
-              onClick: () => void handleSubmit(),
-              variant: 'primary',
+              label: confirmedRemoval ? tCommon('actions.back') : tCommon('actions.cancel'),
+              onClick: () => confirmedRemoval ? setConfirmedRemoval(undefined) : void dismissDialogWindow(),
               disabled: isSubmitting,
+            },
+            {
+              label: isSubmitting ? tTorrent('dialogs.saving') : confirmedRemoval ? tCommon('actions.confirm') : tCommon('actions.set'),
+              onClick: () => void handleSubmit(),
+              variant: confirmedRemoval ? 'danger' : 'primary',
+              disabled: isSubmitting || invalid,
             },
           ]}
           stretch={false}

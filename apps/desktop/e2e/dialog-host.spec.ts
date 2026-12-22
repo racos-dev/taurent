@@ -396,8 +396,10 @@ test.describe('desktop dialog host flows', () => {
       appScenario: 'connected',
       scenario: 'small-100',
       searchParams: {
-        ratio: '-2',
-        seedingTime: '-2',
+        mockLegacyShareLimits: '1',
+        ratio_limit: '-2',
+        seeding_time_limit: '-2',
+        sessionGeneration: '1',
         hashes: TORRENT_1_HASH,
       },
     });
@@ -405,6 +407,9 @@ test.describe('desktop dialog host flows', () => {
     await expect(page.getByText('Limit Share Ratio', { exact: true })).toBeVisible();
     await expect(page.getByTestId('ratio-limit-select')).toContainText('Global setting');
     await expect(page.getByTestId('seeding-time-limit-select')).toContainText('Global setting');
+    await expect(page.getByTestId('inactive-limit-select')).toHaveCount(0);
+    await expect(page.getByTestId('share-mode-select')).toHaveCount(0);
+    await expect(page.getByTestId('share-action-select')).toHaveCount(0);
   });
 
   test('torrent-share-limits cancels without mutating', async ({ page }) => {
@@ -413,8 +418,9 @@ test.describe('desktop dialog host flows', () => {
       appScenario: 'connected',
       scenario: 'small-100',
       searchParams: {
-        ratio: '-2',
-        seedingTime: '-2',
+        ratio_limit: '-2',
+        seeding_time_limit: '-2',
+        sessionGeneration: '1',
         hashes: TORRENT_1_HASH,
       },
     });
@@ -432,8 +438,9 @@ test.describe('desktop dialog host flows', () => {
       appScenario: 'connected',
       scenario: 'small-100',
       searchParams: {
-        ratio: '-2',
-        seedingTime: '-2',
+        ratio_limit: '-2',
+        seeding_time_limit: '-2',
+        sessionGeneration: '1',
         hashes: TORRENT_1_HASH,
       },
     });
@@ -450,10 +457,66 @@ test.describe('desktop dialog host flows', () => {
     const calls = await readRecordedCalls(page);
     expect(calls).toEqual(
       expect.arrayContaining([
-        { name: 'torrents.setShareLimits', args: [[TORRENT_1_HASH], 2.5, 90] },
+        { name: 'torrents.setShareLimits', args: [{ hashes: [TORRENT_1_HASH], sessionGeneration: 1, changes: { ratio_limit: 2.5, seeding_time_limit: 90 } }] },
       ]),
     );
   });
+
+  test('torrent-share-limits preserves mixed fields and reports a partial save', async ({ page }) => {
+    const hashes = [TORRENT_1_HASH, TORRENT_2_HASH];
+    await gotoDesktop(page, {
+      path: '/dialog-host-window?dialog=torrent-share-limits&openId=1',
+      searchParams: {
+        sessionGeneration: '1', hashes: hashes.join(','), seeding_time_limit: '120',
+        inactive_seeding_time_limit: '-1', share_limits_mode: 'Default',
+      },
+    });
+    await expect(page.getByTestId('ratio-limit-select')).toContainText('Leave unchanged');
+    await expect(page.getByTestId('share-action-select')).toContainText('Leave unchanged');
+    await expect(page.getByRole('spinbutton')).toHaveValue('120');
+    await expect(page.getByTestId('inactive-limit-select')).toContainText('Unlimited');
+    await expect(page.getByTestId('share-mode-select')).toContainText('Global setting');
+    await page.getByTestId('inactive-limit-select').click();
+    await page.getByRole('option', { name: 'Custom (minutes)' }).click();
+    await page.getByRole('spinbutton').last().fill('45');
+    await page.getByTestId('share-mode-select').click();
+    await page.getByRole('option', { name: 'All limits are reached' }).click();
+    await failNextMutation(page, 'torrents.setShareLimits', 'share_limits_partial: Share limits partially applied. HTTP 409');
+    await submitPrimary(page, 'Set');
+    await expect(page.getByRole('alert')).toContainText('partially applied');
+    await expect(page.getByRole('spinbutton').last()).toHaveValue('45');
+    expect((await readRecordedCalls(page)).filter(call => call.name === 'torrents.setShareLimits')).toEqual([
+      { name: 'torrents.setShareLimits', args: [{
+        hashes, sessionGeneration: 1, changes: { inactive_seeding_time_limit: 45, share_limits_mode: 'MatchAll' },
+      }] },
+    ]);
+  });
+
+  for (const [label, action, warning] of [
+    ['Remove torrent', 'Remove', 'Downloaded files will be kept.'],
+    ['Remove torrent and delete files', 'RemoveWithContent', 'permanently deleted'],
+  ]) {
+    test(`torrent-share-limits requires confirmation for ${action}`, async ({ page }) => {
+      await gotoDesktop(page, {
+        path: '/dialog-host-window?dialog=torrent-share-limits&openId=1',
+        searchParams: { sessionGeneration: '1', hashes: TORRENT_1_HASH, share_limit_action: 'Stop' },
+      });
+      await expect(page.getByTestId('share-action-select')).toContainText('Stop torrent');
+      await page.getByTestId('share-action-select').click();
+      await page.getByRole('option', { name: label, exact: true }).click();
+      await submitPrimary(page, 'Set');
+      await expect(page.getByText(warning)).toBeVisible();
+      await submitPrimary(page, 'Back');
+      expect((await readRecordedCalls(page)).some(call => call.name === 'torrents.setShareLimits')).toBe(false);
+      await submitPrimary(page, 'Set');
+      await submitPrimary(page, 'Confirm');
+      await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+      expect(await readRecordedCalls(page)).toContainEqual({
+        name: 'torrents.setShareLimits',
+        args: [{ hashes: [TORRENT_1_HASH], sessionGeneration: 1, changes: { share_limit_action: action }, confirmedRemoval: action }],
+      });
+    });
+  }
 
   test('torrent-share-limits failure keeps the dialog open with entered values', async ({ page }) => {
     await gotoDesktop(page, {
@@ -461,8 +524,9 @@ test.describe('desktop dialog host flows', () => {
       appScenario: 'connected',
       scenario: 'small-100',
       searchParams: {
-        ratio: '-2',
-        seedingTime: '-2',
+        ratio_limit: '-2',
+        seeding_time_limit: '-2',
+        sessionGeneration: '1',
         hashes: TORRENT_1_HASH,
       },
     });

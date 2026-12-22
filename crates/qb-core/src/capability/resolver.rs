@@ -326,6 +326,7 @@ mod tests {
                 "supports_categories_manage" => caps.supports_categories_manage,
                 "supports_file_download" => caps.supports_file_download,
                 "supports_file_renaming" => caps.supports_file_renaming,
+                "supports_inactive_seeding_time_limit" => caps.supports_inactive_seeding_time_limit,
                 "supports_folder_renaming" => caps.supports_folder_renaming,
                 "supports_latency_statistics" => caps.supports_latency_statistics,
                 "supports_metadata_api" => caps.supports_metadata_api,
@@ -337,6 +338,8 @@ mod tests {
                 "supports_rss_matching" => caps.supports_rss_matching,
                 "supports_rss_refresh" => caps.supports_rss_refresh,
                 "supports_rss_rules" => caps.supports_rss_rules,
+                "supports_share_limit_action" => caps.supports_share_limit_action,
+                "supports_share_limits_mode" => caps.supports_share_limits_mode,
                 "supports_search" => caps.supports_search,
                 "supports_speed_limits_api" => caps.supports_speed_limits_api,
                 "supports_tags" => caps.supports_tags,
@@ -373,6 +376,9 @@ mod tests {
                     "supports_categories_manage" => caps.supports_categories_manage,
                     "supports_file_download" => caps.supports_file_download,
                     "supports_file_renaming" => caps.supports_file_renaming,
+                    "supports_inactive_seeding_time_limit" => {
+                        caps.supports_inactive_seeding_time_limit
+                    }
                     "supports_folder_renaming" => caps.supports_folder_renaming,
                     "supports_latency_statistics" => caps.supports_latency_statistics,
                     "supports_metadata_api" => caps.supports_metadata_api,
@@ -384,6 +390,8 @@ mod tests {
                     "supports_rss_matching" => caps.supports_rss_matching,
                     "supports_rss_refresh" => caps.supports_rss_refresh,
                     "supports_rss_rules" => caps.supports_rss_rules,
+                    "supports_share_limit_action" => caps.supports_share_limit_action,
+                    "supports_share_limits_mode" => caps.supports_share_limits_mode,
                     "supports_search" => caps.supports_search,
                     "supports_speed_limits_api" => caps.supports_speed_limits_api,
                     "supports_tags" => caps.supports_tags,

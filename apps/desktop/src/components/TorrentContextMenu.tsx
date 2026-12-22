@@ -96,7 +96,7 @@ export function TorrentContextMenu({
   const isMixedDownloadingAndSeedingSelection = hasDownloadingSelection && hasSeedingSelection;
 
   // Capabilities
-  const { capabilities } = useQBClient();
+  const { capabilities, sessionGeneration } = useQBClient();
 
   // Torrent actions
   const actions = useTorrentActions();
@@ -147,8 +147,8 @@ export function TorrentContextMenu({
       });
     } else if (type === 'shareLimits') {
       void openTorrentShareLimitsDialogWindow({
-        ratio: targetTorrent.max_ratio ?? -2,
-        seedingTime: targetTorrent.max_seeding_time ?? -2,
+        torrents: selectedTorrents,
+        sessionGeneration,
         hashes: selectionHashes,
       });
     } else if (type === 'newCategory') {
@@ -159,7 +159,7 @@ export function TorrentContextMenu({
 
     // Close menu after opening window
     onClose();
-  }, [selectionHashes, targetTorrent, onClose]);
+  }, [selectionHashes, selectedTorrents, sessionGeneration, targetTorrent, onClose]);
 
   const handleAction = useCallback((action?: () => void) => {
     action?.();

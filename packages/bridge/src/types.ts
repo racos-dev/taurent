@@ -44,6 +44,15 @@ export interface SessionSnapshot {
   last_error: string | null;
 }
 
+export type SetShareLimitsInput = {
+  confirmedRemoval?: 'Remove' | 'RemoveWithContent';
+  hashes: string[];
+  sessionGeneration: number;
+  changes: Partial<Pick<Torrent,
+    'ratio_limit' | 'seeding_time_limit' | 'inactive_seeding_time_limit' | 'share_limit_action' | 'share_limits_mode'
+  >>;
+};
+
 export interface OperationResponse {
   session_generation: number;
   server_id: string | null;
