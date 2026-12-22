@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions } from '@taurent/web-ui';
 import { AlertCircle, ICON_SIZES } from '@taurent/shared';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useRemoveCategories } from '../hooks/platform/useCategories';
+import { useDeleteTags } from '../hooks/platform/useTags';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -15,7 +14,8 @@ export function ConfirmDialogScreen() {
   const { t: tDesktop } = useTaurentTranslation('desktop');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const removeCategories = useRemoveCategories();
+  const deleteTags = useDeleteTags();
 
   const name = searchParams.get('name') ?? '';
   const type = (searchParams.get('type') ?? 'category') as 'category' | 'tag';
@@ -38,19 +38,9 @@ export function ConfirmDialogScreen() {
     setError(null);
     try {
       if (type === 'category') {
-        await BridgeAdapter.categories.removeCategories([name]);
-        await emit('resource-invalidated', {
-          session_generation: sessionGeneration,
-          server_id: serverId,
-          resource: 'categories',
-        });
+        await removeCategories.mutateAsync([name]);
       } else {
-        await BridgeAdapter.tags.deleteTags([name]);
-        await emit('resource-invalidated', {
-          session_generation: sessionGeneration,
-          server_id: serverId,
-          resource: 'tags',
-        });
+        await deleteTags.mutateAsync([name]);
       }
       await dismissDialogWindow();
     } catch (err) {

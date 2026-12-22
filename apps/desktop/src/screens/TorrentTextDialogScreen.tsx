@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, Input } from '@taurent/web-ui';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 
 export function TorrentTextDialogScreen() {
@@ -13,7 +11,7 @@ export function TorrentTextDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { setName, setLocation } = useTorrentActions();
 
   const type = (searchParams.get('type') ?? 'rename') as 'rename' | 'setLocation';
   const initialValue = searchParams.get('value') ?? '';
@@ -43,20 +41,15 @@ export function TorrentTextDialogScreen() {
   const canSubmit = inputValue.trim().length > 0;
 
   async function handleSubmit() {
-    if (!canSubmit) return;
+    if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     setError(null);
     try {
       if (type === 'rename') {
-        await BridgeAdapter.torrents.setName(hashes[0], inputValue.trim());
+        await setName.mutateAsync({ hash: hashes[0], name: inputValue.trim() });
       } else {
-        await BridgeAdapter.torrents.setLocation(hashes, inputValue.trim());
+        await setLocation.mutateAsync({ hashes, newLocation: inputValue.trim() });
       }
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
       await dismissDialogWindow();
     } catch (err) {
       setError(formatError(err, 'torrent-action'));
