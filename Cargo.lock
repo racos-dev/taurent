@@ -3119,6 +3119,7 @@ dependencies = [
  "tauri-plugin-secure-storage",
  "tauri-plugin-store",
  "tauri-plugin-window-state",
+ "tempfile",
  "thiserror 2.0.20",
  "tokio",
  "url",

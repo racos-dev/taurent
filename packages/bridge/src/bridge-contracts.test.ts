@@ -1518,6 +1518,17 @@ describe('bridge contract coverage', () => {
     ]);
   });
 
+  it('only desktop passes the RSS file action and original session to the native picker', async () => {
+    const { transport, invoke } = createMockTransport();
+    invoke.mockResolvedValue(null);
+    const { qBClient } = createDesktopBridge(transport);
+    for (const action of ['import', 'export'] as const) {
+      expect(await qBClient.transferRssRules(action, 'a', 7)).toBeNull();
+      expect(invoke).toHaveBeenLastCalledWith('transfer_rss_rules', { action, serverId: 'a', sessionGeneration: 7 });
+    }
+    expect(createMobileTauriBridge(transport).qBClient).not.toHaveProperty('transferRssRules');
+  });
+
   it.each([
     ['desktop', createDesktopBridge],
     ['mobile', createMobileTauriBridge],

@@ -309,3 +309,116 @@ pub async fn remove_rss_rule(
         success: true,
     })
 }
+
+#[cfg(feature = "desktop")]
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RssRuleTransfer {
+    Import,
+    Export,
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn transfer_rss_rules(
+    window: tauri::Window,
+    action: RssRuleTransfer,
+    server_id: String,
+    session_generation: u64,
+) -> Result<Option<OperationResponse>, String> {
+    use tauri::Manager;
+    use tauri_plugin_dialog::DialogExt;
+
+    // Keep file access confined to the native picker. The save dialog also
+    // confirms overwrites. No renderer-supplied path or rule data crosses IPC.
+    let app = window.app_handle().clone();
+    let selection = tokio::task::spawn_blocking(move || {
+        let picker = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("JSON", &["json"]);
+        match action {
+            RssRuleTransfer::Import => picker.blocking_pick_file(),
+            RssRuleTransfer::Export => picker.set_file_name("rss-rules.json").blocking_save_file(),
+        }
+    })
+    .await
+    .map_err(|_| "rss_file_dialog")?;
+
+    transfer_selected_rules(&app, action, &server_id, session_generation, selection).await
+}
+
+#[cfg(feature = "desktop")]
+pub(crate) async fn transfer_selected_rules<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    action: RssRuleTransfer,
+    server_id: &str,
+    session_generation: u64,
+    selection: Option<tauri_plugin_dialog::FilePath>,
+) -> Result<Option<OperationResponse>, String> {
+    use crate::client::{capture_request_context, rss_failure};
+    use qb_core::client::{qb_export_rss_rules, qb_import_rss_rules};
+    use std::io::Write;
+    use tauri::Manager;
+
+    let Some(selection) = selection else {
+        return Ok(None);
+    };
+    let path = selection.into_path().map_err(|_| "rss_file_dialog")?;
+    let request = capture_request_context(&app.state())?;
+    if request.session_generation != session_generation
+        || request.server_id.as_deref() != Some(server_id)
+    {
+        return Err("stale_session_generation".into());
+    }
+    if !request.capabilities.supports_rss_rule_import_export {
+        return Err("RSS rule import and export are not supported".into());
+    }
+    let client = &request.client;
+    let url = &request.base_url;
+    let cookie = &request.session_cookie;
+    match action {
+        RssRuleTransfer::Import => {
+            let bytes = tokio::fs::read(path).await.map_err(|_| "rss_file_read")?;
+            qb_import_rss_rules(client, url, cookie, bytes)
+                .await
+                .map_err(|err| {
+                    if err.is_invalid_response() {
+                        "invalid_rss_json".to_string()
+                    } else {
+                        rss_failure(&request, "POST", "/api/v2/rss/importRules", err)
+                    }
+                })?;
+            emit_resource_invalidated(
+                app,
+                session_generation,
+                request.server_id.clone(),
+                "rss".into(),
+            );
+        }
+        RssRuleTransfer::Export => {
+            let bytes = qb_export_rss_rules(client, url, cookie)
+                .await
+                .map_err(|err| rss_failure(&request, "GET", "/api/v2/rss/exportRules", err))?;
+            // Replace an existing backup only once the entire new file is written.
+            tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+                let mut file = tempfile::NamedTempFile::new_in(
+                    path.parent().ok_or(std::io::ErrorKind::InvalidInput)?,
+                )?;
+                file.write_all(&bytes)?;
+                file.as_file().sync_all()?;
+                file.persist(path)?;
+                Ok(())
+            })
+            .await
+            .map_err(|_| "rss_file_write")?
+            .map_err(|_| "rss_file_write")?;
+        }
+    }
+    Ok(Some(OperationResponse {
+        session_generation,
+        server_id: request.server_id,
+        success: true,
+    }))
+}

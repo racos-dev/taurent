@@ -731,6 +731,56 @@ pub async fn qb_remove_rss_item(
     .await
 }
 
+// Validate the document without round-tripping it through the rule DTOs,
+// which omit server-specific fields.
+fn validate_rss_rules_json(bytes: &[u8]) -> BackendResult<()> {
+    match serde_json::from_slice::<serde_json::Value>(bytes) {
+        Ok(serde_json::Value::Object(_)) => Ok(()),
+        _ => Err(BackendError::invalid_response("Invalid RSS rules JSON")),
+    }
+}
+
+pub async fn qb_export_rss_rules(
+    client: &Client,
+    base_url: &str,
+    cookie: &str,
+) -> BackendResult<Vec<u8>> {
+    let url = format!(
+        "{}/api/v2/rss/exportRules",
+        normalize_server_url(base_url, "https://")
+    );
+    let response = qb_authenticated_request(client, Method::GET, url, base_url, cookie)?
+        .send()
+        .await?;
+    if !response.status().is_success() {
+        return Err(BackendError::http(response.status().as_u16()));
+    }
+    let bytes = response.bytes().await?;
+    validate_rss_rules_json(&bytes)?;
+    Ok(bytes.to_vec())
+}
+
+pub async fn qb_import_rss_rules(
+    client: &Client,
+    base_url: &str,
+    cookie: &str,
+    bytes: Vec<u8>,
+) -> BackendResult<()> {
+    validate_rss_rules_json(&bytes)?;
+    let file = reqwest::multipart::Part::bytes(bytes)
+        .file_name("rules.json")
+        .mime_str("application/json")?;
+    qb_post_multipart(
+        client,
+        base_url,
+        cookie,
+        "/api/v2/rss/importRules",
+        Form::new().part("file", file),
+    )
+    .await?;
+    Ok(())
+}
+
 /// Create or update an RSS auto-download rule. `rule_def` must be a JSON string.
 pub async fn qb_set_rss_rule(
     client: &Client,
