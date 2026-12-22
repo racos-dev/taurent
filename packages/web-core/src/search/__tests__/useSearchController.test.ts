@@ -45,6 +45,7 @@ const SUPPORTED_CAPABILITIES = makeAppCapabilities({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -80,6 +81,180 @@ function makeAdapters(overrides: Partial<SearchAdapters> = {}): SearchAdapters {
 }
 
 const SCOPE = { serverId: 'srv1', sessionGeneration: 1, isConnected: true };
+
+const RESULT: SearchResult = {
+  descrLink: 'https://example.com/desc/1',
+  fileName: 'ubuntu.iso',
+  fileSize: 5_000_000_000,
+  fileUrl: 'https://example.com/t/1',
+  nbLeechers: 4,
+  nbSeeders: 12,
+  siteUrl: 'https://example.com',
+};
+
+describe('useSearchController — polling lifecycle', () => {
+  const running = [{ id: 1, status: 'Running', total: 1 }];
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  function renderSearch(adapters: SearchAdapters) {
+    vi.useFakeTimers();
+    return renderHook(
+      (props) => useSearchController({ ...props, capabilities: SUPPORTED_CAPABILITIES }),
+      { initialProps: { scope: SCOPE, adapters }, wrapper: makeWrapper() },
+    );
+  }
+
+  async function advance(ms: number) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  }
+
+  it('polls immediately, then waits two seconds after slow requests despite fresh adapters', async () => {
+    const status = deferred<SearchStatus[]>();
+    const results = deferred<SearchResults>();
+    const first = makeAdapters({ getSearchStatus: vi.fn().mockReturnValue(status.promise) });
+    const next = makeAdapters({
+      getSearchStatus: vi.fn().mockResolvedValue([{ id: 1, status: 'Idle', total: 2 }]),
+      getSearchResults: vi.fn()
+        .mockReturnValueOnce(results.promise)
+        .mockResolvedValue({ results: [RESULT], total: 2 }),
+    });
+    const { result, rerender } = renderSearch(first);
+    await act(() => result.current.startSearch('ubuntu'));
+    expect(first.getSearchStatus).toHaveBeenCalledExactlyOnceWith(1);
+
+    await advance(5000);
+    expect(first.getSearchStatus).toHaveBeenCalledTimes(1);
+    rerender({ scope: { ...SCOPE }, adapters: next });
+    expect(next.getSearchStatus).not.toHaveBeenCalled();
+    await act(async () => status.resolve(running));
+    expect(next.getSearchResults).toHaveBeenCalledExactlyOnceWith(1);
+    await advance(5000);
+    expect(next.getSearchStatus).not.toHaveBeenCalled();
+
+    await act(async () => results.resolve({ results: [], total: 1 }));
+    await advance(1999);
+    rerender({ scope: SCOPE, adapters: { ...next } });
+    expect(next.getSearchStatus).not.toHaveBeenCalled();
+    await advance(1);
+    expect(result.current.currentResultsTotal).toBe(2);
+    expect(result.current.searchResults).toEqual([RESULT]);
+    expect(result.current.isSearching).toBe(false);
+    await advance(4000);
+    expect(next.getSearchStatus).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('stops only after five consecutive failures', async () => {
+    const getSearchStatus = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(new Error('offline'));
+    const { result } = renderSearch(makeAdapters({ getSearchStatus }));
+    await act(() => result.current.startSearch('ubuntu'));
+    await advance(10000);
+    expect(result.current.isSearching).toBe(true);
+    await advance(2000);
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.searchError).toBe('Search failed. Try again.');
+    await advance(4000);
+    expect(getSearchStatus).toHaveBeenCalledTimes(7);
+  });
+
+  it.each(['stop', 'unmount'] as const)('does not fetch results after %s during status', async (action) => {
+    const status = deferred<SearchStatus[]>();
+    const adapters = makeAdapters({ getSearchStatus: vi.fn().mockReturnValue(status.promise) });
+    const { result, unmount } = renderSearch(adapters);
+    await act(() => result.current.startSearch('ubuntu'));
+    if (action === 'unmount') unmount();
+    else await act(() => result.current.stopSearch());
+    await act(async () => status.resolve(running));
+    await advance(4000);
+    expect(adapters.getSearchResults).not.toHaveBeenCalled();
+    expect(adapters.getSearchStatus).toHaveBeenCalledTimes(1);
+    if (action === 'stop') expect(result.current.isLoadingResults).toBe(false);
+  });
+
+  it.each([
+    { ...SCOPE, serverId: 'srv2' },
+    { ...SCOPE, sessionGeneration: 2 },
+    { ...SCOPE, isConnected: false },
+  ])('clears search state and ignores late results on scope change to %o', async (scope) => {
+    const late = deferred<SearchResults>();
+    const adapters = makeAdapters({
+      getSearchStatus: vi.fn().mockResolvedValue([{ ...running[0], error: 'plugin timeout' }]),
+      getSearchResults: vi.fn()
+        .mockResolvedValueOnce({ results: [RESULT], total: 1 })
+        .mockReturnValue(late.promise),
+    });
+    const { result, rerender } = renderSearch(adapters);
+    await act(() => result.current.startSearch('ubuntu'));
+    expect(result.current.currentResultsTotal).toBe(1);
+    expect(result.current.searchError).toBe('plugin timeout');
+    await advance(2000);
+    expect(result.current.isLoadingResults).toBe(true);
+
+    const next = makeAdapters();
+    rerender({ scope, adapters: next });
+    expect(result.current.activeSearchId).toBeNull();
+    expect(result.current.isLoadingResults).toBe(false);
+    expect(result.current.searchError).toBeNull();
+    expect(result.current.searchResults).toEqual([]);
+    await act(async () => late.resolve({ results: [RESULT], total: 2 }));
+    await advance(4000);
+    expect(result.current.searchResults).toEqual([]);
+    expect(result.current.currentResultsTotal).toBe(0);
+    expect(next.getSearchStatus).not.toHaveBeenCalled();
+    expect(adapters.getSearchStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores starts superseded by another start or a new session', async () => {
+    const first = deferred<{ id: number }>();
+    const second = deferred<{ id: number }>();
+    const adapters = makeAdapters({
+      startSearch: vi.fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise)
+        .mockResolvedValue({ id: 3 }),
+    });
+    const { result, rerender } = renderSearch(adapters);
+    act(() => { void result.current.startSearch('first'); });
+    rerender({ scope: { ...SCOPE, sessionGeneration: 2 }, adapters });
+    await act(async () => first.resolve({ id: 1 }));
+    expect(adapters.getSearchStatus).not.toHaveBeenCalled();
+    act(() => { void result.current.startSearch('second'); });
+    await act(() => result.current.startSearch('third'));
+    await act(async () => second.resolve({ id: 2 }));
+    expect(result.current.activeSearchId).toBe(3);
+    expect(adapters.getSearchStatus).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('ignores late status and stop failures from the previous server', async () => {
+    const stop = deferred<OperationResponse>();
+    const status = deferred<SearchStatus[]>();
+    const adapters = makeAdapters({
+      stopSearch: vi.fn().mockReturnValue(stop.promise),
+      getSearchStatus: vi.fn().mockReturnValue(status.promise),
+    });
+    const { result, rerender } = renderSearch(adapters);
+    await act(() => result.current.startSearch('ubuntu'));
+    act(() => { void result.current.stopSearch(); });
+    rerender({ scope: { ...SCOPE, serverId: 'srv2' }, adapters });
+    await act(async () => {
+      stop.reject(new Error('offline'));
+      status.resolve(running);
+    });
+    expect(result.current.searchError).toBeNull();
+    expect(adapters.getSearchResults).not.toHaveBeenCalled();
+  });
+});
 
 // ─── Typed status consumption ────────────────────────────────────────────────
 
@@ -204,20 +379,7 @@ describe('useSearchController — typed status consumption (T141.4)', () => {
 
 describe('useSearchController — typed result consumption (T141.4)', () => {
   it('surfaces typed `results` and `total` directly without per-row parsing', async () => {
-    const typedResults: SearchResults = {
-      results: [
-        {
-          descrLink: 'https://example.com/desc/1',
-          fileName: 'ubuntu.iso',
-          fileSize: 5_000_000_000,
-          fileUrl: 'https://example.com/t/1',
-          nbLeechers: 4,
-          nbSeeders: 12,
-          siteUrl: 'https://example.com',
-        } satisfies SearchResult,
-      ],
-      total: 42,
-    };
+    const typedResults: SearchResults = { results: [RESULT], total: 42 };
     const getSearchStatus = vi
       .fn()
       .mockResolvedValue([{ id: 1, status: 'Running', total: 42 }] satisfies SearchStatus[]);
