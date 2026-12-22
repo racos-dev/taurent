@@ -18,7 +18,7 @@
 
 import { useState, useCallback, useRef } from 'react';
 import { validateMagnetLink } from '@taurent/shared/schemas/addTorrent';
-import { formatUserMessageForContext } from '@taurent/shared/utils/error';
+import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
 // ─── Local type alias (same as AddTorrentFileItem in web-ui) ─────────────────
 export interface AddTorrentFileItem {
@@ -31,7 +31,12 @@ export interface AddTorrentScreenControllerOptions {
   /** Add torrent by URL */
   addByUrl: (url: string, options?: AddTorrentOptionsInput) => Promise<unknown>;
   /** Add torrent by file paths */
-  addByFiles: (files: string[], options?: AddTorrentOptionsInput) => Promise<unknown>;
+  addByFiles: (
+    files: string[],
+    options?: AddTorrentOptionsInput & { deleteSourceFilesAfterAdd?: boolean },
+  ) => Promise<unknown>;
+  /** Forwarded with file submissions only; native code owns the deletion. */
+  deleteSourceFilesAfterAdd?: boolean;
   /** Current input mode */
   mode: 'magnet' | 'file';
   /** Called on successful submit */
@@ -44,17 +49,9 @@ export interface AddTorrentScreenControllerOptions {
    * Mobile should pass undefined (default behavior uses `mode` prop).
    */
   desktopUnifiedMode?: boolean;
-  formatError?: (error: unknown) => string;
-  validationMessages?: Record<AddTorrentValidationError, string>;
 }
 
-export type AddTorrentValidationError = 'magnetRequired' | 'invalidMagnet' | 'fileRequired';
-
-const DEFAULT_VALIDATION_MESSAGES: Record<AddTorrentValidationError, string> = {
-  magnetRequired: 'Please enter a URL or magnet link',
-  invalidMagnet: 'Invalid URL or magnet format',
-  fileRequired: 'Please select at least one torrent file',
-};
+type AddTorrentValidationError = 'magnetRequired' | 'invalidMagnet' | 'fileRequired';
 
 export interface AddTorrentOptionsInput {
   savepath?: string;
@@ -142,13 +139,15 @@ export interface AddTorrentScreenControllerResult {
 export function useAddTorrentScreenController({
   addByUrl,
   addByFiles,
+  deleteSourceFilesAfterAdd,
   mode,
   onSubmitSuccess,
   onSubmitError,
   desktopUnifiedMode = false,
-  formatError = (error) => formatUserMessageForContext(error, 'add-torrent'),
-  validationMessages = DEFAULT_VALIDATION_MESSAGES,
 }: AddTorrentScreenControllerOptions): AddTorrentScreenControllerResult {
+  const { t } = useTaurentTranslation('torrents');
+  const formatError = useLocalizedErrorFormatter();
+
   // ─── Form fields ─────────────────────────────────────────
   const [magnetUri, setMagnetUri] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
@@ -203,8 +202,8 @@ export function useAddTorrentScreenController({
     setRawError(null);
   }, []);
   const error = validationError
-    ? validationMessages[validationError]
-    : rawError === null ? manualError : formatError(rawError);
+    ? t(`addForm.${validationError}`)
+    : rawError === null ? manualError : formatError(rawError, 'add-torrent');
 
   // ─── File items (derived for body consumption) ───────────
   const fileItems: AddTorrentFileItem[] = selectedFiles.map((file, i) => ({
@@ -292,18 +291,18 @@ export function useAddTorrentScreenController({
       if (submitSource === 'magnet') {
         await addByUrl(magnetUri, options);
       } else {
-        await addByFiles(selectedFiles, options);
+        await addByFiles(selectedFiles, { ...options, deleteSourceFilesAfterAdd });
       }
       onSubmitSuccess();
     } catch (err) {
-      const message = formatError(err);
+      const message = formatError(err, 'add-torrent');
       setRawError(err);
       onSubmitError(message);
     } finally {
       submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
-  }, [desktopUnifiedMode, resolveSubmitSource, mode, magnetUri, selectedFiles, addByUrl, addByFiles, buildOptions, onSubmitSuccess, onSubmitError, clearError, formatError]);
+  }, [desktopUnifiedMode, resolveSubmitSource, mode, magnetUri, selectedFiles, addByUrl, addByFiles, deleteSourceFilesAfterAdd, buildOptions, onSubmitSuccess, onSubmitError, clearError, formatError]);
 
   return {
     magnetUri,

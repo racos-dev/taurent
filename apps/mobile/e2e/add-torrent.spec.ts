@@ -111,6 +111,21 @@ test.describe('mobile add torrent flows', () => {
     await expect(cleanupToggle).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('cancels without adding', async ({ page }) => {
+    await gotoMobile(page, {
+      path: '/add-torrent',
+      appScenario: 'connected',
+      scenario: 'empty',
+    });
+
+    await page.getByPlaceholder('magnet:?xt=urn:btih:...').fill('magnet:?xt=urn:btih:abc');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await expect(page).toHaveURL('about:blank');
+    const calls = await readRecordedCalls(page);
+    expect(calls.some((call) => call.name === 'torrents.addTorrent')).toBe(false);
+  });
+
   test('validates invalid magnet input', async ({ page }) => {
     await gotoMobile(page, {
       path: '/add-torrent',
