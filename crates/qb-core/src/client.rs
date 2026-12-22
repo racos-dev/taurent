@@ -498,6 +498,48 @@ pub async fn qb_get(
     parse_response(response).await
 }
 
+/// The caller bounds the wait for headers and each chunk independently.
+/// Never return arbitrary server error bodies to the renderer.
+pub async fn qb_download_file(
+    client: &Client,
+    base_url: &str,
+    cookie: &str,
+    hash: &str,
+    index: u32,
+) -> Result<reqwest::Response, &'static str> {
+    let url = format!(
+        "{}/api/v2/torrents/downloadFile",
+        normalize_server_url(base_url, "https://")
+    );
+    let mut response = qb_authenticated_request(client, Method::GET, url, base_url, cookie)
+        .map_err(|_| "download_failed")?
+        .query(&[("hash", hash), ("file", &index.to_string())])
+        // Override the session client's total timeout for large files.
+        .timeout(std::time::Duration::MAX)
+        .send()
+        .await
+        .map_err(|_| "download_failed")?;
+    match response.status() {
+        StatusCode::OK => Ok(response),
+        StatusCode::NOT_FOUND => Err("torrent_not_found"),
+        StatusCode::CONFLICT => {
+            let mut reason = Vec::new();
+            while let Some(chunk) = response.chunk().await.map_err(|_| "download_failed")? {
+                if reason.len() + chunk.len() > 256 {
+                    return Err("download_failed");
+                }
+                reason.extend_from_slice(&chunk);
+            }
+            Err(match reason.trim_ascii() {
+                b"Torrent metadata not available" => "metadata_unavailable",
+                b"File not fully downloaded" => "file_incomplete",
+                _ => "file_unavailable",
+            })
+        }
+        _ => Err("download_failed"),
+    }
+}
+
 /// Free bytes on the server volume holding `path`. `None` means qBittorrent
 /// could not determine it (it answers -1), which is not the same as a full disk.
 pub async fn qb_get_free_space_at_path(

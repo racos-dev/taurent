@@ -1518,6 +1518,15 @@ describe('bridge contract coverage', () => {
     ]);
   });
 
+  it('only desktop saves file bytes with the original index and session, without a destination path', async () => {
+    const { transport, invoke } = createMockTransport();
+    invoke.mockResolvedValue(false);
+    const download = { hash: 'abc', index: 7, name: 'file.bin', size: 12, serverId: 'a', sessionGeneration: 3, downloadId: 'id' };
+    expect(await createDesktopBridge(transport).torrents.saveFile(download)).toBe(false);
+    expect(invoke).toHaveBeenCalledWith('save_torrent_file', { download });
+    expect(createMobileTauriBridge(transport).torrents).not.toHaveProperty('saveFile');
+  });
+
   it('only desktop passes the RSS file action and original session to the native picker', async () => {
     const { transport, invoke } = createMockTransport();
     invoke.mockResolvedValue(null);

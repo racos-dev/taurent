@@ -7,7 +7,9 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { emit } from '@tauri-apps/api/event';
-import { File, FolderOpen } from '@taurent/shared';
+import { Download, File, FolderOpen } from '@taurent/shared';
+import { getErrorMessage } from '@taurent/shared/utils/error';
+import { useQBClient } from '../../connection';
 import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 import { ContextMenu, TorrentDetailsFilesSection } from '@taurent/web-ui';
@@ -17,6 +19,7 @@ import { buildServerFolderRowPath, buildServerTargetPath, dirname } from '../../
 import { openSettingsWindow } from '../../windows/settings/settingsWindow';
 
 interface FileContextMenuState {
+  index: number;
   x: number;
   y: number;
   serverFolderPath: string;
@@ -83,6 +86,7 @@ async function resolveAndRevealItem(serverPath: string): Promise<void> {
  * - Context menu for folder rows with "Open Folder" and "Show in Folder"
  */
 interface DesktopTorrentDetailsFilesSectionProps extends TorrentDetailsFilesSectionProps {
+  hash: string;
   /** The torrent's server-side content path — the actual downloaded content root. */
   contentPath: string;
   /**
@@ -97,7 +101,9 @@ export function DesktopTorrentDetailsFilesSection(
 ) {
   const { t } = useTaurentTranslation('torrents');
   const formatError = useLocalizedErrorFormatter();
-  const { contentPath, totalFileCount, ...restProps } = props;
+  const { t: tCommon } = useTaurentTranslation('common');
+  const { serverId, sessionGeneration, capabilities } = useQBClient();
+  const { hash, contentPath, totalFileCount, ...restProps } = props;
   const [fileContextMenu, setFileContextMenu] = useState<FileContextMenuState | null>(null);
   const [folderContextMenu, setFolderContextMenu] = useState<FolderContextMenuState | null>(null);
 
@@ -122,7 +128,7 @@ export function DesktopTorrentDetailsFilesSection(
       event.stopPropagation();
       const serverFolderPath = buildServerFolderPath(contentPath, row.path, isSingleFile);
       const serverFilePath = buildServerTargetPath(contentPath, row.path, isSingleFile);
-      setFileContextMenu({ x: event.clientX, y: event.clientY, serverFolderPath, serverFilePath });
+      setFileContextMenu({ index: row.file.index, x: event.clientX, y: event.clientY, serverFolderPath, serverFilePath });
     },
     [contentPath, isSingleFile]
   );
@@ -157,6 +163,42 @@ export function DesktopTorrentDetailsFilesSection(
     [contentPath, isSingleFile]
   );
 
+  const selectedFile = fileContextMenu && props.files?.find(file => file.index === fileContextMenu.index);
+
+  async function saveFile() {
+    if (!serverId || selectedFile?.progress !== 1) return;
+    closeFileContextMenu();
+    const downloadId = crypto.randomUUID();
+    const name = selectedFile.name.split(/[\\/]/).pop() ?? '';
+    const id = toast.loading(t('details.panel.savingFile', { name }), {
+      dismissible: false,
+      action: {
+        label: tCommon('actions.cancel'),
+        onClick: (event) => {
+          event.preventDefault();
+          void emit(`cancel-download-${downloadId}`).catch(() => toast.error(t('details.panel.cancelFailed')));
+        },
+      },
+    });
+    try {
+      const saved = await BridgeAdapter.torrents.saveFile({
+        hash, index: selectedFile.index, size: selectedFile.size, name, serverId, sessionGeneration, downloadId,
+      });
+      if (saved) toast.success(t('details.panel.fileSaved'));
+    } catch (error) {
+      const code = getErrorMessage(error);
+      if (code === 'torrent_not_found') toast.error(t('details.panel.torrentMissing'));
+      else if (code === 'metadata_unavailable') toast.error(t('details.panel.metadataMissing'));
+      else if (code === 'file_incomplete') toast.error(t('details.panel.fileIncomplete'));
+      else if (code === 'file_unavailable') toast.error(t('details.panel.fileUnavailable'));
+      else if (code === 'stale_session_generation') toast.error(t('details.panel.sessionChanged'));
+      else if (code === 'file_write_failed') toast.error(t('details.panel.writeFailed'));
+      else toast.error(t('details.panel.downloadFailed'));
+    } finally {
+      toast.dismiss(id);
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col relative">
       <TorrentDetailsFilesSection
@@ -189,6 +231,14 @@ export function DesktopTorrentDetailsFilesSection(
                 }
               },
             },
+            ...(capabilities.supportsFileDownload ? [{
+              kind: 'item' as const,
+              id: 'save-file',
+              label: t('details.panel.saveAs'),
+              icon: Download,
+              disabled: !serverId || selectedFile?.progress !== 1,
+              onClick: saveFile,
+            }] : []),
             {
               kind: 'item',
               id: 'show-in-folder',

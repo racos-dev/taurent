@@ -663,6 +663,7 @@ pub fn run() {
             torrents::get_torrent_list,
             torrents::get_torrent_properties,
             torrents::get_torrent_trackers,
+            qb_tauri::commands::download::save_torrent_file,
             torrents::get_torrent_files,
             torrents::add_torrent_options,
             torrents::pause_torrents,
@@ -1000,6 +1001,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                qb_tauri::commands::download::DOWNLOADS.cleanup_on_exit();
+            }
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
                 let state = app.state::<TrayState>();
                 if state.explicit_quit_requested.swap(false, Ordering::SeqCst) {
