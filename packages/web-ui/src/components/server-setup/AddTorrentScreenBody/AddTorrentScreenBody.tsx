@@ -88,11 +88,12 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
     const commitOnEnter = (event: React.KeyboardEvent) => {
       if (event.key === 'Enter') onSavePathCommit();
     };
-    const freeSpaceStatus = freeSpace === undefined ? null : (
-      <p role="status" className="mt-1 text-xs text-text-secondary">
-        {freeSpace === null
-          ? t('addForm.freeSpaceUnavailable')
-          : t('statusBar.freeSpace', { value: format.formatBytes(freeSpace) })}
+    // Always rendered: inserting it on the blur's answer would move the control being clicked.
+    const freeSpaceStatus = (
+      <p role="status" className="mt-1 min-h-4 text-xs text-text-secondary">
+        {freeSpace === null && t('addForm.freeSpaceUnavailable')}
+        {typeof freeSpace === 'number' &&
+          t('statusBar.freeSpace', { value: format.formatBytes(freeSpace) })}
       </p>
     );
 

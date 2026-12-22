@@ -125,6 +125,17 @@ test.describe('desktop add torrent flows', () => {
     expect(await lookups()).toEqual(['/data', '/full', '/unknown']);
   });
 
+  test('keeps a click in progress when free space arrives', async ({ page }) => {
+    await gotoDesktop(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
+    const start = page.getByRole('checkbox', { name: 'Start torrent' });
+    await page.getByPlaceholder('Default download path').fill('/data');
+    await start.hover();
+    await page.mouse.down();
+    await expect(page.getByText('Free Space: 500.00 GB')).toBeVisible();
+    await page.mouse.up();
+    await expect(start).not.toBeChecked();
+  });
+
   test('can add when the free space lookup fails', async ({ page }) => {
     await gotoDesktop(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
     await failNextMutation(page, 'application.getFreeSpaceAtPath', 'offline');
