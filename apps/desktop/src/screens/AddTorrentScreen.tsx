@@ -8,7 +8,7 @@ import { useAddTorrentScreenController } from '@taurent/web-core';
 import { useQBClient } from '../connection';
 import { closeAuxWindow } from '../windows/auxWindowManager';
 import { pickTorrentFiles, storage } from '../platform';
-import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
+import { useLocalizedErrorFormatter } from '@taurent/shared/i18n';
 
 type AddTorrentMode = 'magnet' | 'file';
 
@@ -17,7 +17,6 @@ interface AddTorrentScreenProps {
 }
 
 export function AddTorrentScreen({ variant = 'main' }: AddTorrentScreenProps) {
-  const { t } = useTaurentTranslation('torrents');
   const formatError = useLocalizedErrorFormatter();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -58,28 +57,15 @@ export function AddTorrentScreen({ variant = 'main' }: AddTorrentScreenProps) {
 
   // Controller owns form state and submit orchestration.
   // desktopUnifiedMode=true makes the controller submit from lastUsedSource.
-  const addByFilesWithLocalCleanup = useCallback(
-    (files: string[], options?: Parameters<typeof addByFiles>[1]) => addByFiles(files, {
-      ...options,
-      deleteSourceFilesAfterAdd: deleteAddedTorrentFiles,
-    }),
-    [addByFiles, deleteAddedTorrentFiles],
-  );
-
   const controller = useAddTorrentScreenController({
     addByUrl,
-    addByFiles: addByFilesWithLocalCleanup,
+    addByFiles,
+    deleteSourceFilesAfterAdd: deleteAddedTorrentFiles,
     mode,
     desktopUnifiedMode: true,
     onSubmitSuccess: handleSuccess,
     onSubmitError: () => {
       // Error is surfaced via controller.error
-    },
-    formatError: (error) => formatError(error, 'add-torrent'),
-    validationMessages: {
-      magnetRequired: t('addForm.magnetRequired'),
-      invalidMagnet: t('addForm.invalidMagnet'),
-      fileRequired: t('addForm.fileRequired'),
     },
   });
 

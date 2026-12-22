@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { pickTorrentFiles, storage } from '../platform';
 import { useCategories } from '../hooks/useCategories';
@@ -29,29 +29,16 @@ export function AddTorrentScreen() {
     setDeleteAddedTorrentFiles,
   } = useDeleteAddedTorrentFilesPreference(storage);
 
-  const addByFilesWithLocalCleanup = useCallback(
-    (files: string[], options?: Parameters<typeof addByFiles>[1]) => addByFiles(files, {
-      ...options,
-      deleteSourceFilesAfterAdd: deleteAddedTorrentFiles,
-    }),
-    [addByFiles, deleteAddedTorrentFiles],
-  );
-
   // Controller owns form state and submit orchestration.
   // Mobile provides string paths since pickTorrentFiles returns string paths.
   const controller = useAddTorrentScreenController({
     addByUrl,
-    addByFiles: addByFilesWithLocalCleanup,
+    addByFiles,
+    deleteSourceFilesAfterAdd: deleteAddedTorrentFiles,
     mode,
     onSubmitSuccess: () => navigate(-1),
     onSubmitError: () => {
       // Error surfaced via controller.error
-    },
-    formatError: (error) => formatError(error, 'add-torrent'),
-    validationMessages: {
-      magnetRequired: t('addForm.magnetRequired'),
-      invalidMagnet: t('addForm.invalidMagnet'),
-      fileRequired: t('addForm.fileRequired'),
     },
   });
 

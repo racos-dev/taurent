@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { initializeLocalization } from '@taurent/shared/i18n';
 import { useAddTorrentScreenController } from '../useAddTorrentScreenController';
+
+beforeAll(async () => {
+  await initializeLocalization();
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -412,5 +417,38 @@ describe('failed submit — state preservation', () => {
     expect(result.current.error).toBe('Could not add the torrent. Try again.');
     act(() => result.current.clearError());
     expect(result.current.error).toBeNull();
+  });
+});
+
+// ─── Source-file cleanup option ──────────────────────────────────────────────
+
+describe('deleteSourceFilesAfterAdd', () => {
+  it.each([true, false])('forwards %s with file submissions', async (deleteSourceFilesAfterAdd) => {
+    const { result, addByFiles } = renderController({ mode: 'file', deleteSourceFilesAfterAdd });
+    act(() => result.current.setSelectedFiles(['/path/to/file.torrent']));
+    await act(async () => { await result.current.handleSubmit(); });
+    expect(addByFiles).toHaveBeenCalledWith(
+      ['/path/to/file.torrent'],
+      expect.objectContaining({ deleteSourceFilesAfterAdd }),
+    );
+  });
+
+  it('is not sent with magnet submissions', async () => {
+    const { result, addByUrl } = renderController({ mode: 'magnet', deleteSourceFilesAfterAdd: true });
+    act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
+    await act(async () => { await result.current.handleSubmit(); });
+    expect(addByUrl.mock.calls[0][1]).not.toHaveProperty('deleteSourceFilesAfterAdd');
+  });
+
+  it('does not report success when a file submission is rejected', async () => {
+    const { result, addByFiles, onSubmitSuccess, onSubmitError } = renderController({
+      mode: 'file',
+      deleteSourceFilesAfterAdd: true,
+    });
+    addByFiles.mockRejectedValueOnce(new Error('server error'));
+    act(() => result.current.setSelectedFiles(['/path/to/file.torrent']));
+    await act(async () => { await result.current.handleSubmit(); });
+    expect(onSubmitSuccess).not.toHaveBeenCalled();
+    expect(onSubmitError).toHaveBeenCalledWith('Could not add the torrent. Try again.');
   });
 });
