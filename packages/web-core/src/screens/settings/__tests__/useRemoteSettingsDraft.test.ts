@@ -79,6 +79,21 @@ describe('useRemoteSettingsDraft', () => {
     expect(result.current.isDirty).toBe(true);
   });
 
+  it('applies an update that arrived during a save once it settles', async () => {
+    const { result, rerender, initialProps, setPreferences, editPort } = renderDraft();
+    let finish!: () => void;
+    setPreferences.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+    editPort(2000);
+    let save!: Promise<boolean>;
+    act(() => { save = result.current.save(); });
+    // Same reference during and after the save, as when the post-save refetch is equal.
+    const fresh = { ...preferences, listen_port: 2000, dl_limit: 99 };
+    rerender({ ...initialProps, preferences: fresh });
+    await act(async () => { finish(); expect(await save).toBe(true); });
+    expect(result.current.effectivePreferences).toMatchObject({ listen_port: 2000, dl_limit: 99 });
+    expect(result.current.isDirty).toBe(false);
+  });
+
   it.each(['success', 'failure'])('ignores stale %s after switching away and back', async (outcome) => {
     const { result, rerender, initialProps, setPreferences, editPort } = renderDraft();
     if (outcome === 'failure') setPreferences.mockRejectedValueOnce(new Error('Old failure'));

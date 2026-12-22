@@ -72,7 +72,7 @@ export function useRemoteSettingsDraft({
       }
       return { baselineValues: snapshots, stagedValues: staged };
     });
-  }, [preferences, sectionKeys, serverId, sessionGeneration]);
+  }, [preferences, sectionKeys, serverId, sessionGeneration, isSaving]);
 
   const setFieldValue = useCallback((section: RemoteSettingsSectionKey, key: string, value: unknown) => {
     if (pending.current) pending.current.edited = true;

@@ -45,23 +45,6 @@ export function toWireNumberValue(
 }
 
 /**
- * Check if two section snapshots differ.
- *
- * Returns false if either argument is undefined/null (handles the initial
- * uninitialized state where no baseline has been loaded yet).
- */
-export function isSectionDirty(
-  staged: Record<string, unknown> | undefined,
-  baseline: Record<string, unknown> | undefined,
-): boolean {
-  if (!staged || !baseline) return false;
-  for (const key of Object.keys(baseline)) {
-    if (staged[key] !== baseline[key]) return true;
-  }
-  return false;
-}
-
-/**
  * Get list of changed field keys in a section.
  *
  * Returns an empty array if either argument is undefined/null (handles the

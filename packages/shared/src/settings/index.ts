@@ -10,7 +10,6 @@ export {
 } from './remoteSettingsSections';
 
 export {
-  isSectionDirty,
   getDirtyFieldKeys,
   toUiNumberValue,
   toWireNumberValue,
