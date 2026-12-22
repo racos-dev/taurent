@@ -1565,6 +1565,7 @@ describe('bridge contract coverage', () => {
     await q.setRssFeedUrl('p', 'u2');
     await q.removeRssItem('p');
     await q.renameRssRule('a', 'b');
+    await q.cloneRssRule('b', 'c');
     await q.removeRssRule('a');
     await q.startSearch('q', 'all', 'movies');
     await q.stopSearch(1);
@@ -1584,6 +1585,7 @@ describe('bridge contract coverage', () => {
       ['set_rss_feed_url', { path: 'p', url: 'u2' }],
       ['remove_rss_item', { path: 'p' }],
       ['rename_rss_rule', { ruleName: 'a', newRuleName: 'b' }],
+      ['clone_rss_rule', { sourceName: 'b', cloneName: 'c' }],
       ['remove_rss_rule', { ruleName: 'a' }],
       ['start_search', { query: 'q', plugins: 'all', category: 'movies' }],
       ['stop_search', { id: 1 }],

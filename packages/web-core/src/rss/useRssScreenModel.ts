@@ -17,6 +17,7 @@
  *       removeItem: ({ path }) => bridge.qBClient.removeRssItem(path),
  *       setRule: ({ ruleName, rule }) => bridge.qBClient.setRssRule(ruleName, rule),
  *       renameRule: ({ ruleName, newRuleName }) => bridge.qBClient.renameRssRule(ruleName, newRuleName),
+ *       cloneRule: ({ sourceName, cloneName }) => bridge.qBClient.cloneRssRule(sourceName, cloneName),
  *       removeRule: ({ ruleName }) => bridge.qBClient.removeRssRule(ruleName),
  *     },
  *   });
@@ -31,6 +32,8 @@ import {
   useRemoveRssItem,
   useSetRssRule,
   useRenameRssRule,
+  useCloneRssRule,
+  type CloneRssRuleVariables,
   useRemoveRssRule,
 } from '../hooks/useRssMutations';
 import type { RssItem, RssRule, RssRuleInput } from '@taurent/bridge';
@@ -81,6 +84,7 @@ export interface UseRssScreenMutations {
   removeItem: (variables: { path: string }) => Promise<unknown>;
   setRule: (variables: { ruleName: string; rule: RssRuleInput }) => Promise<unknown>;
   renameRule: (variables: { ruleName: string; newRuleName: string }) => Promise<unknown>;
+  cloneRule: (variables: CloneRssRuleVariables) => Promise<unknown>;
   removeRule: (variables: { ruleName: string }) => Promise<unknown>;
 }
 
@@ -107,6 +111,7 @@ export interface UseRssScreenModelOptions {
 }
 
 export interface UseRssScreenModelResult {
+  sessionGeneration: number;
   // Data from controller
   rssItems: UseRssControllerResult['rssItems'];
   rssRules: UseRssControllerResult['rssRules'];
@@ -135,9 +140,11 @@ export interface UseRssScreenModelResult {
   // Rule mutations
   onSetRule: (ruleName: string, form: RssRuleFormValues) => Promise<void>;
   onRenameRule: (ruleName: string, newRuleName: string) => Promise<void>;
+  onCloneRule?: (sourceName: string, cloneName: string) => Promise<void>;
   onRemoveRule: (ruleName: string) => void;
   isSettingRule: boolean;
   isRenamingRule: boolean;
+  isCloningRule: boolean;
   isRemovingRule: boolean;
 }
 
@@ -182,6 +189,11 @@ export function useRssScreenModel({
     mutationFn: mutations.renameRule,
   });
 
+  const cloneRuleMutation = useCloneRssRule({
+    scope,
+    mutationFn: mutations.cloneRule,
+  });
+
   const removeRuleMutation = useRemoveRssRule({
     scope,
     mutationFn: mutations.removeRule,
@@ -205,6 +217,7 @@ export function useRssScreenModel({
     removeItemMutation.error ??
     setRuleMutation.error ??
     renameRuleMutation.error ??
+    cloneRuleMutation.error ??
     removeRuleMutation.error;
   const rawError =
     controller.error ??
@@ -216,6 +229,7 @@ export function useRssScreenModel({
   const error = rawError ? new Error(formatUserMessageForContext(rawError, 'rss')) : null;
 
   return {
+    sessionGeneration: scope.sessionGeneration,
     rssItems: controller.rssItems,
     rssRules: controller.rssRules,
     rssRuleNames: controller.rssRuleNames,
@@ -247,9 +261,15 @@ export function useRssScreenModel({
     onRenameRule: async (ruleName, newRuleName) => {
       await renameRuleMutation.mutateAsync({ ruleName, newRuleName });
     },
+    onCloneRule: isSupported && capabilities.supportsRssClone
+      ? async (sourceName, cloneName) => {
+          await cloneRuleMutation.mutateAsync({ sourceName, cloneName });
+        }
+      : undefined,
     onRemoveRule: (ruleName) => removeRuleMutation.mutate({ ruleName }),
     isSettingRule: setRuleMutation.isPending,
     isRenamingRule: renameRuleMutation.isPending,
+    isCloningRule: cloneRuleMutation.isPending,
     isRemovingRule: removeRuleMutation.isPending,
   };
 }

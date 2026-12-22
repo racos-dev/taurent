@@ -349,7 +349,7 @@ test('generateAppCapabilitiesTs emits camelCase interface, defaults, mapping, an
   assert.match(output, /export const CAPABILITY_ADDED_IN: Record<CapabilityName, string>/);
   assert.match(output, /supportsApiKeyAuth: "v5\.2\.0",/);
   assert.match(output, /supportsRss: "v4\.1\.0",/);
-  assert.match(output, /supportsRssClone: "unreleased",/);
+  assert.match(output, /supportsRssClone: "v5\.3\.0",/);
   assert.match(output, /supportsPauseResume: "v4\.1\.0",/);
   assert.match(output, /export const CAPABILITY_REMOVED_IN: Partial<Record<CapabilityName, string>>/);
   assert.match(output, /supportsPauseResume: "v5\.0\.0",/);
@@ -366,6 +366,7 @@ test('buildAddedInMap returns correct app versions for known capabilities', () =
   assert.equal(map.supports_api_key_auth, 'v5.2.0');
   assert.equal(map.supports_basic_auth, 'v5.2.0');
   assert.equal(map.supports_piece_availability, 'v5.2.0');
+  assert.equal(map.supports_rss_clone, 'v5.3.0');
 
   // Capability declared under [app_versions] — uses the section key.
   assert.equal(map.supports_pause_resume, 'v4.1.0');
@@ -375,8 +376,6 @@ test('buildAddedInMap marks unreleased caps as "unreleased"', () => {
   const tomlData = parseToml(realTomlPath);
   const map = buildAddedInMap(tomlData);
 
-  // Three caps marked app_version = "unreleased" in [versions].
-  assert.equal(map.supports_rss_clone, 'unreleased');
   assert.equal(map.supports_speed_limits_api, 'unreleased');
   assert.equal(map.supports_file_download, 'unreleased');
 });

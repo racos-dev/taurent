@@ -156,6 +156,7 @@ pub fn run() {
             qb_app::remove_rss_item,
             qb_app::set_rss_rule,
             qb_app::rename_rss_rule,
+            qb_app::clone_rss_rule,
             qb_app::remove_rss_rule,
             preferences::get_default_save_path,
             preferences::shutdown_server,

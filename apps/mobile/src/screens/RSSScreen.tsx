@@ -33,30 +33,7 @@ export function RSSScreen() {
 
       {/* Shared body */}
       <main className="mx-auto w-full max-w-lg px-2 pb-[calc(2rem+var(--sab))]">
-        <RSSScreenBody
-          variant="mobile"
-          isSupported={model.isSupported}
-          isUnsupported={model.isUnsupported}
-          isCapabilityLoading={model.isCapabilityLoading}
-          rssItems={model.rssItems}
-          rssRules={model.rssRules}
-          rssRuleNames={model.rssRuleNames}
-          isLoading={model.isLoading}
-          error={model.error}
-          onRefetch={model.onRefetch}
-          onAddFeed={model.onAddFeed}
-          onEditFeedUrl={model.onEditFeedUrl}
-          onRemoveItem={model.onRemoveItem}
-          isAddingFeed={model.isAddingFeed}
-          isEditingFeedUrl={model.isEditingFeedUrl}
-          isRemovingItem={model.isRemovingItem}
-          onSetRule={model.onSetRule}
-          onRenameRule={model.onRenameRule}
-          onRemoveRule={model.onRemoveRule}
-          isSettingRule={model.isSettingRule}
-          isRenamingRule={model.isRenamingRule}
-          isRemovingRule={model.isRemovingRule}
-        />
+        <RSSScreenBody key={model.sessionGeneration} variant="mobile" {...model} />
       </main>
     </div>
   );

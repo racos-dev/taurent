@@ -1,6 +1,6 @@
 use qb_core::{
-    client as qb_client, client::normalize_server_url, parse_rss_items, parse_rss_rules,
-    BackendError, RssItemDto, RssRuleDto, SessionStatus,
+    client as qb_client, client::normalize_server_url, parse_rss_items, BackendError, RssItemDto,
+    RssRuleDto, SessionStatus,
 };
 
 use crate::session::SessionStateHandle;
@@ -13,6 +13,7 @@ pub struct SessionRequestContext {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub supports_pause_resume: bool,
+    pub supports_rss_clone: bool,
 }
 
 fn log_request_failure(
@@ -144,6 +145,7 @@ pub fn capture_request_context(
         session_generation: session.get_state().session_generation,
         server_id,
         supports_pause_resume: session.get_state().supports_pause_resume,
+        supports_rss_clone: session.get_state().capabilities.supports_rss_clone,
     })
 }
 
@@ -330,7 +332,6 @@ pub async fn qb_get_rss_items(request: &SessionRequestContext) -> Result<Vec<Rss
 pub async fn qb_get_rss_rules(request: &SessionRequestContext) -> Result<Vec<RssRuleDto>, String> {
     qb_client::qb_get_rss_rules(&request.client, &request.base_url, &request.session_cookie)
         .await
-        .and_then(|raw| parse_rss_rules(&raw))
         .map_err(|err| rss_failure(request, "GET", "/api/v2/rss/rules", err))
 }
 
@@ -415,6 +416,25 @@ pub async fn qb_rename_rss_rule(
     )
     .await
     .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/renameRule", err))
+}
+
+pub async fn qb_clone_rss_rule(
+    request: &SessionRequestContext,
+    source_name: &str,
+    clone_name: &str,
+) -> Result<(), String> {
+    if !request.supports_rss_clone {
+        return Err("This server does not support cloning RSS rules".into());
+    }
+    qb_client::qb_clone_rss_rule(
+        &request.client,
+        &request.base_url,
+        &request.session_cookie,
+        source_name,
+        clone_name,
+    )
+    .await
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/cloneRule", err))
 }
 
 /// Remove an RSS auto-download rule.

@@ -12,6 +12,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
+import { buildRSSRulesKey } from '../query/keys';
 import { invalidateRss } from '../query/invalidation';
 import type { RssRuleInput } from '@taurent/bridge';
 
@@ -167,6 +168,28 @@ export function useRenameRssRule({
       invalidateRss(queryClient, scope);
       onSuccess?.();
     },
+  });
+}
+
+export interface CloneRssRuleVariables {
+  sourceName: string;
+  cloneName: string;
+}
+
+export function useCloneRssRule({
+  scope,
+  mutationFn,
+  onSuccess,
+}: UseRssMutationOptions<CloneRssRuleVariables>) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: buildRSSRulesKey(scope.serverId, scope.sessionGeneration),
+    mutationFn,
+    // Verification can fail after the server has already created the rule.
+    retry: false,
+    onSuccess,
+    onSettled: () => invalidateRss(queryClient, scope),
   });
 }
 

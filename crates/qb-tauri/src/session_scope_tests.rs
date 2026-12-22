@@ -27,14 +27,20 @@ fn record(
     body: impl Into<String>,
     on_request: impl FnOnce() + Send + 'static,
 ) -> (String, Requests) {
-    let body = body.into();
+    record_responses(std::iter::repeat((status, body.into())), on_request)
+}
+
+fn record_responses(
+    responses: impl Iterator<Item = (u16, String)> + Send + 'static,
+    on_request: impl FnOnce() + Send + 'static,
+) -> (String, Requests) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let requests = Requests::default();
     let log = requests.clone();
     std::thread::spawn(move || {
         let mut on_request = Some(on_request);
-        for stream in listener.incoming() {
+        for ((status, body), stream) in responses.zip(listener.incoming()) {
             let mut reader = BufReader::new(stream.unwrap());
             let mut request_line = String::new();
             reader.read_line(&mut request_line).unwrap();
@@ -49,8 +55,14 @@ fn record(
                     length = value.trim().parse().unwrap();
                 }
             }
-            reader.read_exact(&mut vec![0; length]).unwrap();
-            log.lock().unwrap().push(request_line.trim().to_string());
+            let mut form = vec![0; length];
+            reader.read_exact(&mut form).unwrap();
+            let mut entry = request_line.trim().to_string();
+            if entry.starts_with("POST /api/v2/rss/cloneRule ") {
+                entry.push(' ');
+                entry.push_str(&String::from_utf8(form).unwrap());
+            }
+            log.lock().unwrap().push(entry);
             if let Some(action) = on_request.take() {
                 action();
             }
@@ -97,10 +109,16 @@ struct Sessions {
 
 /// Connected to server A; A's first response arrives after a switch to B.
 fn sessions(status: u16, body: &'static str) -> Sessions {
+    sessions_with_responses(std::iter::repeat((status, body.to_owned())))
+}
+
+fn sessions_with_responses(
+    responses: impl Iterator<Item = (u16, String)> + Send + 'static,
+) -> Sessions {
     let state = create_session_state();
     let (b_url, b) = record(200, "[]", || {});
     let switch = state.clone();
-    let (a_url, a) = record(status, body, move || {
+    let (a_url, a) = record_responses(responses, move || {
         connect(&switch, "b", &b_url);
     });
     connect(&state, "a", &a_url);
@@ -153,6 +171,79 @@ async fn multi_request_command_stays_on_the_captured_session() {
         *s.events.lock().unwrap(),
         [r#"{"session_generation":1,"server_id":"a","resource":"torrents"}"#]
     );
+}
+
+#[tokio::test]
+async fn clone_rss_rule_skips_unsupported_servers() {
+    let s = sessions(200, "{}");
+    s.state.lock().unwrap().set_resolved_capabilities(
+        "2.15.1".into(),
+        "v5.2.0".into(),
+        qb_core::capability::QbResolver::resolve("2.15.1", "v5.2.0"),
+    );
+    let request = capture_request_context(&s.state).unwrap();
+    let result = crate::client::qb_clone_rss_rule(&request, "Source", "Copy").await;
+    assert!(result.unwrap_err().contains("does not support"));
+    assert!(s.a.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn clone_rss_rule_checks_the_wire_result_on_the_captured_session() {
+    let before = r#"{"A & B":{"enabled":true,"extra":1},"Taken":{}}"#;
+    let after = r#"{"A & B":{"enabled":true,"extra":1},"C+D":{"enabled":false,"extra":1}}"#;
+    let requests = [
+        "GET /api/v2/rss/rules HTTP/1.1",
+        "POST /api/v2/rss/cloneRule HTTP/1.1 sourceName=A+%26+B&cloneName=C%2BD",
+        "GET /api/v2/rss/rules HTTP/1.1",
+    ];
+
+    for (source, name, status, rules, count, error) in [
+        (" ", "C+D", 200, before, 0, "blank"),
+        ("A & B", " ", 200, before, 0, "blank"),
+        ("A & B", " Taken ", 200, before, 1, "already exists"),
+        ("Missing", "C+D", 200, before, 1, "no longer exists"),
+        ("A & B", "C+D", 409, before, 2, "409"),
+        ("A & B", "C+D", 200, before, 3, "not found"),
+        ("A & B", " C+D ", 200, after, 3, ""),
+    ] {
+        let s = sessions_with_responses(
+            [
+                (200, before.into()),
+                (status, String::new()),
+                (200, rules.into()),
+            ]
+            .into_iter(),
+        );
+        s.state.lock().unwrap().set_resolved_capabilities(
+            "2.15.4".into(),
+            "v5.3.0".into(),
+            qb_core::capability::QbResolver::resolve("2.15.4", "v5.3.0"),
+        );
+        let result = crate::commands::app::clone_rss_rule(
+            s.app.state(),
+            s.app.handle().clone(),
+            source.into(),
+            name.into(),
+        )
+        .await;
+
+        assert_eq!(*s.a.lock().unwrap(), requests[..count]);
+        assert!(s.b.lock().unwrap().is_empty());
+        if error.is_empty() {
+            let response = result.unwrap();
+            assert_eq!(
+                (response.session_generation, response.server_id.as_deref()),
+                (1, Some("a"))
+            );
+            assert_eq!(
+                *s.events.lock().unwrap(),
+                [r#"{"session_generation":1,"server_id":"a","resource":"rss"}"#]
+            );
+        } else {
+            assert!(result.unwrap_err().contains(error));
+            assert!(s.events.lock().unwrap().is_empty());
+        }
+    }
 }
 
 #[tokio::test]
