@@ -31,60 +31,16 @@ fn parse_login_url(raw: &str) -> Result<(Url, bool), String> {
     let normalized = normalize_server_url(raw, "https://");
     Url::parse(&normalized)
         .map(|url| (url, scheme_was_missing))
-        .map_err(|err| format!("Invalid server URL '{}': {}", raw, err))
-}
-fn summarize_cookie(cookie: &str) -> String {
-    let suffix: String = cookie
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<String>()
-        .chars()
-        .rev()
-        .collect();
-    format!("<redacted:{} chars..{}>", cookie.chars().count(), suffix)
+        .map_err(|err| format!("Invalid server URL: {err}"))
 }
 
-fn probe_body_summary(data: &serde_json::Value) -> Option<String> {
-    match data {
-        serde_json::Value::Null => None,
-        serde_json::Value::String(text) => {
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                None
-            } else {
-                Some(trimmed.chars().take(120).collect())
-            }
-        }
-        other => {
-            let summary = other.to_string();
-            if summary.is_empty() {
-                None
-            } else {
-                Some(summary.chars().take(120).collect())
-            }
-        }
-    }
-}
-
-fn startup_probe_failure_message(status_code: u16, body_summary: Option<&str>) -> String {
-    let status_summary = if status_code == 403 {
-        "HTTP 403 Forbidden; qBittorrent rejected the session cookie or authenticated request headers after login"
-            .to_string()
+fn startup_probe_failure_message(status_code: u16) -> String {
+    let detail = if status_code == 403 {
+        " Forbidden; qBittorrent rejected the session cookie or authenticated request headers after login"
     } else {
-        format!("HTTP {}", status_code)
+        ""
     };
-
-    match body_summary {
-        Some(body) => format!(
-            "Login succeeded, but the first protected request {} failed with {} (body: {:?})",
-            STARTUP_PROBE_PATH, status_summary, body
-        ),
-        None => format!(
-            "Login succeeded, but the first protected request {} failed with {}",
-            STARTUP_PROBE_PATH, status_summary
-        ),
-    }
+    format!("Login succeeded, but the first protected request {STARTUP_PROBE_PATH} failed with HTTP {status_code}{detail}")
 }
 
 /// Fetch the qBittorrent *app* version string from the first protected request
@@ -102,13 +58,6 @@ async fn load_app_version(
     sid_cookie: &str,
     server_id: &str,
 ) -> Result<String, String> {
-    log::info!(
-        "Login succeeded for server_id={}; validating first protected request path={} with cookie={}",
-        server_id,
-        STARTUP_PROBE_PATH,
-        summarize_cookie(sid_cookie)
-    );
-
     let probe = qb_probe(client, base_url, sid_cookie, STARTUP_PROBE_PATH)
         .await
         .map_err(|error| {
@@ -119,27 +68,12 @@ async fn load_app_version(
         })?;
 
     if probe.status_code != 200 {
-        let body_summary = probe_body_summary(&probe.data);
-        let message = startup_probe_failure_message(probe.status_code, body_summary.as_deref());
-        log::error!(
-            "Startup protected request rejected: server_id={}, path={}, status={}, cookie={}, body={:?}",
-            server_id,
-            STARTUP_PROBE_PATH,
-            probe.status_code,
-            summarize_cookie(sid_cookie),
-            body_summary
-        );
+        let message = startup_probe_failure_message(probe.status_code);
+        log::error!("{message}: server_id={server_id}");
         return Err(message);
     }
 
-    let version = response_text(&probe.data).unwrap_or_default();
-    log::info!(
-        "Startup protected request succeeded: server_id={}, path={}, version={}",
-        server_id,
-        STARTUP_PROBE_PATH,
-        version
-    );
-    Ok(version)
+    Ok(response_text(&probe.data).unwrap_or_default())
 }
 
 /// Resolve the server's `webapiVersion` and the corresponding
@@ -178,32 +112,16 @@ async fn load_resolved_capabilities(
                 log::warn!("{message}: server_id={server_id}");
                 Err(message)
             } else {
-                log::info!(
-                    "Resolved capabilities for server_id={} from webapiVersion={}",
-                    server_id,
-                    version
-                );
                 let caps = QbResolver::resolve(&version, app_version);
                 Ok((version, caps))
             }
         }
         Ok(probe) => {
-            let body_summary = probe_body_summary(&probe.data);
-            let message = match body_summary.as_deref() {
-                Some(body) => format!(
-                    "Login succeeded, but capability hydration failed: {} returned HTTP {} (body: {:?})",
-                    WEBAPI_VERSION_PATH, probe.status_code, body
-                ),
-                None => format!(
-                    "Login succeeded, but capability hydration failed: {} returned HTTP {}",
-                    WEBAPI_VERSION_PATH, probe.status_code
-                ),
-            };
-            log::warn!(
-                "webapiVersion for server_id={} returned HTTP {}; failing capability hydration",
-                server_id,
+            let message = format!(
+                "Login succeeded, but capability hydration failed: {WEBAPI_VERSION_PATH} returned HTTP {}",
                 probe.status_code
             );
+            log::warn!("{message}: server_id={server_id}");
             Err(message)
         }
         Err(error) => {
@@ -211,11 +129,7 @@ async fn load_resolved_capabilities(
                 "Login succeeded, but capability hydration failed: {} request failed: {}",
                 WEBAPI_VERSION_PATH, error
             );
-            log::warn!(
-                "webapiVersion request for server_id={} failed ({}); failing capability hydration",
-                server_id,
-                error
-            );
+            log::warn!("{message}: server_id={server_id}");
             Err(message)
         }
     }
@@ -245,14 +159,9 @@ fn saved_identity<R: tauri::Runtime>(
     server_id: &str,
 ) -> Result<ServerIdentity, String> {
     let repo = repo.lock().unwrap();
-    let meta = repo_get_server_meta(&repo, server_id)
-        .ok_or_else(|| format!("Server '{}' not found in repository", server_id))?;
-    let creds = repo_get_server_credentials(app, &repo, server_id).ok_or_else(|| {
-        format!(
-            "Credentials are required for server '{}' but are not available. Please update server credentials.",
-            server_id
-        )
-    })?;
+    let meta = repo_get_server_meta(&repo, server_id).ok_or("Server not found in repository")?;
+    let creds = repo_get_server_credentials(app, &repo, server_id)
+        .ok_or("Credentials are unavailable. Please update server credentials.")?;
     Ok(ServerIdentity {
         id: meta.id,
         name: meta.name,
@@ -369,7 +278,7 @@ async fn run_connection<R: tauri::Runtime>(
             identity.allow_invalid_certs,
         )
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| format!("{error} (login)"))?;
         logged_in = true;
         let app_version = load_app_version(&client, &base_url, &cookie, &identity.id).await?;
         let resolved =
@@ -642,7 +551,7 @@ pub fn session_set_connecting(
     Ok(generation)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct SessionSnapshot {
     pub session_generation: u64,
     pub server_id: Option<String>,

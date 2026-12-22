@@ -16,7 +16,7 @@ pub enum SessionStatus {
 /// Identity of the server we are connected to.
 /// Stored internally in Rust; NOT exposed to the Tauri host.
 /// (Credentials live here only for reconnection convenience; they must never leak.)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ServerIdentity {
     pub id: String,
     pub name: String,
@@ -35,7 +35,7 @@ pub struct ServerIdentity {
 
 /// Public session state returned to Tauri host (renderer).
 /// Contains ONLY safe, non-sensitive fields.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct SessionState {
     pub server: Option<SafeServerSummary>,
     pub status: SessionStatus,
@@ -78,7 +78,7 @@ pub struct SessionState {
 }
 
 /// Password-free subset of `ServerIdentity`, safe to serialise for Tauri host.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct SafeServerSummary {
     pub id: String,
     pub name: String,
@@ -124,7 +124,7 @@ impl SessionState {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct SessionManager {
     /// Full internal state including credentials and session cookie.
     /// These fields must NEVER be directly serialised into `SessionState`.

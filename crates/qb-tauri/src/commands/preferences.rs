@@ -10,7 +10,7 @@ use tauri::State;
 // Shared DTOs
 // ============================================================================
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct PreferencesResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
@@ -43,13 +43,7 @@ pub async fn get_preferences(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let raw = qb_get(&request, "/api/v2/app/preferences")
-        .await
-        .map_err(|err| {
-            log::error!("get_preferences failed: {}", err);
-            err
-        })?;
-
+    let raw = qb_get(&request, "/api/v2/app/preferences").await?;
     let preferences = parse_preferences(&raw).map_err(|e| e.to_string())?;
 
     Ok(PreferencesResponse {
@@ -71,11 +65,11 @@ pub async fn set_preferences(
 
     // Validate the update payload through the typed DTO.
     let update: PreferencesUpdateDto = serde_json::value::from_value::<PreferencesUpdateDto>(prefs)
-        .map_err(|e| format!("invalid preferences payload: {}", e))?;
+        .map_err(|_| "Invalid preferences payload")?;
 
     // Serialize back to JSON (None fields are skipped)
-    let prefs_str = serde_json::to_string(&update)
-        .map_err(|e| format!("failed to serialize preferences update: {}", e))?;
+    let prefs_str =
+        serde_json::to_string(&update).map_err(|_| "Failed to serialize preferences update")?;
 
     let _ = qb_post(
         &request,

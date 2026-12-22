@@ -41,11 +41,8 @@ pub fn parse_categories(raw: &serde_json::Value) -> Result<Categories, BackendEr
 
     let mut cats = Categories::new();
     for (key, value) in obj {
-        let dto: CategoryDto = serde_json::value::from_value(value.clone()).map_err(|e| {
-            BackendError::invalid_response(format!(
-                "category '{}' has malformed structure: {}",
-                key, e
-            ))
+        let dto: CategoryDto = serde_json::value::from_value(value.clone()).map_err(|_| {
+            BackendError::invalid_response("category has missing or invalid fields")
         })?;
         cats.insert(key.clone(), dto);
     }
@@ -116,11 +113,8 @@ pub fn parse_torrent_properties(
             "torrent properties must be a JSON object",
         ));
     }
-    serde_json::value::from_value(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!(
-            "torrent properties have malformed structure: {}",
-            e
-        ))
+    serde_json::value::from_value(raw.clone()).map_err(|_| {
+        BackendError::invalid_response("torrent properties have missing or invalid fields")
     })
 }
 
@@ -158,10 +152,9 @@ pub fn parse_torrent_trackers(raw: &serde_json::Value) -> Result<Vec<TrackerDto>
 
     let mut trackers = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let dto: TrackerDto = serde_json::value::from_value(item.clone()).map_err(|e| {
+        let dto: TrackerDto = serde_json::value::from_value(item.clone()).map_err(|_| {
             BackendError::invalid_response(format!(
-                "torrent trackers[{}] has malformed structure: {}",
-                i, e
+                "torrent trackers[{i}] has missing or invalid fields"
             ))
         })?;
         trackers.push(dto);
@@ -207,10 +200,9 @@ pub fn parse_torrent_files(raw: &serde_json::Value) -> Result<Vec<TorrentFileDto
 
     let mut files = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let dto: TorrentFileDto = serde_json::value::from_value(item.clone()).map_err(|e| {
+        let dto: TorrentFileDto = serde_json::value::from_value(item.clone()).map_err(|_| {
             BackendError::invalid_response(format!(
-                "torrent files[{}] has malformed structure: {}",
-                i, e
+                "torrent files[{i}] has missing or invalid fields"
             ))
         })?;
         files.push(dto);
@@ -328,10 +320,9 @@ pub fn parse_torrent_list(raw: &serde_json::Value) -> Result<Vec<TorrentDto>, Ba
 
     let mut torrents = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let dto: TorrentDto = serde_json::value::from_value(item.clone()).map_err(|e| {
+        let dto: TorrentDto = serde_json::value::from_value(item.clone()).map_err(|_| {
             BackendError::invalid_response(format!(
-                "torrent list[{}] has malformed structure: {}",
-                i, e
+                "torrent list[{i}] has missing or invalid fields"
             ))
         })?;
         torrents.push(dto);
@@ -489,7 +480,7 @@ pub fn parse_sync_torrent_peers(raw: &serde_json::Value) -> Result<SyncTorrentPe
     }
 
     serde_json::value::from_value(raw.clone())
-        .map_err(|e| BackendError::parse(format!("sync_torrent_peers parse error: {}", e), None))
+        .map_err(|_| BackendError::parse("sync_torrent_peers has missing or invalid fields"))
 }
 
 // ============================================================================
@@ -516,11 +507,8 @@ pub fn parse_webseeds(raw: &serde_json::Value) -> Result<Vec<WebSeedDto>, Backen
 
     let mut seeds = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let dto: WebSeedDto = serde_json::value::from_value(item.clone()).map_err(|e| {
-            BackendError::invalid_response(format!(
-                "webseeds[{}] has malformed structure: {}",
-                i, e
-            ))
+        let dto: WebSeedDto = serde_json::value::from_value(item.clone()).map_err(|_| {
+            BackendError::invalid_response(format!("webseeds[{i}] has missing or invalid fields"))
         })?;
         seeds.push(dto);
     }
@@ -563,9 +551,8 @@ pub fn parse_transfer_info(raw: &serde_json::Value) -> Result<TransferInfoDto, B
             "transfer info must be a JSON object",
         ));
     }
-    serde_json::value::from_value(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!("transfer info has malformed structure: {}", e))
-    })
+    serde_json::value::from_value(raw.clone())
+        .map_err(|_| BackendError::invalid_response("transfer info has missing or invalid fields"))
 }
 
 // ============================================================================
@@ -601,9 +588,8 @@ pub fn parse_build_info(raw: &serde_json::Value) -> Result<BuildInfoDto, Backend
             "build info must be a JSON object",
         ));
     }
-    serde_json::value::from_value(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!("build info has malformed structure: {}", e))
-    })
+    serde_json::value::from_value(raw.clone())
+        .map_err(|_| BackendError::invalid_response("build info has missing or invalid fields"))
 }
 
 // ============================================================================
@@ -896,63 +882,18 @@ pub struct SearchPluginDto {
 /// for string values that don't parse as `i32`, or for numbers outside the
 /// `i32` range.
 pub fn parse_search_start_id(raw: &serde_json::Value) -> Result<i32, BackendError> {
-    match raw {
-        serde_json::Value::String(s) => s.parse::<i32>().map_err(|e| {
-            BackendError::invalid_response(format!(
-                "start_search returned an unparseable string '{}': {}",
-                s, e
-            ))
-        }),
-        serde_json::Value::Number(n) => {
-            let as_i64 = n.as_i64().ok_or_else(|| {
-                BackendError::invalid_response(format!(
-                    "start_search returned a non-integer number: {}",
-                    n
-                ))
-            })?;
-            i32::try_from(as_i64).map_err(|_| {
-                BackendError::invalid_response(format!(
-                    "start_search returned a number out of i32 range: {}",
-                    as_i64
-                ))
-            })
-        }
-        serde_json::Value::Object(obj) => {
-            let id_val = obj.get("id").ok_or_else(|| {
-                BackendError::invalid_response("start_search response missing 'id' field")
-            })?;
-            match id_val {
-                serde_json::Value::Number(n) => {
-                    let as_i64 = n.as_i64().ok_or_else(|| {
-                        BackendError::invalid_response(format!(
-                            "start_search 'id' is a non-integer number: {}",
-                            n
-                        ))
-                    })?;
-                    i32::try_from(as_i64).map_err(|_| {
-                        BackendError::invalid_response(format!(
-                            "start_search 'id' is out of i32 range: {}",
-                            as_i64
-                        ))
-                    })
-                }
-                serde_json::Value::String(s) => s.parse::<i32>().map_err(|e| {
-                    BackendError::invalid_response(format!(
-                        "start_search 'id' string '{}' is not a valid i32: {}",
-                        s, e
-                    ))
-                }),
-                _ => Err(BackendError::invalid_response(format!(
-                    "start_search 'id' field has unexpected JSON type: {}",
-                    id_val
-                ))),
-            }
-        }
-        _ => Err(BackendError::invalid_response(format!(
-            "start_search returned an unexpected JSON type: {}",
-            raw
-        ))),
+    let id = match raw {
+        serde_json::Value::Object(obj) => obj.get("id").ok_or_else(|| {
+            BackendError::invalid_response("start_search response missing 'id' field")
+        })?,
+        value => value,
+    };
+    match id {
+        serde_json::Value::String(s) => s.parse::<i32>().ok(),
+        serde_json::Value::Number(n) => n.as_i64().and_then(|n| i32::try_from(n).ok()),
+        _ => None,
     }
+    .ok_or_else(|| BackendError::invalid_response("start_search expected a 32-bit integer id"))
 }
 
 /// Parse the response of `GET /api/v2/search/status` into a list of statuses.
@@ -971,10 +912,9 @@ pub fn parse_search_statuses(
         let mut out = Vec::with_capacity(arr.len());
         for (i, item) in arr.iter().enumerate() {
             let dto: SearchStatusDto =
-                serde_json::value::from_value(item.clone()).map_err(|e| {
+                serde_json::value::from_value(item.clone()).map_err(|_| {
                     BackendError::invalid_response(format!(
-                        "search status[{}] has malformed structure: {}",
-                        i, e
+                        "search status[{i}] has missing or invalid fields"
                     ))
                 })?;
             out.push(dto);
@@ -982,8 +922,8 @@ pub fn parse_search_statuses(
         return Ok(out);
     }
     // Treat a single object as a one-element list.
-    let dto: SearchStatusDto = serde_json::value::from_value(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!("search status has malformed structure: {}", e))
+    let dto: SearchStatusDto = serde_json::value::from_value(raw.clone()).map_err(|_| {
+        BackendError::invalid_response("search status has missing or invalid fields")
     })?;
     Ok(vec![dto])
 }
@@ -996,8 +936,8 @@ pub fn parse_search_results(raw: &serde_json::Value) -> Result<SearchResultsDto,
             "search results must be a JSON object",
         ));
     }
-    serde_json::value::from_value::<SearchResultsDto>(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!("search results have malformed structure: {}", e))
+    serde_json::value::from_value::<SearchResultsDto>(raw.clone()).map_err(|_| {
+        BackendError::invalid_response("search results have missing or invalid fields")
     })
 }
 
@@ -1010,10 +950,9 @@ pub fn parse_search_plugins(raw: &serde_json::Value) -> Result<Vec<SearchPluginD
 
     let mut plugins = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let dto: SearchPluginDto = serde_json::value::from_value(item.clone()).map_err(|e| {
+        let dto: SearchPluginDto = serde_json::value::from_value(item.clone()).map_err(|_| {
             BackendError::invalid_response(format!(
-                "search plugin[{}] has malformed structure: {}",
-                i, e
+                "search plugin[{i}] has missing or invalid fields"
             ))
         })?;
         plugins.push(dto);
@@ -1694,7 +1633,7 @@ fn default_rss_rule() -> RssRuleDto {
 /// Wire field names match the qBittorrent Web API snake_case convention,
 /// which aligns with Rust's default field naming — no `#[serde(rename)]`
 /// attributes are needed.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct PreferencesDto {
     // -- General --
     #[serde(default)]
@@ -2162,7 +2101,7 @@ pub struct PreferencesDto {
 ///
 /// **Must be kept in sync with [`PreferencesDto`]** — every field in
 /// `PreferencesDto` must have a corresponding `Option<T>` field here.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct PreferencesUpdateDto {
     // -- General --
@@ -2680,9 +2619,8 @@ pub fn parse_preferences(raw: &serde_json::Value) -> Result<PreferencesDto, Back
             "preferences must be a JSON object",
         ));
     }
-    serde_json::value::from_value(raw.clone()).map_err(|e| {
-        BackendError::invalid_response(format!("preferences have malformed structure: {}", e))
-    })
+    serde_json::value::from_value(raw.clone())
+        .map_err(|_| BackendError::invalid_response("preferences have missing or invalid fields"))
 }
 
 /// Field count consts for drift detection between [`PreferencesDto`] and
@@ -6905,7 +6843,9 @@ mod tests {
             serde_json::json!([1, 2, 3]),
         ];
         for input in cases {
-            let err = parse_preferences(&input).unwrap_err();
+            let err = parse_preferences(&input)
+                .err()
+                .expect("invalid preferences");
             assert!(err.is_invalid_response(), "expected error for {:?}", input);
             assert!(
                 err.message().contains("object"),
@@ -7147,7 +7087,9 @@ mod tests {
     #[test]
     fn preferences_update_dto_rejects_wrong_type() {
         let json = serde_json::json!({ "locale": 42 });
-        let err = serde_json::value::from_value::<PreferencesUpdateDto>(json).unwrap_err();
+        let err = serde_json::value::from_value::<PreferencesUpdateDto>(json)
+            .err()
+            .expect("invalid update");
         let msg = err.to_string();
         assert!(
             msg.contains("locale") || msg.contains("invalid type"),

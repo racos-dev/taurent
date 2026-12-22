@@ -46,7 +46,7 @@ pub struct ServerRepositoryState {
 }
 
 /// Server metadata stored in tauri-plugin-store (no credentials).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ServerRecordMeta {
     pub id: String,
     pub name: String,
@@ -68,7 +68,7 @@ pub fn init_repository<R: Runtime>(
 ) -> Result<ServerRepositoryState, String> {
     let store = app
         .store(store_file)
-        .map_err(|e| format!("Failed to open store '{}': {}", store_file, e))?;
+        .map_err(|_| "Failed to open server repository")?;
 
     // Load servers map (metadata only, no passwords)
     let servers: HashMap<String, ServerRecordMeta> = store
@@ -105,19 +105,18 @@ pub fn save_repository<R: Runtime>(
 ) -> Result<(), String> {
     let store = app
         .store(&repo.store_file)
-        .map_err(|e| format!("Failed to open store '{}': {}", repo.store_file, e))?;
+        .map_err(|_| "Failed to open server repository")?;
 
     store.set(
         "servers",
-        serde_json::to_value(&repo.servers).map_err(|e| e.to_string())?,
+        serde_json::to_value(&repo.servers).map_err(|_| "Failed to serialize server metadata")?,
     );
     store.set(
         "active_server_id",
-        serde_json::to_value(&repo.active_server_id).map_err(|e| e.to_string())?,
+        serde_json::to_value(&repo.active_server_id)
+            .map_err(|_| "Failed to serialize server metadata")?,
     );
-    store
-        .save()
-        .map_err(|e| format!("Failed to save repository: {}", e))?;
+    store.save().map_err(|_| "Failed to save repository")?;
 
     Ok(())
 }
@@ -261,7 +260,7 @@ fn store_credentials<R: Runtime>(
     match result {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err("Failed to store credentials".to_string()),
-        Err(e) => Err(format!("Keychain error: {}", e)),
+        Err(_) => Err("Failed to store credentials in the keychain".into()),
     }
 }
 
@@ -316,10 +315,7 @@ fn delete_credentials<R: Runtime>(app: &AppHandle<R>, server_id: &str) -> Result
     );
     match result {
         Ok(_) => Ok(()),
-        Err(e) => Err(format!(
-            "Keychain delete failed for server '{}': {}",
-            server_id, e
-        )),
+        Err(_) => Err("Failed to delete credentials from the keychain".into()),
     }
 }
 
@@ -484,7 +480,7 @@ pub fn update_server<R: Runtime>(
     let _meta = repo
         .servers
         .get(&server_id)
-        .ok_or_else(|| format!("Server with id '{}' not found", input.id))?
+        .ok_or("Server not found")?
         .clone();
 
     // Compute credential status before any mutation (avoids borrow conflict)
@@ -595,7 +591,7 @@ pub fn remove_server<R: Runtime>(
     server_id: &str,
 ) -> Result<(), String> {
     if repo.servers.remove(server_id).is_none() {
-        return Err(format!("Server with id '{}' not found", server_id));
+        return Err("Server not found".into());
     }
 
     // Best-effort: try to delete from keychain, but don't fail the operation
@@ -624,10 +620,7 @@ fn apply_authenticated_server_metadata(
     authenticated_url: &str,
     make_active: bool,
 ) -> Result<(String, Option<String>), String> {
-    let meta = repo
-        .servers
-        .get_mut(server_id)
-        .ok_or_else(|| format!("Server with id '{}' not found", server_id))?;
+    let meta = repo.servers.get_mut(server_id).ok_or("Server not found")?;
     let original_url = std::mem::replace(
         &mut meta.url,
         normalize_stored_server_url(authenticated_url),
@@ -664,7 +657,7 @@ pub fn persist_authenticated_server<R: Runtime>(
 /// Select a server as active.
 pub fn select_server(repo: &mut ServerRepositoryState, server_id: &str) -> Result<(), String> {
     if !repo.servers.contains_key(server_id) {
-        return Err(format!("Server with id '{}' not found", server_id));
+        return Err("Server not found".into());
     }
 
     repo.active_server_id = Some(server_id.to_string());

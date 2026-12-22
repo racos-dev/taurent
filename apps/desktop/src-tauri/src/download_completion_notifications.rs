@@ -12,16 +12,16 @@ use tauri_plugin_store::StoreExt;
 use qb_tauri::client::{capture_request_context, qb_sync_maindata_with_request};
 use qb_tauri::session::SessionStateHandle;
 
-async fn send_notification(app: &AppHandle, title: &str, body: &str, hash: &str) {
+async fn send_notification(app: &AppHandle, title: &str, body: &str) {
     match app.notification().builder().title(title).body(body).show() {
         Ok(()) => {
             log::info!(
-                "download_completion_notifications: notification queued through native plugin, hash={hash}"
+                "download_completion_notifications: notification queued through native plugin"
             );
         }
         Err(err) => {
             log::warn!(
-                "download_completion_notifications: failed to queue notification through native plugin, hash={hash}: {err}"
+                "download_completion_notifications: failed to queue notification through native plugin: {err}"
             );
         }
     }
@@ -265,12 +265,10 @@ pub fn spawn_monitor(
                         );
                     }
 
-                    for (hash, name) in candidates.newly_completed {
+                    for (_, name) in candidates.newly_completed {
                         let body = format!("{name} finished downloading.");
-                        log::info!(
-                            "download_completion_notifications: showing notification, hash={hash}"
-                        );
-                        send_notification(&app_clone, "Download complete", &body, &hash).await;
+                        log::info!("download_completion_notifications: showing notification");
+                        send_notification(&app_clone, "Download complete", &body).await;
                     }
 
                     rid = Some(new_rid);
@@ -309,7 +307,7 @@ pub async fn get_download_completion_notifications_enabled(
 ) -> Result<bool, String> {
     let store = app
         .store(SETTINGS_STORE_FILE)
-        .map_err(|e| format!("failed to open settings store: {e}"))?;
+        .map_err(|_| "Failed to open settings store")?;
 
     let stored_value = store.get(SETTINGS_KEY);
     let stored_disabled = stored_value
@@ -334,13 +332,11 @@ pub async fn set_download_completion_notifications_enabled(
 ) -> Result<(), String> {
     let store = app
         .store(SETTINGS_STORE_FILE)
-        .map_err(|e| format!("failed to open settings store: {e}"))?;
+        .map_err(|_| "Failed to open settings store")?;
 
     let value = serde_json::to_value(enabled.to_string()).map_err(|e| e.to_string())?;
     store.set(SETTINGS_KEY, value);
-    store
-        .save()
-        .map_err(|e| format!("failed to save settings store: {e}"))?;
+    store.save().map_err(|_| "Failed to save settings store")?;
 
     monitor_state.set_enabled(enabled);
     log::info!(

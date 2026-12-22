@@ -70,7 +70,7 @@ pub struct OperationResponse {
 }
 
 /// Options for adding a torrent (mobile flavor).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct AddTorrentOptions {
     pub urls: Option<String>,
     pub torrent_files: Option<Vec<String>>,
@@ -138,18 +138,14 @@ fn delete_uploaded_torrent_sources(file_paths: &[String]) {
             .is_some_and(|extension| extension.eq_ignore_ascii_case("torrent"));
 
         if !is_torrent_file {
-            log::warn!(
-                "Skipping source deletion for non-.torrent path: {}",
-                file_path
-            );
+            log::warn!("Skipping source deletion for non-.torrent file");
             continue;
         }
 
         if let Err(error) = std::fs::remove_file(path) {
             log::warn!(
-                "Torrent was added, but its source file could not be deleted '{}': {}",
-                file_path,
-                error
+                "Torrent was added, but its source file could not be deleted: {}",
+                error.kind()
             );
         }
     }
@@ -264,44 +260,13 @@ pub async fn get_torrent_files(
 
     let path = format!("/api/v2/torrents/files?hash={}", urlencoding::encode(&hash));
     let raw = qb_get(&request, &path).await?;
-    let raw_str = raw.to_string();
-
-    let files = match parse_torrent_files(&raw) {
-        Ok(mut files) => {
-            // qBittorrent attaches `is_seed` (really a torrent-level `isFinished()`
-            // flag) ONLY to fileList[0] and omits it from all other entries.
-            // Propagate the flag to every file so the UI can display it consistently.
-            if let Some(first) = files.first() {
-                let is_seed = first.is_seed;
-                for f in files.iter_mut() {
-                    f.is_seed = is_seed;
-                }
-            }
-            log::info!(
-                "get_torrent_files: hash={} raw_bytes={} file_count={}",
-                &hash,
-                raw_str.len(),
-                files.len(),
-            );
-            files
+    let mut files = parse_torrent_files(&raw).map_err(|e| e.to_string())?;
+    // qBittorrent only attaches the torrent-level flag to the first file.
+    if let Some(first) = files.first() {
+        let is_seed = first.is_seed;
+        for file in &mut files {
+            file.is_seed = is_seed;
         }
-        Err(e) => {
-            log::warn!(
-                "get_torrent_files: hash={} raw_bytes={} parse_error={}",
-                &hash,
-                raw_str.len(),
-                e,
-            );
-            return Err(e.to_string());
-        }
-    };
-
-    if files.is_empty() {
-        log::warn!(
-            "get_torrent_files: hash={} returned 0 files (raw_preview: {:.200})",
-            &hash,
-            raw_str,
-        );
     }
 
     Ok(TorrentFilesResponse {
@@ -371,7 +336,7 @@ pub async fn add_torrent_options(
 
             for file_path in file_paths {
                 let file_bytes = std::fs::read(file_path)
-                    .map_err(|e| format!("Failed to add torrent file '{}': {}", file_path, e))?;
+                    .map_err(|e| format!("Failed to read torrent file: {}", e.kind()))?;
                 let file_name = std::path::Path::new(file_path)
                     .file_name()
                     .and_then(|name| name.to_str())
@@ -1183,7 +1148,7 @@ pub async fn sync_torrent_peers(
     let raw = qb_get(&request, &path).await?;
     let parsed = parse_sync_torrent_peers(&raw).map_err(|e| e.to_string())?;
 
-    serde_json::to_value(parsed).map_err(|e| e.to_string())
+    serde_json::to_value(parsed).map_err(|_| "Failed to serialize torrent peers".into())
 }
 
 // ============================================================================
@@ -1796,7 +1761,7 @@ async fn fetch_export_bytes(ctx: &SessionRequestContext, hash: &str) -> Result<V
         .header("Cookie", ctx.session_cookie.as_str())
         .send()
         .await
-        .map_err(|e| format!("export request failed: {}", e))?;
+        .map_err(|e| format!("export request failed: {}", qb_core::BackendError::from(e)))?;
 
     if !response.status().is_success() {
         return Err(format!(
@@ -1808,7 +1773,12 @@ async fn fetch_export_bytes(ctx: &SessionRequestContext, hash: &str) -> Result<V
     response
         .bytes()
         .await
-        .map_err(|e| format!("failed to read export bytes: {}", e))
+        .map_err(|e| {
+            format!(
+                "failed to read export bytes: {}",
+                qb_core::BackendError::from(e)
+            )
+        })
         .map(|b| b.to_vec())
 }
 
@@ -1827,7 +1797,7 @@ pub async fn export_torrent(
 
     // Write directly to the requested path (user picked it via save dialog)
     std::fs::write(&save_path, &bytes)
-        .map_err(|e| format!("failed to write .torrent to '{}': {}", save_path, e))?;
+        .map_err(|e| format!("Failed to write .torrent file: {}", e.kind()))?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 

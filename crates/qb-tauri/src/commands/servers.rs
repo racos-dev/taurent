@@ -263,7 +263,7 @@ pub fn resolve_local_path(
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn open_local_path(path: String) -> Result<(), String> {
-    open_path(path.as_str(), None::<&str>).map_err(|e| e.to_string())
+    open_path(path.as_str(), None::<&str>).map_err(|_| "Failed to open local path".into())
 }
 
 /// Reveal a local filesystem item in the system file browser.
@@ -272,19 +272,15 @@ pub fn open_local_path(path: String) -> Result<(), String> {
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn reveal_local_item(path: String) -> Result<(), String> {
-    let result = reveal_item_in_dir(path.as_str());
-
-    if let Err(ref e) = result {
-        let err_str = e.to_string();
-        if err_str.contains("org.freedesktop.DBus.Error.ServiceUnknown") {
-            // Linux fallback: open the parent directory instead
-            let parent = get_containing_directory(&path);
-            return open_path(parent.as_str(), None::<&str>).map_err(|e| e.to_string());
+    if let Err(e) = reveal_item_in_dir(path.as_str()) {
+        if e.to_string()
+            .contains("org.freedesktop.DBus.Error.ServiceUnknown")
+        {
+            return open_local_path(get_containing_directory(&path));
         }
-        return Err(err_str);
+        return Err("Failed to reveal local item".into());
     }
-
-    result.map_err(|e| e.to_string())
+    Ok(())
 }
 
 #[cfg(test)]
@@ -644,12 +640,9 @@ const PATH_MAPPINGS_KEY: &str = "path_mappings";
 fn load_path_mappings_by_server(
     app: &AppHandle,
 ) -> Result<HashMap<String, Vec<PathMapping>>, String> {
-    let store = app.store(DESKTOP_SERVER_STORE_FILE).map_err(|error| {
-        format!(
-            "Failed to open store '{}': {}",
-            DESKTOP_SERVER_STORE_FILE, error
-        )
-    })?;
+    let store = app
+        .store(DESKTOP_SERVER_STORE_FILE)
+        .map_err(|_| "Failed to open path mappings store")?;
 
     Ok(store
         .get(PATH_MAPPINGS_KEY)
@@ -731,8 +724,7 @@ pub fn get_path_mappings(
     server_id: String,
 ) -> Result<Vec<PathMapping>, String> {
     let repo = state.lock().unwrap();
-    repo_get_server_meta(&repo, &server_id)
-        .ok_or_else(|| format!("Server '{}' not found", server_id))?;
+    repo_get_server_meta(&repo, &server_id).ok_or("Server not found")?;
 
     let path_mappings = load_path_mappings_by_server(&app)?;
     Ok(path_mappings.get(&server_id).cloned().unwrap_or_default())
@@ -747,26 +739,20 @@ pub fn set_path_mappings(
     mappings: Vec<PathMapping>,
 ) -> Result<(), String> {
     let repo = state.lock().unwrap();
-    repo_get_server_meta(&repo, &server_id)
-        .ok_or_else(|| format!("Server '{}' not found", server_id))?;
+    repo_get_server_meta(&repo, &server_id).ok_or("Server not found")?;
 
-    let store = app.store(DESKTOP_SERVER_STORE_FILE).map_err(|error| {
-        format!(
-            "Failed to open store '{}': {}",
-            DESKTOP_SERVER_STORE_FILE, error
-        )
-    })?;
+    let store = app
+        .store(DESKTOP_SERVER_STORE_FILE)
+        .map_err(|_| "Failed to open path mappings store")?;
 
     let mut path_mappings = load_path_mappings_by_server(&app)?;
     path_mappings.insert(server_id, mappings);
 
     store.set(
         PATH_MAPPINGS_KEY,
-        serde_json::to_value(path_mappings).map_err(|error| error.to_string())?,
+        serde_json::to_value(path_mappings).map_err(|_| "Failed to serialize path mappings")?,
     );
-    store
-        .save()
-        .map_err(|error| format!("Failed to save repository: {}", error))?;
+    store.save().map_err(|_| "Failed to save path mappings")?;
 
     Ok(())
 }

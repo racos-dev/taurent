@@ -823,6 +823,7 @@ pub fn run() {
                 log::LevelFilter::Warn
             };
             let log_builder = tauri_plugin_log::Builder::default()
+                .filter(qb_tauri::app_builder::allow_log_record)
                 .level(level)
                 .target(webview_log_target);
             app.handle().plugin(log_builder.build())?;
