@@ -80,6 +80,7 @@ export function buildMockSnapshot(
       supports_rss_clone: true,
       supports_rss_matching: true,
       supports_rss_refresh: true,
+      supports_rss_rule_import_export: !params.has('mockLegacyRssRules'),
       supports_rss_rules: true,
       supports_share_limit_action: !params.has('mockLegacyShareLimits'),
       supports_share_limits_mode: !params.has('mockLegacyShareLimits'),

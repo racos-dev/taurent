@@ -21,6 +21,7 @@ interface DesktopAutomation {
   reset(): void;
   clearRecordedCalls(): void;
   getRecordedCalls(): RecordedCall[];
+  emitResourceInvalidated(event: { server_id: string; session_generation: number; resource: string }): void;
   setUpdateAvailable(update?: Partial<{
     currentVersion: string;
     version: string;

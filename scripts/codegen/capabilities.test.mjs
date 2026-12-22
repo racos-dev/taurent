@@ -49,6 +49,7 @@ const EXPECTED_CAPABILITY_NAMES = [
   'supports_rss_clone',
   'supports_rss_matching',
   'supports_rss_refresh',
+  'supports_rss_rule_import_export',
   'supports_rss_rules',
   'supports_share_limit_action',
   'supports_share_limits_mode',

@@ -186,6 +186,8 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
       ...qb,
       ...sync,
       ...workspaceView,
+      transferRssRules: (action, serverId, sessionGeneration) =>
+        t.invoke<OperationResponse | null>('transfer_rss_rules', { action, serverId, sessionGeneration }),
     },
 
     async exitApp(): Promise<void> {

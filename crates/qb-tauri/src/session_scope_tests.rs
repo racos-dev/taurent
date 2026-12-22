@@ -67,6 +67,7 @@ fn record_responses(
             }
             if share_limits
                 || entry.starts_with("POST /api/v2/rss/cloneRule ")
+                || entry.starts_with("POST /api/v2/rss/importRules ")
                 || entry.starts_with("POST /api/v2/transfer/setSpeedLimits ")
             {
                 entry.push(' ');
@@ -385,6 +386,150 @@ async fn share_limits_abort_on_session_switch() {
     assert_eq!(s.a.lock().unwrap().len(), 1);
     assert!(s.b.lock().unwrap().is_empty());
     assert!(s.events.lock().unwrap().is_empty());
+}
+
+#[cfg(feature = "desktop")]
+mod rss_files {
+    use super::*;
+    use crate::commands::app::{
+        transfer_selected_rules as transfer,
+        RssRuleTransfer::{Export, Import},
+    };
+
+    const RULES: &str = "{ \"Show\": {\"serverOnly\":true, \"nested\":[123]} }\n";
+
+    fn server(status: u16, body: &'static str) -> Sessions {
+        let s = sessions(status, body);
+        s.state.lock().unwrap().set_resolved_capabilities(
+            "2.16.2".into(),
+            "v5.3.0".into(),
+            qb_core::capability::QbResolver::resolve("2.16.2", "v5.3.0"),
+        );
+        s
+    }
+
+    #[tokio::test]
+    async fn round_trip_preserves_bytes_and_scopes_the_single_upload_and_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private.json");
+        std::fs::write(&path, "old").unwrap();
+        let s = server(200, RULES);
+        transfer(s.app.handle(), Export, "a", 1, Some(path.clone().into()))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            ["GET /api/v2/rss/exportRules HTTP/1.1"]
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), RULES);
+        assert!(s.b.lock().unwrap().is_empty());
+        assert!(s.events.lock().unwrap().is_empty());
+
+        let s = server(200, "");
+        let result = transfer(s.app.handle(), Import, "a", 1, Some(path.into()))
+            .await
+            .unwrap()
+            .unwrap();
+        let requests = s.a.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let body = requests[0]
+            .strip_prefix("POST /api/v2/rss/importRules HTTP/1.1 ")
+            .unwrap();
+        let (boundary, part) = body.split_once("\r\n").unwrap();
+        assert!(boundary.starts_with("--"));
+        let disposition = r#"Content-Disposition: form-data; name="file"; filename="rules.json""#;
+        assert_eq!(
+            part,
+            format!("{disposition}\r\nContent-Type: application/json\r\n\r\n{RULES}\r\n{boundary}--\r\n")
+        );
+        assert!(s.b.lock().unwrap().is_empty());
+        assert_eq!(
+            (result.server_id.as_deref(), result.session_generation),
+            (Some("a"), 1)
+        );
+        assert_eq!(
+            *s.events.lock().unwrap(),
+            [r#"{"session_generation":1,"server_id":"a","resource":"rss"}"#]
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_stale_dialog_and_legacy_server_never_transfer() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), RULES).unwrap();
+        let selected = Some(file.path().to_owned().into());
+        let s = server(200, "{}");
+        let legacy = sessions(200, "{}");
+        legacy.state.lock().unwrap().set_resolved_capabilities(
+            "2.16.1".into(),
+            "v5.3.0".into(),
+            qb_core::capability::QbResolver::resolve("2.16.1", "v5.3.0"),
+        );
+        for action in [Import, Export] {
+            assert!(transfer(s.app.handle(), action, "a", 1, None)
+                .await
+                .unwrap()
+                .is_none());
+            for (id, generation) in [("b", 1), ("a", 2)] {
+                assert_eq!(
+                    transfer(s.app.handle(), action, id, generation, selected.clone())
+                        .await
+                        .unwrap_err(),
+                    "stale_session_generation"
+                );
+            }
+            assert!(
+                transfer(legacy.app.handle(), action, "a", 1, selected.clone())
+                    .await
+                    .unwrap_err()
+                    .contains("not supported")
+            );
+        }
+        assert!(s.a.lock().unwrap().is_empty());
+        assert!(legacy.a.lock().unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(file.path()).unwrap(), RULES);
+    }
+
+    #[tokio::test]
+    async fn failures_do_not_leak_data_refresh_or_replace_a_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private.json");
+        let s = server(400, "private response");
+        let import = || transfer(s.app.handle(), Import, "a", 1, Some(path.clone().into()));
+        assert_eq!(import().await.unwrap_err(), "rss_file_read");
+        for invalid in ["{private data", "[]"] {
+            std::fs::write(&path, invalid).unwrap();
+            assert_eq!(import().await.unwrap_err(), "invalid_rss_json");
+        }
+        assert!(s.a.lock().unwrap().is_empty());
+        std::fs::write(&path, RULES).unwrap();
+        let err = import().await.unwrap_err();
+        assert!(err.contains("400") && !err.contains("private") && !err.contains("Show"));
+        assert!(s.events.lock().unwrap().is_empty());
+
+        for (status, body) in [(200, "private response"), (403, RULES)] {
+            let s = server(status, body);
+            let err = transfer(s.app.handle(), Export, "a", 1, Some(path.clone().into()))
+                .await
+                .unwrap_err();
+            assert!(!err.contains("private") && !err.contains("Show"));
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), RULES);
+        }
+        let s = server(200, RULES);
+        assert_eq!(
+            transfer(
+                s.app.handle(),
+                Export,
+                "a",
+                1,
+                Some(dir.path().to_owned().into())
+            )
+            .await
+            .unwrap_err(),
+            "rss_file_write"
+        );
+    }
 }
 
 #[tokio::test]

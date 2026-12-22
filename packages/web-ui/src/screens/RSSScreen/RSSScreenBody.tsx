@@ -64,6 +64,7 @@ export interface RSSScreenProps {
   isAddingFeed: boolean;
   isEditingFeedUrl: boolean;
   isRemovingItem: boolean;
+  ruleActions?: React.ReactNode;
   // Rule mutations
   onSetRule: (ruleName: string, rule: RssRuleFormValues) => Promise<void>;
   onRenameRule: (ruleName: string, newRuleName: string) => Promise<void>;
@@ -646,6 +647,7 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
   isAddingFeed,
   isEditingFeedUrl,
   isRemovingItem,
+  ruleActions,
   onSetRule,
   onRenameRule,
   onCloneRule,
@@ -840,8 +842,8 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
           </div>
         ) : (
           <div>
-            {/* Add Rule Button */}
-            <div className={cn('border-b border-border', isCompact ? 'p-4' : 'p-4')}>
+            <div className="space-y-3 border-b border-border p-4">
+              {ruleActions}
               <button
                 onClick={handleOpenCreateRule}
                 disabled={isSettingRule || isRenamingRule || isCloningRule || isRemovingRule}

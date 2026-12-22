@@ -7,7 +7,7 @@ import test from 'node:test';
 const platformOnly = {
   desktop: [
     'add_peers', 'add_torrent_options', 'add_torrent_tags', 'remove_torrent_tags',
-    'set_torrent_category',
+    'set_torrent_category', 'transfer_rss_rules',
     'get_download_limit', 'get_upload_limit', 'set_download_limit', 'set_upload_limit',
     'get_path_mappings', 'set_path_mappings', 'resolve_local_path', 'open_local_path',
     'reveal_local_item', 'sync_menu_state', 'sync_native_ui_labels',
