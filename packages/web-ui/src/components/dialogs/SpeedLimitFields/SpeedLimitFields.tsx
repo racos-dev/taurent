@@ -4,8 +4,8 @@ import { useTaurentTranslation } from '@taurent/shared/i18n';
 import { NumberInput } from '../../primitives/NumberInput';
 
 const GROUPS = [
-  { title: 'speedLimits.normal', fields: [['dl_limit', 'speedLimits.download'], ['up_limit', 'speedLimits.upload']] },
-  { title: 'speedLimits.alternative', fields: [['alt_dl_limit', 'speedLimits.download'], ['alt_up_limit', 'speedLimits.upload']] },
+  { titleKey: 'speedLimits.normal', fields: [['dl_limit', 'speedLimits.download'], ['up_limit', 'speedLimits.upload']] },
+  { titleKey: 'speedLimits.alternative', fields: [['alt_dl_limit', 'speedLimits.download'], ['alt_up_limit', 'speedLimits.upload']] },
 ] as const;
 
 export interface SpeedLimitFieldsProps {
@@ -22,8 +22,8 @@ export function SpeedLimitFields({ limits, onChange, onKeyDown }: SpeedLimitFiel
   return (
     <>
       {GROUPS.map((group) => (
-        <fieldset key={group.title}>
-          <legend className="mb-1 text-sm font-medium text-text-primary">{t(group.title)}</legend>
+        <fieldset key={group.titleKey}>
+          <legend className="mb-1 text-sm font-medium text-text-primary">{t(group.titleKey)}</legend>
           {/* Two columns where they fit, one on a phone. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
             {group.fields.map(([key, label]) => (
