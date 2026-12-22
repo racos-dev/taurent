@@ -246,7 +246,7 @@ test.describe('desktop utility windows', () => {
     }).toEqual({ listed: true, active: true });
   });
 
-  test('edits an existing saved server', async ({ page }) => {
+  test('retries a failed edit and reconnects the active server after saving', async ({ page }) => {
     await gotoSettingsServers(page, 'connected');
 
     const card = serverCard(page, 'Mock Server');
@@ -255,13 +255,20 @@ test.describe('desktop utility windows', () => {
     await expect(editForm.getByRole('heading', { name: 'Edit Server' })).toBeVisible();
 
     await editForm.locator('input').nth(0).fill('Mock Server Updated');
-    await editForm.locator('input').nth(1).fill('http://updated.example:9090');
+    await editForm.locator('input').nth(1).fill('http://updated.example:9090/api/v2/');
     await editForm.locator('input').nth(2).fill('updated-user');
-    await editForm.getByRole('button', { name: 'Save Changes' }).click();
+    const save = editForm.getByRole('button', { name: 'Save Changes' });
+    await failNextMutation(page, 'servers.updateServer', 'Update rejected');
+    await save.click();
+    await expect(editForm.getByText('Could not save settings. Try again.')).toBeVisible();
+    await expect(editForm.locator('input').first()).toHaveValue('Mock Server Updated');
+    expect(await readLatestRecordedCall(page, 'sessionConnectById')).toBeNull();
 
+    await save.click();
     await expect(page.getByText('Mock Server Updated', { exact: true })).toBeVisible();
     await expect(page.getByText('http://updated.example:9090', { exact: true })).toBeVisible();
 
+    expect((await readLatestRecordedCall(page, 'sessionConnectById'))?.args).toEqual(['mock-server-id']);
     const call = await readLatestRecordedCall(page, 'servers.updateServer');
     expect(call?.args[0]).toEqual({
       id: 'mock-server-id',
@@ -277,11 +284,17 @@ test.describe('desktop utility windows', () => {
 
     await serverCard(page, 'Mock Server').getByTitle('Edit server').click();
     const editForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Edit Server' }) });
-    await editForm.getByRole('button', { name: /Allow untrusted certificate/ }).click();
+    const certificate = editForm.getByRole('button', { name: /Allow untrusted certificate/ });
+    await expect(certificate).toHaveAttribute('aria-pressed', 'false');
+    await certificate.click();
     await editForm.getByRole('button', { name: 'Save Changes' }).click();
 
     await expect.poll(async () => (await readLatestRecordedCall(page, 'servers.updateServer'))?.args[0])
       .toMatchObject({ id: 'mock-server-id', allow_invalid_certs: true });
+    // The reconnect fails in this scenario, so the form stays open; reopen it to read the saved value.
+    await editForm.getByRole('button', { name: 'Cancel' }).click();
+    await serverCard(page, 'Mock Server').getByTitle('Edit server').click();
+    await expect(certificate).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('shows visible feedback and preserves active server on failed atomic switch', async ({ page }) => {

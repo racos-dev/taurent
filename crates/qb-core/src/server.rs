@@ -100,7 +100,11 @@ pub struct UpdateServerInput {
     /// - None: do not change current setting
     /// - Some(Some(key)): set/clear the API key
     /// - Some(None): explicitly clear any stored API key
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_api_key_update",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub api_key: Option<Option<String>>,
     /// Whether to persist the password in secure storage.
     /// - None: do not change current setting
@@ -111,6 +115,12 @@ pub struct UpdateServerInput {
     /// - None: do not change current setting
     #[serde(default)]
     pub allow_invalid_certs: Option<bool>,
+}
+
+fn deserialize_api_key_update<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
 }
 
 fn default_remember_password_option() -> Option<bool> {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   clearRecordedCalls,
+  failNextMutation,
   gotoMobile,
   readLatestRecordedCall,
   readPreferences,
@@ -132,7 +133,7 @@ test.describe('mobile settings screen in shell', () => {
     await expect(page).not.toHaveURL(/\/($|\?)/);
   });
 
-  test('edits saved server connection info from manage servers', async ({ page }) => {
+  test('retries a saved server edit and remembers the certificate preference', async ({ page }) => {
     await gotoMobile(page, {
       path: '/settings',
       appScenario: 'connected',
@@ -145,11 +146,19 @@ test.describe('mobile settings screen in shell', () => {
 
     await page.getByRole('button', { name: 'Edit server' }).click();
     await page.getByLabel('Server Name').fill('Edited Server');
-    await page.getByLabel('Server URL').fill('https://edited.example:9443');
+    await page.getByLabel('Server URL').fill('https://edited.example:9443/api/v2/');
     await page.getByLabel('Username').fill('edited-user');
     await page.getByLabel('Password').fill('edited-password');
-    await page.getByRole('button', { name: 'Save' }).click();
+    const certificate = page.getByRole('button', { name: /Allow untrusted certificate/ });
+    await expect(certificate).toHaveAttribute('aria-pressed', 'false');
+    await certificate.click();
+    const save = page.getByRole('button', { name: 'Save' });
+    await failNextMutation(page, 'servers.updateServer', 'Update rejected');
+    await save.click();
+    await expect(page.getByText('Could not save settings. Try again.')).toBeVisible();
+    await expect(page.getByLabel('Server Name')).toHaveValue('Edited Server');
 
+    await save.click();
     await expect(page.getByRole('button', { name: /Edited Server/ })).toBeVisible();
     await expect(page.getByText('https://edited.example:9443')).toBeVisible();
     await expect(page.getByText('edited-user')).toBeVisible();
@@ -165,9 +174,13 @@ test.describe('mobile settings screen in shell', () => {
         url: 'https://edited.example:9443',
         username: 'edited-user',
         password: 'edited-password',
-        allow_invalid_certs: false,
+        api_key: null,
+        allow_invalid_certs: true,
         remember_password: true,
       });
+
+    await page.getByRole('button', { name: 'Edit server' }).click();
+    await expect(certificate).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('exposes exactly one BitTorrent section and exactly one Connection section', async ({ page }) => {

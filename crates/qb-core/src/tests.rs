@@ -763,6 +763,28 @@ fn is_network_error_message_returns_false_for_benign_messages() {
 // =============================================================================
 
 #[test]
+fn update_server_distinguishes_omitted_cleared_and_replaced_api_key() {
+    use crate::server::UpdateServerInput;
+    use serde_json::json;
+
+    for (value, expected) in [
+        (json!({"id": "test"}), None),
+        (json!({"id": "test", "api_key": null}), Some(None)),
+        (
+            json!({"id": "test", "api_key": "mock"}),
+            Some(Some("mock".into())),
+        ),
+    ] {
+        let input: UpdateServerInput = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(input.api_key, expected);
+        assert_eq!(
+            serde_json::to_value(input).unwrap().get("api_key"),
+            value.get("api_key")
+        );
+    }
+}
+
+#[test]
 fn normalize_server_url_input_serde_roundtrip() {
     use crate::server::NormalizeServerUrlInput;
     let input = NormalizeServerUrlInput {

@@ -282,6 +282,8 @@ export function createMockSession() {
       },
       updateServer(input: UpdateServerInput) {
         recordCall('servers.updateServer', [input]);
+        const error = maybeFail('servers.updateServer');
+        if (error) return Promise.reject(error);
         const existing = state.servers.find((server) => server.id === input.id);
         if (!existing) return Promise.reject(new Error('Server not found'));
         const { updated, clearedCredentialError } = mergeMockServerUpdate(existing, input);

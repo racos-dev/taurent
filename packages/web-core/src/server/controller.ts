@@ -237,7 +237,8 @@ export function useServerManagerController({
         allowInvalidCerts?: boolean;
       },
     ) => {
-      setState((prev) => ({ ...prev, loading: true, error: null }));
+      // Not `loading`: that means the list is loading, and AuthBoundary would remount the edit form.
+      setState((prev) => ({ ...prev, error: null }));
 
       try {
         const updatedSummary = await bridge.updateServer({
@@ -258,13 +259,11 @@ export function useServerManagerController({
           servers: prev.servers.map((s) => (s.id === serverId ? updatedServer : s)),
           currentServer:
             prev.currentServer?.id === serverId ? updatedServer : prev.currentServer,
-          loading: false,
           error: null,
         }));
       } catch (error) {
         setState((prev) => ({
           ...prev,
-          loading: false,
           error: formatUserMessageForContext(error, 'settings-save'),
         }));
         throw error;
