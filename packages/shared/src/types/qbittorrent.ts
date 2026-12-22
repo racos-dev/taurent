@@ -466,6 +466,8 @@ export interface SyncServerState {
   average_time_queue?: number;
   global_ratio?: string;
   queued_io_jobs?: number;
+  queued_tracker_announces?: number;
+  request_latency?: number;
   read_cache_hits?: number;
   read_cache_overload?: number | string;
   total_buffers_size?: number;

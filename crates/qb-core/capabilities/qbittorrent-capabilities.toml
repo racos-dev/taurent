@@ -109,6 +109,7 @@ app_version = "unreleased"
 adds = [
   { name = "supports_speed_limits_api", description = "Speed limits get/set API (getSpeedLimits/setSpeedLimits)" },
   { name = "supports_file_download", description = "Torrent file download endpoint (downloadFile)" },
+  { name = "supports_latency_statistics", description = "Queued tracker announces and request latency in server state" },
 ]
 
 # ── App-version-keyed capabilities ────────────────────────────────────

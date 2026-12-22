@@ -67,6 +67,7 @@ export function buildMockSnapshot(
       supports_file_download: true,
       supports_file_renaming: true,
       supports_folder_renaming: true,
+      supports_latency_statistics: !new URLSearchParams(globalThis.location?.search).has('mockLegacyStatistics'),
       supports_metadata_api: true,
       supports_pause_resume: true,
       supports_piece_availability: true,

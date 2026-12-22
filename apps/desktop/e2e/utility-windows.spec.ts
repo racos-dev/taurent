@@ -1,3 +1,5 @@
+import { makeEvent } from '@taurent/bridge/testing/fixtures/torrent';
+import type { AutomationControl } from '@taurent/bridge/testing/mockBridgeContract';
 import { expect, test } from '@playwright/test';
 import {
   failNextMutation,
@@ -113,6 +115,39 @@ test.describe('desktop utility windows', () => {
       const calls = await readRecordedCalls(page);
       return calls.some((call) => call.name === 'application.getPreferences');
     }).toBe(true);
+  });
+
+  test('updates tracker announces and request latency from live statistics', async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 520 });
+    await gotoDesktop(page, { path: '/statistics-window' });
+    const queued = page.getByText('Queued tracker announces').locator('..').locator('span').last();
+    const latency = page.getByText('Request latency').locator('..').locator('span').last();
+    const emit = (event: ReturnType<typeof makeEvent>) => page.evaluate((update) => {
+      (window.__TAURENT_AUTOMATION__ as AutomationControl).emitMaindataSyncChanged(update);
+    }, event);
+
+    await expect(queued).toHaveText('N/A');
+    await expect(latency).toHaveText('N/A');
+    await expect(latency).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => window.__TAURENT_AUTOMATION__!.clearRecordedCalls());
+    await emit(makeEvent(2, { queued_tracker_announces: 4, request_latency: 315 }));
+    await expect(queued).toHaveText('4');
+    await expect(latency).toHaveText('315 µs');
+    await emit({ ...makeEvent(3, { queued_tracker_announces: 8 }), session_generation: 0 });
+    await emit(makeEvent(3, { request_latency: 0 }));
+    await expect(latency).toHaveText('0 µs');
+    await expect(queued).toHaveText('4');
+    await emit(makeEvent(4, { queued_tracker_announces: 0 }));
+    await expect(queued).toHaveText('0');
+    const calls = await readRecordedCalls(page);
+    expect(calls.filter(call => /syncMaindata|getMaindataSnapshot/.test(call.name))).toEqual([]);
+  });
+
+  test('hides new statistics on older servers', async ({ page }) => {
+    await gotoDesktop(page, { path: '/statistics-window?mockLegacyStatistics=1' });
+    await expect(page.getByText('Average time in queue')).toBeVisible();
+    await expect(page.getByText('Queued tracker announces')).toHaveCount(0);
+    await expect(page.getByText('Request latency')).toHaveCount(0);
   });
 
   test('shows a graceful disconnected fallback in statistics window', async ({ page }) => {

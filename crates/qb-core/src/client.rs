@@ -618,7 +618,10 @@ pub async fn qb_sync_maindata(
         ));
     }
 
-    let data = serde_json::from_slice::<serde_json::Value>(&bytes)?;
+    let mut data = serde_json::from_slice::<serde_json::Value>(&bytes)?;
+    if let Some(state) = data.get_mut("server_state") {
+        crate::dto::normalize_latency_statistics(state);
+    }
 
     let new_rid = data.get("rid").and_then(|v| v.as_u64()).ok_or_else(|| {
         BackendError::invalid_response("missing 'rid' field in sync maindata response")

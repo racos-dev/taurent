@@ -772,6 +772,11 @@ fn server_state_is_noop(current: &MaindataServerState, delta: &MaindataServerSta
         && opt_eq(&current.average_time_queue, &delta.average_time_queue)
         && opt_eq(&current.global_ratio, &delta.global_ratio)
         && opt_eq(&current.queued_io_jobs, &delta.queued_io_jobs)
+        && opt_eq(
+            &current.queued_tracker_announces,
+            &delta.queued_tracker_announces,
+        )
+        && opt_eq(&current.request_latency, &delta.request_latency)
         && opt_eq(&current.read_cache_hits, &delta.read_cache_hits)
         && opt_eq(&current.read_cache_overload, &delta.read_cache_overload)
         && opt_eq(&current.total_buffers_size, &delta.total_buffers_size)
@@ -844,6 +849,10 @@ fn merge_server_states(
     if let Some(ref v) = delta.queued_io_jobs {
         result.queued_io_jobs = Some(*v);
     }
+    result.queued_tracker_announces = delta
+        .queued_tracker_announces
+        .or(current.queued_tracker_announces);
+    result.request_latency = delta.request_latency.or(current.request_latency);
     if let Some(ref v) = delta.read_cache_hits {
         result.read_cache_hits = Some(*v);
     }
@@ -1088,6 +1097,46 @@ mod tests {
         assert_eq!(ss.up_info_speed.unwrap(), 500000);
         // connection_status should be preserved
         assert_eq!(ss.connection_status.as_ref().unwrap(), "connected");
+    }
+
+    #[test]
+    fn latency_statistics_follow_sparse_updates_and_snapshot_replacement() {
+        let mut acc = MaindataAccumulator::new();
+        acc.apply(&serde_json::json!({
+            "rid": 1, "full_update": true,
+            "server_state": { "queued_tracker_announces": 4, "request_latency": 530 }
+        }))
+        .unwrap();
+        let state = acc.snapshot().server_state.unwrap();
+        assert_eq!(state.queued_tracker_announces, Some(4));
+        assert_eq!(state.request_latency, Some(530));
+
+        acc.apply(&serde_json::json!({
+            "rid": 2, "server_state": { "queued_tracker_announces": 0 }
+        }))
+        .unwrap();
+        assert!(acc.has_changes());
+        let state = acc.snapshot().server_state.unwrap();
+        assert_eq!(state.queued_tracker_announces, Some(0));
+        assert_eq!(state.request_latency, Some(530));
+
+        acc.apply(&serde_json::json!({
+            "rid": 3, "server_state": { "request_latency": 0 }
+        }))
+        .unwrap();
+        assert!(acc.has_changes());
+        let state = acc.snapshot().server_state.unwrap();
+        assert_eq!(state.queued_tracker_announces, Some(0));
+        assert_eq!(state.request_latency, Some(0));
+
+        acc.apply(&serde_json::json!({
+            "rid": 4, "full_update": true, "server_state": { "dl_info_speed": 1 }
+        }))
+        .unwrap();
+        let state = serde_json::to_value(acc.snapshot().server_state).unwrap();
+        assert_eq!(state["dl_info_speed"], 1);
+        assert!(state.get("queued_tracker_announces").is_none());
+        assert!(state.get("request_latency").is_none());
     }
 
     #[test]

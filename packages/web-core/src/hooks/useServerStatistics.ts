@@ -14,6 +14,8 @@ export interface ServerStatistics {
   averageTimeQueue: number;
   globalRatio: number;
   queuedIoJobs: number;
+  queuedTrackerAnnounces: number | null;
+  requestLatencyUs: number | null;
   readCacheHits: number;
   readCacheOverload: number | string | null;
   totalBuffersSize: number;
@@ -47,6 +49,8 @@ export function createServerStatisticsHook(
           averageTimeQueue: serverState.average_time_queue ?? 0,
           globalRatio: Number(serverState.global_ratio ?? 0),
           queuedIoJobs: serverState.queued_io_jobs ?? 0,
+          queuedTrackerAnnounces: serverState.queued_tracker_announces ?? null,
+          requestLatencyUs: serverState.request_latency ?? null,
           readCacheHits: serverState.read_cache_hits ?? 0,
           readCacheOverload: serverState.read_cache_overload ?? null,
           totalBuffersSize: serverState.total_buffers_size ?? 0,

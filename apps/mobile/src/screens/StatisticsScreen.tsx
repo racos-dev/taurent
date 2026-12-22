@@ -4,7 +4,7 @@
 
 import { useQBClient, useMaindataState } from '../connection/QBClientProvider';
 import { createServerStatisticsHook } from '@taurent/web-core/hooks';
-import { ScreenHeader, StatisticsScreenBody, type ServerStatistics } from '@taurent/web-ui';
+import { ScreenHeader, StatisticsScreenBody } from '@taurent/web-ui';
 import { useNavigate } from 'react-router-dom';
 import { mobileScreenRootClassName } from '../ui/mobileScreenLayout';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
@@ -14,7 +14,7 @@ const useServerStatistics = createServerStatisticsHook(useMaindataState);
 export function StatisticsScreen() {
   const { t } = useTaurentTranslation('statistics');
   const navigate = useNavigate();
-  const { isConnected } = useQBClient();
+  const { isConnected, capabilities } = useQBClient();
   const { statistics, isLoading } = useServerStatistics();
 
   return (
@@ -28,9 +28,10 @@ export function StatisticsScreen() {
 
       {/* ── Shared body ── */}
       <StatisticsScreenBody
-        statistics={statistics as ServerStatistics | null}
+        statistics={statistics}
         isLoading={isLoading}
         isConnected={isConnected}
+        supportsLatencyStatistics={capabilities.supportsLatencyStatistics}
         contentClassName="max-w-lg"
       />
     </div>
