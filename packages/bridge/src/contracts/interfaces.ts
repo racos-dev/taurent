@@ -63,25 +63,9 @@ export interface SessionLifecycleBridge {
   sessionConnectById(serverId: string): Promise<number>;
   sessionDisconnect(): Promise<number>;
   sessionReconnect(): Promise<number>;
-  sessionSwitchServer(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number>;
   /** Atomic saved-server switch: loads credentials inside the backend, authenticates the candidate, and
    *  commits the new session only on success. On failure the previous session remains intact. */
   sessionSwitchServerById(serverId: string): Promise<number>;
-  sessionSetError(error: string): Promise<number>;
-  sessionClearError(): Promise<number>;
-  sessionSetConnecting(
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ): Promise<number>;
   getSessionGeneration(): Promise<number>;
   getSessionStatus(): Promise<SessionStatus>;
   sessionHealthCheck?(): Promise<boolean>;

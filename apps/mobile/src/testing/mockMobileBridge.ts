@@ -386,7 +386,7 @@ let _deltaCounter = 0;
 
 let _appScenario: AppScenario = getAppScenario();
 const session = createMockSession();
-const { recordCall, maybeFail, emitSession, getActiveServer, updateSnapshot } = session;
+const { recordCall, maybeFail, emitSession } = session;
 let _preferences: Preferences = clonePreferences(DEFAULT_PREFERENCES);
 
 // Maindata sync listeners for qBClient.addMaindataSyncListener
@@ -598,49 +598,6 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
     },
 
     ...session.api,
-    sessionSwitchServer(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string,
-    ) {
-      recordCall('sessionSwitchServer', [serverId, serverName, serverUrl, serverUsername, serverPassword]);
-      const server = session.state.servers.find((s) => s.id === serverId);
-      if (server) {
-        emitSession('connected', server, null);
-      }
-      return Promise.resolve(GEN);
-    },
-
-    sessionSetError(error: string) {
-      recordCall('sessionSetError', [error]);
-      const server = getActiveServer();
-      emitSession('error', server, error);
-      return Promise.resolve(GEN);
-    },
-
-    sessionClearError() {
-      recordCall('sessionClearError', []);
-      const server = getActiveServer();
-      if (server) {
-        emitSession('connected', server, null);
-      }
-      return Promise.resolve(GEN);
-    },
-
-    sessionSetConnecting(
-      serverId: string,
-      serverName: string,
-      serverUrl: string,
-      serverUsername: string,
-      serverPassword: string,
-    ) {
-      recordCall('sessionSetConnecting', [serverId, serverName, serverUrl, serverUsername, serverPassword]);
-      const server = session.state.servers.find((s) => s.id === serverId);
-      updateSnapshot('connecting', server ?? null);
-      return Promise.resolve(GEN);
-    },
 
     getSessionGeneration() {
       return Promise.resolve(GEN);

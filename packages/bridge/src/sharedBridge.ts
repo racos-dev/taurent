@@ -46,23 +46,7 @@ export interface SessionHelpers {
   sessionConnectById: (serverId: string) => Promise<number>;
   sessionDisconnect: () => Promise<number>;
   sessionReconnect: () => Promise<number>;
-  sessionSwitchServer: (
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ) => Promise<number>;
   sessionSwitchServerById: (serverId: string) => Promise<number>;
-  sessionSetError: (error: string) => Promise<number>;
-  sessionClearError: () => Promise<number>;
-  sessionSetConnecting: (
-    serverId: string,
-    serverName: string,
-    serverUrl: string,
-    serverUsername: string,
-    serverPassword: string
-  ) => Promise<number>;
   getSessionGeneration: () => Promise<number>;
   getSessionStatus: () => Promise<import('./types').SessionStatus>;
   sessionHealthCheck: () => Promise<boolean>;
@@ -74,26 +58,8 @@ export function createSessionHelpers(t: Transport): SessionHelpers {
     sessionConnectById: (serverId) => t.invoke<number>('session_connect_by_id', { serverId }),
     sessionDisconnect: () => t.invoke<number>('session_disconnect'),
     sessionReconnect: () => t.invoke<number>('session_reconnect'),
-    sessionSwitchServer: (serverId, serverName, serverUrl, serverUsername, serverPassword) =>
-      t.invoke<number>('session_switch_server', {
-        serverId,
-        serverName,
-        serverUrl,
-        serverUsername,
-        serverPassword,
-      }),
     sessionSwitchServerById: (serverId) =>
       t.invoke<number>('session_switch_server_by_id', { serverId }),
-    sessionSetError: (error) => t.invoke<number>('session_set_error', { error }),
-    sessionClearError: () => t.invoke<number>('session_clear_error'),
-    sessionSetConnecting: (serverId, serverName, serverUrl, serverUsername, serverPassword) =>
-      t.invoke<number>('session_set_connecting', {
-        serverId,
-        serverName,
-        serverUrl,
-        serverUsername,
-        serverPassword,
-      }),
     getSessionGeneration: () => t.invoke<number>('get_session_generation'),
     getSessionStatus: () => t.invoke<import('./types').SessionStatus>('get_session_status'),
     sessionHealthCheck: () => t.invoke<boolean>('session_health_check'),
