@@ -31,7 +31,7 @@
  *   });
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatUserMessageForContext } from '@taurent/shared/utils/error';
 import type {
@@ -237,7 +237,7 @@ export function useSearchController({
   capabilities,
   adapters,
 }: UseSearchControllerOptions): UseSearchControllerResult {
-  const { isConnected, serverId } = scope;
+  const { isConnected, serverId, sessionGeneration } = scope;
   const queryClient = useQueryClient();
 
   // ─── Capability state — non-nullable booleans (v2) ────────────────────────
@@ -249,10 +249,12 @@ export function useSearchController({
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>([]);
 
   // ─── Active search state ────────────────────────────────────────────────
-  const [activeSearchId, setActiveSearchId] = useState<number | null>(null);
+  const [activeSearch, setActiveSearch] = useState<{ id: number; token: symbol } | null>(null);
+  const activeSearchId = activeSearch?.id ?? null;
+  const currentToken = useRef<symbol | null>(null);
+  const adaptersRef = useRef(adapters);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [searchResults, setSearchResults] = useState<SearchResults['results']>([]);
-  const [currentResultsTotal, setCurrentResultsTotal] = useState(0);
+  const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
   const [isLoadingResults, setIsLoadingResults] = useState(false);
   const [isPluginActionPending, setIsPluginActionPending] = useState(false);
 
@@ -263,104 +265,76 @@ export function useSearchController({
   );
 
   const sortedResults = useMemo(
-    () => sortSearchResults(searchResults, sortKey, sortDirection),
+    () => sortSearchResults(searchResults?.results ?? [], sortKey, sortDirection),
     [searchResults, sortKey, sortDirection],
   );
 
-  // Error counter to stop polling after repeated failures
-  const searchErrorCountRef = useRef(0);
+  // Both screens recreate adapters during render. Only a new search restarts polling.
+  useLayoutEffect(() => {
+    adaptersRef.current = adapters;
+  }, [adapters]);
 
-  // ─── Stop search if scope changes or disconnected ──────────────────────
-  useEffect(() => {
-    if (!isConnected && activeSearchId !== null) {
-      setActiveSearchId(null);
-      setSearchResults([]);
-      setSearchError(null);
-      searchErrorCountRef.current = 0;
-    }
-  }, [isConnected, activeSearchId]);
+  const resetSearch = useCallback(() => {
+    setActiveSearch(null);
+    setSearchResults(null);
+    setSearchError(null);
+    setIsLoadingResults(false);
+  }, []);
+
+  // Invalidate pending requests before a poll can use the next session's adapters.
+  useLayoutEffect(() => {
+    resetSearch();
+    return () => { currentToken.current = null; };
+  }, [serverId, sessionGeneration, isConnected, resetSearch]);
 
   // ─── Poll search results when active ────────────────────────────────────
   useEffect(() => {
-    if (activeSearchId === null) return;
-
-    let cancelled = false;
-    // pollInterval is assigned in the body of pollResults on threshold
-    // breach, so the closure must use a mutable holder.
-    let pollInterval: ReturnType<typeof setInterval> | null = null;
+    if (!activeSearch) return;
+    const { id, token } = activeSearch;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout>;
 
     async function pollResults() {
-      if (cancelled || activeSearchId === null) return;
+      if (token !== currentToken.current) return;
       setIsLoadingResults(true);
       try {
-        // Rust normalises the single-object/array/null response shape into
-        // a typed `SearchStatus[]`, so the controller just consumes the
-        // array and looks up the active search id.
-        const statuses = await adapters.getSearchStatus(activeSearchId);
-        const currentStatus = statuses.find((s) => s.id === activeSearchId);
-        const statusLabel = toStatusLabel(currentStatus?.status);
+        const statuses = await adaptersRef.current.getSearchStatus(id);
+        if (token !== currentToken.current) return;
+        const status = statuses.find((s) => s.id === id);
+        const label = toStatusLabel(status?.status);
+        const finished = label === 'Idle' || label === 'Stopped' || label === 'Failed';
 
-        if (statusLabel === 'Running') {
-          // Fetch results
-          const resultsResp = await adapters.getSearchResults(activeSearchId);
-          if (!cancelled) {
-            // Typed DTO: no shape coercion, no per-row normalisation.
-            setSearchResults(resultsResp.results);
-            setCurrentResultsTotal(resultsResp.total);
-          }
-        } else if (
-          statusLabel === 'Idle' ||
-          statusLabel === 'Stopped' ||
-          statusLabel === 'Failed'
-        ) {
-          // Search finished, fetch final results
-          const resultsResp = await adapters.getSearchResults(activeSearchId);
-          if (!cancelled) {
-            setSearchResults(resultsResp.results);
-            setCurrentResultsTotal(resultsResp.total);
-            setActiveSearchId(null);
-          }
+        if (label === 'Running' || finished) {
+          const results = await adaptersRef.current.getSearchResults(id);
+          if (token !== currentToken.current) return;
+          setSearchResults(results);
         }
 
-        if (cancelled) return;
-        if (currentStatus?.error) {
-          setSearchError(currentStatus.error);
+        if (status?.error) setSearchError(status.error);
+        failures = 0;
+        if (finished) {
+          setActiveSearch(null);
+          return;
         }
-        searchErrorCountRef.current = 0;
       } catch (err) {
-        if (!cancelled) {
-          searchErrorCountRef.current += 1;
-          setSearchError(formatUserMessageForContext(err, 'search'));
-          if (searchErrorCountRef.current >= SEARCH_ERROR_THRESHOLD) {
-            if (pollInterval !== null) {
-              clearInterval(pollInterval);
-            }
-            setActiveSearchId(null);
-            setSearchError('Search failed. Try again.');
-          }
+        if (token !== currentToken.current) return;
+        failures++;
+        if (failures >= SEARCH_ERROR_THRESHOLD) {
+          setActiveSearch(null);
+          setSearchError('Search failed. Try again.');
+          return;
         }
+        setSearchError(formatUserMessageForContext(err, 'search'));
       } finally {
-        if (!cancelled) {
-          setIsLoadingResults(false);
-        }
+        if (token === currentToken.current) setIsLoadingResults(false);
       }
+
+      timer = setTimeout(pollResults, SEARCH_STATUS_POLL_INTERVAL_MS);
     }
 
-    // Initial poll
     void pollResults();
-
-    // Poll every 2 seconds while active
-    pollInterval = setInterval(() => {
-      void pollResults();
-    }, SEARCH_STATUS_POLL_INTERVAL_MS);
-
-    return () => {
-      cancelled = true;
-      if (pollInterval !== null) {
-        clearInterval(pollInterval);
-      }
-    };
-  }, [activeSearchId, adapters]);
+    return () => clearTimeout(timer);
+  }, [activeSearch]);
 
   // ─── Start search ────────────────────────────────────────────────────────
   // currentQuery: optional override when caller has a more recent value than hook state
@@ -371,10 +345,9 @@ export function useSearchController({
       return;
     }
 
-    setSearchError(null);
-    setSearchResults([]);
-    setCurrentResultsTotal(0);
-    searchErrorCountRef.current = 0;
+    const token = Symbol();
+    currentToken.current = token;
+    resetSearch();
 
     // The bridge returns a typed `{ id: number }` envelope on success; the
     // Rust side rejects the request via the rejected promise (string
@@ -386,26 +359,35 @@ export function useSearchController({
         selectedPlugins.join('|'),
         selectedCategory,
       );
+      if (token !== currentToken.current) return;
       if (typeof response.id === 'number' && response.id >= 0) {
-        setActiveSearchId(response.id);
+        setActiveSearch({ id: response.id, token });
       } else {
         setSearchError(formatUserMessageForContext(new Error(`Backend returned invalid search ID: ${String(response.id)}`), 'search'));
       }
     } catch (err) {
-      setSearchError(formatUserMessageForContext(err, 'search'));
+      if (token === currentToken.current) {
+        setSearchError(formatUserMessageForContext(err, 'search'));
+      }
     }
-  }, [adapters, query, selectedPlugins, selectedCategory]);
+  }, [adapters, query, selectedPlugins, selectedCategory, resetSearch]);
 
   // ─── Stop search ────────────────────────────────────────────────────────
   const stopSearchFn = useCallback(async () => {
-    if (activeSearchId === null) return;
+    if (!activeSearch) return;
+    const { id, token } = activeSearch;
     try {
-      await adapters.stopSearch(activeSearchId);
-      setActiveSearchId(null);
+      await adapters.stopSearch(id);
+      if (token !== currentToken.current) return;
+      currentToken.current = null;
+      setActiveSearch(null);
+      setIsLoadingResults(false);
     } catch (err) {
-      setSearchError(formatUserMessageForContext(err, 'search'));
+      if (token === currentToken.current) {
+        setSearchError(formatUserMessageForContext(err, 'search'));
+      }
     }
-  }, [adapters, activeSearchId]);
+  }, [adapters, activeSearch]);
 
   // ─── Delete search ───────────────────────────────────────────────────────
   const deleteSearchFn = useCallback(
@@ -505,7 +487,7 @@ export function useSearchController({
     deleteSearch: deleteSearchFn,
 
     searchResults: sortedResults,
-    currentResultsTotal,
+    currentResultsTotal: searchResults?.total ?? 0,
     isLoadingResults,
 
     sortKey,
