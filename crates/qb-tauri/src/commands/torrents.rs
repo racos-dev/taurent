@@ -1342,14 +1342,11 @@ pub struct SearchStartResponse {
 #[tauri::command]
 pub async fn start_search(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
     query: String,
     plugins: String,
     category: String,
 ) -> Result<SearchStartResponse, String> {
     let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/start";
     let raw: serde_json::Value = qb_post(
@@ -1370,11 +1367,9 @@ pub async fn start_search(
     // surface as backend errors rather than being silently truncated.
     let id = parse_search_start_id(&raw).map_err(|e| e.to_string())?;
 
-    emit_resource_invalidated(&app, gen, server_id.clone(), "search".to_string());
-
     Ok(SearchStartResponse {
-        session_generation: gen,
-        server_id,
+        session_generation: request.session_generation,
+        server_id: request.server_id,
         id,
     })
 }
@@ -1382,21 +1377,16 @@ pub async fn start_search(
 #[tauri::command]
 pub async fn stop_search(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
     id: i32,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/stop";
     let _ = qb_post(&request, path, &[("id", &id.to_string())]).await?;
 
-    emit_resource_invalidated(&app, gen, server_id.clone(), "search".to_string());
-
     Ok(OperationResponse {
-        session_generation: gen,
-        server_id,
+        session_generation: request.session_generation,
+        server_id: request.server_id,
         success: true,
     })
 }
@@ -1439,21 +1429,16 @@ pub async fn get_search_results(
 #[tauri::command]
 pub async fn delete_search(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
     id: i32,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/delete";
     let _ = qb_post(&request, path, &[("id", &id.to_string())]).await?;
 
-    emit_resource_invalidated(&app, gen, server_id.clone(), "search".to_string());
-
     Ok(OperationResponse {
-        session_generation: gen,
-        server_id,
+        session_generation: request.session_generation,
+        server_id: request.server_id,
         success: true,
     })
 }

@@ -583,6 +583,7 @@ const MOCK_TORRENT_FILES: TorrentFile[] = [
 function createMockMobileBridge(transport?: Transport): MobileBridge {
   // Transport is accepted for API compatibility but not used in mock mode
   void transport;
+  let pluginVersion = 1;
 
   return {
     capabilities: MOBILE_CAPABILITIES,
@@ -1222,7 +1223,9 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       getSearchPlugins() {
         recordCall('qBClient.getSearchPlugins', []);
-        return Promise.resolve([]);
+        return Promise.resolve([
+          { name: 'example', fullName: 'Example', enabled: true, version: String(pluginVersion), url: '' },
+        ]);
       },
 
       installSearchPlugin(sources: string) {
@@ -1242,6 +1245,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       updateSearchPlugins() {
         recordCall('qBClient.updateSearchPlugins', []);
+        pluginVersion++;
         return Promise.resolve(OK());
       },
     },

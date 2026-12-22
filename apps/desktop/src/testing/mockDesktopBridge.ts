@@ -539,6 +539,7 @@ const MOCK_TORRENT_FILES: TorrentFile[] = [
 
 function createMockBridge(): DesktopBridge {
   const GEN = 1;
+  let pluginVersion = 1;
 
   return {
     capabilities: DESKTOP_CAPABILITIES,
@@ -963,11 +964,18 @@ function createMockBridge(): DesktopBridge {
       getSearchStatus() { return Promise.resolve({}); },
       getSearchResults() { return Promise.resolve({}); },
       deleteSearch() { return Promise.resolve(OK()); },
-      getSearchPlugins() { return Promise.resolve({}); },
+      getSearchPlugins() {
+        return Promise.resolve([
+          { name: 'example', fullName: 'Example', enabled: true, version: String(pluginVersion), url: '' },
+        ]);
+      },
       installSearchPlugin() { return Promise.resolve(OK()); },
       uninstallSearchPlugin() { return Promise.resolve(OK()); },
       enableSearchPlugin() { return Promise.resolve(OK()); },
-      updateSearchPlugins() { return Promise.resolve(OK()); },
+      updateSearchPlugins() {
+        pluginVersion++;
+        return Promise.resolve(OK());
+      },
     },
 
     // ── Servers ────────────────────────────────────────────────────────────────

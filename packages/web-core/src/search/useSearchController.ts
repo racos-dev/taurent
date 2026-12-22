@@ -41,6 +41,8 @@ import type {
   SearchResults,
   SearchStatus,
 } from '@taurent/bridge';
+import { invalidateSearchPlugins } from '../query/invalidation';
+import { buildSearchPluginsKey } from '../query/keys';
 import type { QueryScope } from '../query/scope';
 import type { AppCapabilities } from '../capabilities';
 import {
@@ -228,7 +230,6 @@ function toStatusLabel(raw: string | undefined | null): SearchStatusLabel {
 // Hook
 // ---------------------------------------------------------------------------
 
-const SEARCH_QUERY_KEY_PREFIX = 'search';
 const SEARCH_STATUS_POLL_INTERVAL_MS = 2000;
 const SEARCH_ERROR_THRESHOLD = 5;
 
@@ -394,17 +395,16 @@ export function useSearchController({
     async (id: number) => {
       try {
         await adapters.deleteSearch(id);
-        queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY_PREFIX, 'status'] });
       } catch (err) {
         setSearchError(formatUserMessageForContext(err, 'search'));
       }
     },
-    [adapters, queryClient]
+    [adapters]
   );
 
   // ─── Plugin list query ─────────────────────────────────────────────────
   const pluginsQuery = useQuery<NormalizedSearchPlugin[], Error>({
-    queryKey: [SEARCH_QUERY_KEY_PREFIX, 'plugins', serverId, scope.sessionGeneration],
+    queryKey: buildSearchPluginsKey(serverId, sessionGeneration),
     queryFn: async () => {
       // Bridge returns a typed `SearchPlugin[]`; only UI-facing default for
       // the optional `supportedCategories` is needed.
@@ -421,12 +421,12 @@ export function useSearchController({
       setIsPluginActionPending(true);
       try {
         await adapters.enableSearchPlugin(name, enable);
-        queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY_PREFIX, 'plugins'] });
+        invalidateSearchPlugins(queryClient, scope);
       } finally {
         setIsPluginActionPending(false);
       }
     },
-    [adapters, queryClient]
+    [adapters, queryClient, scope]
   );
 
   const uninstallPluginFn = useCallback(
@@ -434,12 +434,12 @@ export function useSearchController({
       setIsPluginActionPending(true);
       try {
         await adapters.uninstallSearchPlugin(name);
-        queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY_PREFIX, 'plugins'] });
+        invalidateSearchPlugins(queryClient, scope);
       } finally {
         setIsPluginActionPending(false);
       }
     },
-    [adapters, queryClient]
+    [adapters, queryClient, scope]
   );
 
   const installPluginFn = useCallback(
@@ -447,23 +447,23 @@ export function useSearchController({
       setIsPluginActionPending(true);
       try {
         await adapters.installSearchPlugin(sourceUrl);
-        queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY_PREFIX, 'plugins'] });
+        invalidateSearchPlugins(queryClient, scope);
       } finally {
         setIsPluginActionPending(false);
       }
     },
-    [adapters, queryClient]
+    [adapters, queryClient, scope]
   );
 
   const updatePluginsFn = useCallback(async () => {
     setIsPluginActionPending(true);
     try {
       await adapters.updateSearchPlugins();
-      queryClient.invalidateQueries({ queryKey: [SEARCH_QUERY_KEY_PREFIX, 'plugins'] });
+      invalidateSearchPlugins(queryClient, scope);
     } finally {
       setIsPluginActionPending(false);
     }
-  }, [adapters, queryClient]);
+  }, [adapters, queryClient, scope]);
 
   // ─── Derive searching state ──────────────────────────────────────────────
   const isSearching = activeSearchId !== null;

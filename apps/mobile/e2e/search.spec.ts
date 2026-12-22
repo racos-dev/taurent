@@ -64,3 +64,11 @@ test.describe('mobile search screen in shell', () => {
     }
   });
 });
+
+test('shows the refetched plugin version after updating search plugins', async ({ page }) => {
+  await gotoMobile(page, { path: '/search' });
+  await page.getByRole('button', { name: 'Manage plugins' }).click();
+  await expect(page.getByText('v1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Update All' }).click();
+  await expect(page.getByText('v2', { exact: true })).toBeVisible();
+});
