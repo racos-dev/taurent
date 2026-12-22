@@ -17,6 +17,7 @@ const opts = args || {}
 const MAX_PARALLEL = opts.maxParallel || 3 // issues built at once
 const MAX_ROUNDS = opts.maxRounds || 10 // plan-build rounds per run
 const MAX_FIX_ROUNDS = opts.maxFixRounds || 3 // build-and-review rounds per issue
+const MAX_UPDATES = 3 // branch updates from main (or other head changes) reviewed again per issue, on top of the fix rounds
 const MAX_NEW_ISSUES = opts.maxNewIssues ?? 3 // issues the planner may create per run
 // `/build 330 281` passes the numbers as text: they are the only issues, as `only` would be.
 const ONLY = Array.isArray(opts.only) ? opts.only : typeof args === 'string' || typeof args === 'number' ? (String(args).match(/\d+/g) || []).map(Number) : null
@@ -122,10 +123,11 @@ async function buildOne(issue) {
   let branch = null
   let clarified = false
   let last = ''
-  let reviewAgain = false
+  let recheck = '' // set when an approved head changed: what the next review covers
+  let updates = 0
 
   for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
-    if (!reviewAgain) {
+    if (!recheck) {
       const impl = await agent(task, {
         label: `${pr ? 'fix' : 'implement'} ${tag} (${by}) round ${round}`, phase: 'Implement', agentType: 'implementer', model, isolation: 'worktree', schema: IMPL,
       })
@@ -149,12 +151,12 @@ async function buildOne(issue) {
         continue
       }
     }
-    reviewAgain = false
 
-    const review = await agent(`Review pull request #${pr} for issue #${issue.number}: ${issue.title}`, {
+    const review = await agent(`Review pull request #${pr} for issue #${issue.number}: ${issue.title}${recheck}`, {
       label: `review ${tag} round ${round}`, phase: 'Review', agentType: 'reviewer', model: 'opus', effort: 'high', isolation: 'worktree', schema: REVIEW,
     })
     if (!review) return decideStuck(issue, 'the reviewer did not return', pr)
+    recheck = ''
 
     let findings = review.findings
     if (review.approved && !review.commit) findings = ['Review omitted the approved commit SHA.']
@@ -162,8 +164,10 @@ async function buildOne(issue) {
       const merge = await mergeOne(pr, issue, review.commit)
       if (merge && merge.merged) return { issue, outcome: 'merged', pr }
       if (merge && merge.reviewAgain) {
-        reviewAgain = true
-        last = merge.reason || 'head changed; fresh review required'
+        const reason = merge.reason || 'the head changed'
+        if (++updates > MAX_UPDATES) return decideStuck(issue, `The approved head changed more than ${MAX_UPDATES} times. Last reason: ${reason}`, pr)
+        recheck = `\nRe-review: commit ${review.commit} was approved, then the head changed: ${reason}`
+        round-- // a changed head does not use up a fix round
         continue
       }
       findings = [`The pull request could not be merged: ${(merge && merge.reason) || 'the merger did not return'}`]
@@ -216,20 +220,21 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
   for (const r of results) {
     const row = { number: r.issue.number, title: r.issue.title, note: r.note, pr: r.pr }
     turns.set(row.number, (turns.get(row.number) || 0) + 1)
+    // this turn replaces what an earlier round reported
+    summary.waiting = summary.waiting.filter((w) => w.number !== row.number)
+    summary.clarified = summary.clarified.filter((c) => c.number !== row.number)
     if (r.outcome === 'waiting') {
       // back in the queue: the planner lists it as ready again once its new blocker is closed
-      summary.waiting = summary.waiting.filter((w) => w.number !== row.number).concat([row])
+      summary.waiting.push(row)
       continue
     }
     gaveUp.add(r.issue.number)
     if (r.outcome === 'merged') {
-      summary.waiting = summary.waiting.filter((w) => w.number !== row.number)
       summary.merged.push({ number: r.issue.number, title: r.issue.title, pr: r.pr })
       merged = true
-    } else if (r.outcome === 'clarified' && turns.get(row.number) < 2) {
-      gaveUp.delete(row.number) // answered twice: one more turn in a later round of this run, on the same pull request
     } else if (r.outcome === 'clarified') {
-      summary.clarified.push(row) // answered again on its second turn: left for the next run, with its pull request open
+      summary.clarified.push(row) // its pull request stays open for a later round or the next run
+      if (turns.get(row.number) < 2) gaveUp.delete(row.number) // one more turn, if this run has a later round
     } else if (r.outcome === 'stuck') {
       summary.stuck.push(row)
     } else {
