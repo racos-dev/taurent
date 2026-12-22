@@ -11,13 +11,8 @@ const { useSessionOptions } = createSessionAdapter({
   listenerFactories: { createSessionEventListener, createResourceInvalidatedListener },
   retryConfig: {
     maxAttempts: MAX_RETRY_ATTEMPTS,
-    baseDelayMs: 0,
-    performRetry: async (_serverId: string, attemptNumber: number) => {
-      // Desktop exponential backoff: delay grows with each attempt
-      const delayMs = RETRY_DELAY_MS * Math.pow(2, attemptNumber - 1);
-      await new Promise<void>((resolve) => window.setTimeout(resolve, delayMs));
-      await BridgeAdapter.sessionReconnect();
-    },
+    delayMs: (attempt) => RETRY_DELAY_MS * 2 ** (attempt - 1),
+    performRetry: () => BridgeAdapter.sessionReconnect(),
   },
 });
 
