@@ -668,7 +668,8 @@ export function DetailPanel() {
               ) : null}
               <TorrentDetailsPeersSection
                 variant="desktop"
-                peers={peers as PeerRow[] | undefined}
+                peers={peers}
+                supportsPeerContribution={capabilities.supportsPeerContribution}
                 isLoading={peersLoading}
                 error={peersError}
                 onRetry={peersRefetch}

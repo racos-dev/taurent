@@ -27,6 +27,7 @@ export interface PeerRow {
   flags: string;
   flags_desc: string;
   relevance: number;
+  contribution?: number;
   files: string;
   country?: string;
   country_code?: string;
@@ -119,6 +120,7 @@ export interface FolderStats {
 export interface TorrentDetailsPeersSectionProps extends SectionStateProps {
   variant?: 'desktop' | 'mobile';
   peers: PeerRow[] | undefined;
+  supportsPeerContribution: boolean;
   onBanPeer?: (peerKey: string) => Promise<void>;
   onAddPeers?: () => void;
   onCopyPeerAddress?: (peer: PeerRow) => void;

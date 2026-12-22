@@ -1,7 +1,7 @@
 // Deterministic torrent/maindata fixture factory for tests.
 // All fields required by the Torrent type are populated.
 
-import type { MaindataSyncChangedEvent } from '../../types';
+import type { MaindataSyncChangedEvent, SyncTorrentPeers } from '../../types';
 import type {
   Torrent,
   SyncMainData,
@@ -9,6 +9,25 @@ import type {
   Category,
   SyncServerState,
 } from '@taurent/shared/types/qbittorrent';
+
+export const torrentPeers: SyncTorrentPeers = {
+  rid: 1,
+  full_update: true,
+  peers: {
+    '192.0.2.1:6881': {
+      ip: '192.0.2.1', port: 6881, client: 'Transmission', progress: 0.8, relevance: 0.6,
+      dl_speed: 524288, downloaded: 8388608, country: 'France', connection: 'TCP', flags: 'D',
+    },
+    '192.0.2.2:6881': {
+      ip: '192.0.2.2', port: 6881, client: 'qBittorrent', progress: 1, relevance: 0.9, contribution: 1.25,
+      dl_speed: 262144, downloaded: 4194304, country: 'Romania', connection: 'TCP', flags: 'D',
+    },
+    '192.0.2.3:6881': {
+      ip: '192.0.2.3', port: 6881, client: 'Deluge', progress: 0.4, relevance: 0.2, contribution: 0,
+      up_speed: 65536, uploaded: 1048576, country: 'Germany', connection: 'TCP', flags: 'U',
+    },
+  },
+};
 
 /**
  * Creates a single Torrent with all fields populated.

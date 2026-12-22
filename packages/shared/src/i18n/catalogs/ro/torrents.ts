@@ -199,7 +199,7 @@ export const romanianTorrents = {
       },
       peers: {
         countryRegion: 'Țară/Regiune', ip: 'IP', port: 'Port', connection: 'Conexiune', flags: 'Indicatori',
-        client: 'Client', relevance: 'Relevanță', files: 'Fișiere', add: 'Adaugă parteneri…',
+        client: 'Client', contribution: 'Contribuție', relevance: 'Relevanță', files: 'Fișiere', add: 'Adaugă parteneri…',
         copyAddress: 'Copiază IP:port', banPermanently: 'Blochează permanent partenerul',
         banThisPeer: 'Blochează acest partener', ban: 'Blochează', down: 'Descărcare', up: 'Încărcare',
         loadError: 'Partenerii nu au putut fi încărcați', banTitle: 'Blochează partenerul',

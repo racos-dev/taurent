@@ -491,3 +491,21 @@ test('HTTP sources and trackers retain failed input and close after retry', asyn
   expect(trackerCalls).toHaveLength(3);
   expect(trackerCalls[2].args).toEqual([hash, trackerUrl]);
 });
+
+test('peer contribution sorts server percentages with missing values last', async ({ page }) => {
+  await loadMainWindow(page);
+  await getFirstVisibleTorrentRow(page).click();
+  await page.getByRole('tab', { name: 'Peers' }).click();
+  const header = page.getByRole('columnheader', { name: /Contribution/ });
+  const cells = page.getByRole('table').filter({ has: header }).locator('tbody td:nth-last-child(2)');
+  await header.click();
+  await expect(cells).toHaveText(['125.0%', '0.0%', '—']);
+  await header.click();
+  await expect(cells).toHaveText(['0.0%', '125.0%', '—']);
+
+  await gotoDesktop(page, { scenario: 'small-100', path: '/?mockLegacyPeerContribution=1' });
+  await getFirstVisibleTorrentRow(page).click();
+  await page.getByRole('tab', { name: 'Peers' }).click();
+  await expect(page.getByRole('cell', { name: '192.0.2.1' })).toBeVisible();
+  await expect(header).toHaveCount(0);
+});

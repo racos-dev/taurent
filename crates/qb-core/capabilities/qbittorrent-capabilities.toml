@@ -134,6 +134,7 @@ adds = [
   { name = "supports_speed_limits_api", description = "Speed limits get/set API (getSpeedLimits/setSpeedLimits)" },
   { name = "supports_file_download", description = "Torrent file download endpoint (downloadFile)" },
   { name = "supports_latency_statistics", description = "Queued tracker announces and request latency in server state" },
+  { name = "supports_peer_contribution", description = "Peer contribution in sync/torrentPeers" },
 ]
 
 [versions."2.16.2"]

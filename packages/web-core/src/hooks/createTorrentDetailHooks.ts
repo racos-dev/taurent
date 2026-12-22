@@ -5,7 +5,7 @@
 // web-core so both platforms can share the same wiring.
 
 import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { hashKey, useQuery } from '@tanstack/react-query';
 import {
   useTorrentProperties as useTorrentPropertiesBase,
   useTorrentTrackers as useTorrentTrackersBase,
@@ -48,13 +48,14 @@ export interface PeerRow {
   flags: string;
   flags_desc: string;
   relevance: number;
+  contribution?: number;
   files: string;
   country?: string;
   country_code?: string;
 }
 
 /** Apply defaults so partial peer payloads never render NaN / undefined in the UI. */
-function normalizePeerRow(peer: PeerRow): PeerRow {
+function normalizePeerRow(peer: Partial<PeerRow> & { key: string }): PeerRow {
   return {
     key: peer.key,
     ip: peer.ip ?? '',
@@ -69,6 +70,7 @@ function normalizePeerRow(peer: PeerRow): PeerRow {
     flags: peer.flags ?? '',
     flags_desc: peer.flags_desc ?? '',
     relevance: peer.relevance ?? 0,
+    contribution: peer.contribution,
     files: peer.files ?? '',
     country: peer.country,
     country_code: peer.country_code,
@@ -249,81 +251,31 @@ export function createTorrentDetailHooks(options: {
     const { enabled = true } = opts;
     const { isConnected, isHydrated, serverId, sessionGeneration } = scopeProvider();
 
-    // RID-based incremental sync state — lives outside the queryFn so it persists
-    // across refetches. Resets automatically when the torrent hash changes.
-    const peerRidRef = useRef<number>(0);
-    const prevHashRef = useRef<string | null>(null);
-    const accumulatedPeersRef = useRef<PeerRow[]>([]);
+    const syncRef = useRef<{ key: string; rid: number; peers: PeerRow[] } | null>(null);
 
     const { data: peers = [], isLoading, error, refetch, isFetching } = useQuery<PeerRow[]>({
       queryKey: torrentPeersKey({ serverId, sessionGeneration, isConnected }, hash),
-      queryFn: async () => {
+      queryFn: async ({ queryKey }) => {
         if (!hash) return [];
 
-        let shouldSort = false;
-
-        // Detect hash change — reset incremental state so the next fetch is a clean full read
-        if (prevHashRef.current !== hash) {
-          prevHashRef.current = hash;
-          peerRidRef.current = 0;
-          accumulatedPeersRef.current = [];
-          shouldSort = true;
+        // Capture this scope before awaiting so a late delta only updates its own rows.
+        const key = hashKey(queryKey);
+        if (syncRef.current?.key !== key) {
+          syncRef.current = { key, rid: 0, peers: [] };
         }
+        const sync = syncRef.current;
+        const response = await bridge.torrents.syncTorrentPeers(hash, sync.rid);
+        sync.rid = response.rid;
+        if (response.full_update) sync.peers = [];
+        if (!response.peers && !response.peers_removed?.length) return sync.peers;
 
-        const response = await bridge.torrents.syncTorrentPeers(hash, peerRidRef.current);
-
-        // Advance the RID for the next incremental poll
-        peerRidRef.current = response.rid;
-
-        // Apply incremental peer updates using qBittorrent sync semantics:
-        //   - full_update=true  → replace entire peer list (new torrent or server reset)
-        //   - peers_removed     → remove departed peers from accumulation
-        //   - peers             → merge new/updated peers into accumulation
-        if (response.full_update) {
-          accumulatedPeersRef.current = [];
-          shouldSort = true;
+        const rows = new Map(sync.peers.map((peer) => [peer.key, peer]));
+        for (const address of response.peers_removed ?? []) rows.delete(address);
+        for (const [address, delta] of Object.entries(response.peers ?? {})) {
+          rows.set(address, normalizePeerRow({ ...rows.get(address), ...delta, key: address }));
         }
-
-        if (response.peers_removed) {
-          const removedKeys = new Set(response.peers_removed);
-          accumulatedPeersRef.current = accumulatedPeersRef.current.filter(
-            (p) => !removedKeys.has(p.key)
-          );
-          if (response.peers_removed.length > 0) {
-            shouldSort = true;
-          }
-        }
-
-        if (response.peers) {
-          const incoming = Object.entries(response.peers).map(
-            ([key, peer]) => ({ key, ...peer } as PeerRow)
-          );
-          // Merge: existing peers are updated with only the fields present in the
-          // delta payload (partial rows); new peers are inserted as full rows.
-          const existingMap = new Map(
-            accumulatedPeersRef.current.map((p) => [p.key, p])
-          );
-          for (const peer of incoming) {
-            const existing = existingMap.get(peer.key);
-            if (existing) {
-              // Merge partial delta onto the accumulated row, then normalize.
-              existingMap.set(peer.key, normalizePeerRow({ ...existing, ...peer }));
-            } else {
-              existingMap.set(peer.key, normalizePeerRow(peer));
-            }
-          }
-          accumulatedPeersRef.current = Array.from(existingMap.values());
-          if (incoming.length > 0) {
-            shouldSort = true;
-          }
-        }
-
-        // Sort by download speed descending for display consistency
-        if (shouldSort) {
-          accumulatedPeersRef.current.sort((left, right) => right.dl_speed - left.dl_speed);
-        }
-
-        return accumulatedPeersRef.current;
+        sync.peers = [...rows.values()].sort((a, b) => b.dl_speed - a.dl_speed);
+        return sync.peers;
       },
       enabled: enabled && isConnected && isHydrated && !!hash && serverId !== null,
       // Coordinator manages polling via refetch(); disable built-in polling so

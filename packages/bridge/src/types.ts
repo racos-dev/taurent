@@ -331,6 +331,7 @@ export interface SyncTorrentPeers {
     flags?: string;
     flags_desc?: string;
     relevance?: number;
+    contribution?: number;
     files?: string;
     country?: string;
     country_code?: string;

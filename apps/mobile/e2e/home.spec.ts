@@ -181,3 +181,26 @@ test('HTTP sources and trackers retain failed input and close after retry', asyn
   expect(trackerCalls).toHaveLength(3);
   expect(trackerCalls[2].args).toEqual([hash, trackerUrl]);
 });
+
+test('peer contribution scrolls into view at 320px and is hidden on legacy servers', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  for (const path of ['/', '/?mockLegacyPeerContribution=1']) {
+    await gotoMobile(page, { scenario: 'small-100', path });
+    await page.getByText('Torrent 100', { exact: true }).first().click();
+    await page.getByRole('tab', { name: 'Peers' }).click();
+    await expect(page.getByRole('cell', { name: '192.0.2.1' })).toBeVisible();
+    const header = page.getByRole('columnheader', { name: /Contribution/ });
+    if (path === '/') {
+      const table = page.getByRole('table').filter({ has: header });
+      await expect(header).not.toBeInViewport();
+      await header.scrollIntoViewIfNeeded();
+      await expect(header).toBeInViewport({ ratio: 1 });
+      expect(await table.evaluate((element) => element.parentElement?.scrollLeft)).toBeGreaterThan(0);
+      await header.click();
+      const cells = table.locator('tbody td:nth-last-child(2)');
+      await expect(cells).toHaveText(['125.0%', '0.0%', '—']);
+    } else {
+      await expect(header).toHaveCount(0);
+    }
+  }
+});

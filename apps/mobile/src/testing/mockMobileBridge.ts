@@ -25,7 +25,7 @@ import type {
 } from '@taurent/bridge/types';
 import { MOBILE_CAPABILITIES } from '@taurent/bridge/contracts/capabilities';
 import type { ResourceInvalidatedEvent, SessionChangedEvent } from '@taurent/bridge/events';
-import { createMaindataState } from '@taurent/bridge/testing/fixtures/torrent';
+import { createMaindataState, torrentPeers } from '@taurent/bridge/testing/fixtures/torrent';
 import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
 import { isValidSortField } from '@taurent/shared/utils/sortTorrents';
 import type { MaindataState, Preferences, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
@@ -814,7 +814,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       syncTorrentPeers(hash: string, rid?: number) {
         recordCall('torrents.syncTorrentPeers', [hash, rid]);
-        return Promise.resolve({ rid: rid ?? 0, full_update: true });
+        return Promise.resolve(torrentPeers);
       },
 
       setAutoManagement(hashes: string[], enable: boolean) {

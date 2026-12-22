@@ -128,6 +128,7 @@ export function describeMockBridgeContract(bridge: ContractBridge): void {
         supports_latency_statistics: true,
         supports_metadata_api: true,
         supports_pause_resume: true,
+        supports_peer_contribution: true,
         supports_piece_availability: true,
         supports_process_info: true,
         supports_rss: true,
