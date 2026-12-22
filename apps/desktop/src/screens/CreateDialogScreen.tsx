@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, Input } from '@taurent/web-ui';
 import { isConflictError } from '@taurent/shared/utils/error';
-import { useQBClient } from '../connection/QBClientProvider';
 import { useCreateCategory } from '../hooks/platform/useCategories';
 import { useCreateTags } from '../hooks/platform/useTags';
 import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
@@ -23,7 +21,6 @@ export function CreateDialogScreen() {
   const type = (searchParams.get('type') ?? 'category') as 'category' | 'tag';
   const hashesParam = searchParams.get('hashes') ?? '';
   const hashes = hashesParam ? hashesParam.split(',').filter(Boolean) : [];
-  const { serverId, sessionGeneration } = useQBClient();
   const createCategory = useCreateCategory();
   const createTags = useCreateTags();
   const { setCategory, addTags } = useTorrentActions();
@@ -113,12 +110,6 @@ export function CreateDialogScreen() {
         }
         if (hashes.length > 0) {
           await addTags.mutateAsync({ hashes, tags: [trimmedName] });
-          // Rust only invalidates tags, so refresh torrents in the other windows too.
-          await emit('resource-invalidated', {
-            session_generation: sessionGeneration,
-            server_id: serverId,
-            resource: 'torrents',
-          });
         }
       }
       await dismissDialogWindow();

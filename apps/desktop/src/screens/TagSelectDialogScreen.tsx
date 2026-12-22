@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
 import { Checkbox, DialogActions } from '@taurent/web-ui';
 import { extractHttpReason } from '@taurent/shared/utils/error';
 import { parseTorrentTags } from '@taurent/shared';
-import { useQBClient } from '../connection/QBClientProvider';
 import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { useTags } from '../hooks/platform/useTags';
 import { useLiveTorrentByHash } from '../hooks/torrents/useLiveTorrentByHash';
@@ -18,7 +16,6 @@ export function TagSelectDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
   const { addTags, removeTags } = useTorrentActions();
 
   const hashesParam = searchParams.get('hashes') ?? '';
@@ -65,12 +62,6 @@ export function TagSelectDialogScreen() {
     setAddTagsPending(true);
     try {
       await addTags.mutateAsync({ hashes, tags: toAdd });
-      // Rust only invalidates tags, so refresh torrents in the other windows too.
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
       await dismissDialogWindow();
     } catch (err) {
       console.error('Failed to add tags:', extractHttpReason(err));
@@ -90,12 +81,6 @@ export function TagSelectDialogScreen() {
     setRemoveTagsPending(true);
     try {
       await removeTags.mutateAsync({ hashes, tags: toRemove });
-      // Rust only invalidates tags, so refresh torrents in the other windows too.
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
       await dismissDialogWindow();
     } catch (err) {
       console.error('Failed to remove tags:', extractHttpReason(err));

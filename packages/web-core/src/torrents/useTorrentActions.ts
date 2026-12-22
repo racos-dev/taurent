@@ -156,23 +156,20 @@ export function useTorrentActions({
   // Always-available shared mutations
   const pause = usePauseTorrents({ scope, mutationFn: pauseTorrents });
   const resume = useResumeTorrents({ scope, mutationFn: resumeTorrents });
-  const delete_ = useDeleteTorrents({ scope, mutationFn: deleteTorrents });
-  const recheck = useRecheckTorrents({ scope, mutationFn: recheckTorrents });
+  const delete_ = useDeleteTorrents({ mutationFn: deleteTorrents });
+  const recheck = useRecheckTorrents({ mutationFn: recheckTorrents });
   const reannounce = useReannounceTorrents({ scope, mutationFn: reannounceTorrents });
-  const forceStart = useSetForceStart({ scope, mutationFn: setForceStart });
+  const forceStart = useSetForceStart({ mutationFn: setForceStart });
 
   // Always-exposed if provided (no explicit capability gate)
   // Wrapped to be no-ops when the capability is absent, so hooks are called unconditionally.
   const setCategory_ = useSetTorrentCategory({
-    scope,
     mutationFn: setCategory ?? (async () => {}),
   });
   const addTags_ = useAddTorrentTags({
-    scope,
     mutationFn: addTags ?? (async () => {}),
   });
   const removeTags_ = useRemoveTorrentTags({
-    scope,
     mutationFn: removeTags ?? (async () => {}),
   });
 

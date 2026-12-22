@@ -26,9 +26,12 @@ import { invalidateTorrentTrackers } from '../query/invalidation';
  * still pass broader user-facing inputs like `string | string[]`.
  */
 export interface UseTorrentMutationOptions<TNormalized> {
-  scope: QueryScope;
   mutationFn: (variables: TNormalized) => Promise<unknown>;
   onSuccess?: () => void;
+}
+
+interface ScopedTorrentMutationOptions<TNormalized> extends UseTorrentMutationOptions<TNormalized> {
+  scope: QueryScope;
 }
 
 /**
@@ -39,7 +42,7 @@ export function usePauseTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -66,7 +69,7 @@ export function useResumeTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -133,7 +136,7 @@ export function useReannounceTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -254,7 +257,7 @@ export function useAddTrackers({
   mutationFn,
   onSuccess,
   onError,
-}: UseTorrentMutationOptions<AddTrackersVariables> & { onError?: (error: Error) => void }) {
+}: ScopedTorrentMutationOptions<AddTrackersVariables> & { onError?: (error: Error) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
