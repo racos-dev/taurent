@@ -381,6 +381,14 @@ export interface Category {
 // Core fields are required. `free_space_on_disk` is optional — qBittorrent
 // added it in a later API version and it may be absent on older builds.
 // Mirrors the Rust-owned `qb_core::dto::TransferInfoDto`.
+/** Both sets of global limits in bytes per second (0 = unlimited). */
+export interface SpeedLimits {
+  up_limit: number;
+  dl_limit: number;
+  alt_up_limit: number;
+  alt_dl_limit: number;
+}
+
 export interface TransferInfo {
   dl_info_speed: number;
   dl_info_data: number;

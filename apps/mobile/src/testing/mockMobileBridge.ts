@@ -875,6 +875,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       setSessionPaused: session.setSessionPaused,
 
+      getSpeedLimits: session.getSpeedLimits,
+      setSpeedLimits: session.setSpeedLimits,
       toggleSpeedLimitsMode() {
         recordCall('transfer.toggleSpeedLimitsMode', []);
         _preferences.use_alt_speed_limits = !_preferences.use_alt_speed_limits;

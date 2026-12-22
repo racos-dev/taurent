@@ -72,6 +72,7 @@ export { SettingToggle } from './components/shared/SettingToggle';
 export type { SettingToggleProps } from './components/shared/SettingToggle';
 export { InfoRow } from './components/shared/InfoRow';
 export type { InfoRowProps } from './components/shared/InfoRow';
+export { SpeedLimitFields } from './components/dialogs/SpeedLimitFields';
 export { NumberInputModal } from './components/dialogs/NumberInputModal';
 export type { NumberInputModalProps } from './components/dialogs/NumberInputModal';
 export { FilterListItem } from './components/management/FilterListItem';

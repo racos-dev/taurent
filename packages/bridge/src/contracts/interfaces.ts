@@ -16,6 +16,7 @@ export type AppUpdateProgress =
   | { event: 'Progress'; chunkLength: number; downloaded: number; contentLength: number | null }
   | { event: 'Finished'; downloaded: number; contentLength: number | null };
 
+import type { SpeedLimits } from '@taurent/shared';
 import { BridgeCapabilities } from './capabilities';
 
 import type {
@@ -34,6 +35,7 @@ import type {
   TagsResponse,
   TransferInfoResponse,
   SpeedLimitsModeResponse,
+  SpeedLimitsResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
   DefaultSavePathResponse,
@@ -130,6 +132,8 @@ export interface TransferBridge {
   getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse>;
   toggleSpeedLimitsMode(): Promise<OperationResponse>;
   setSessionPaused(paused: boolean): Promise<OperationResponse>;
+  getSpeedLimits(): Promise<SpeedLimitsResponse>;
+  setSpeedLimits(limits: SpeedLimits, sessionGeneration: number): Promise<OperationResponse>;
   getDownloadLimit(): Promise<DownloadLimitResponse>;
   setDownloadLimit(limit: number): Promise<OperationResponse>;
   getUploadLimit(): Promise<UploadLimitResponse>;

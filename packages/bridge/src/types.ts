@@ -1,5 +1,6 @@
 // Shared session and DTO types for Tauri bridge
 
+import type { SpeedLimits } from '@taurent/shared';
 import type {
   Category,
   Preferences,
@@ -151,6 +152,12 @@ export interface SpeedLimitsModeResponse {
   session_generation: number;
   server_id: string | null;
   mode: boolean;
+}
+
+export interface SpeedLimitsResponse {
+  session_generation: number;
+  server_id: string | null;
+  limits: SpeedLimits;
 }
 
 export interface DownloadLimitResponse {

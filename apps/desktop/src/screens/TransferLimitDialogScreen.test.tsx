@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransferLimitDialogScreen } from './TransferLimitDialogScreen';
 
@@ -13,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   setDownloadLimit: vi.fn(async () => ({ ok: true })),
   setUploadLimit: vi.fn(async () => ({ ok: true })),
   setPreferences: vi.fn(async () => ({ ok: true })),
+  supportsSpeedLimitsApi: false,
+  sessionGeneration: 42,
+  getSpeedLimits: vi.fn(),
+  setSpeedLimits: vi.fn(async () => ({ success: true })),
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -34,6 +39,8 @@ vi.mock('@taurent/bridge/adapters/desktop', () => ({
       getUploadLimit: mocks.getUploadLimit,
       setDownloadLimit: mocks.setDownloadLimit,
       setUploadLimit: mocks.setUploadLimit,
+      getSpeedLimits: mocks.getSpeedLimits,
+      setSpeedLimits: mocks.setSpeedLimits,
     },
     application: {
       setPreferences: mocks.setPreferences,
@@ -41,7 +48,9 @@ vi.mock('@taurent/bridge/adapters/desktop', () => ({
   },
 }));
 
-vi.mock('@taurent/web-ui', () => ({
+vi.mock('@taurent/web-ui', async () => ({
+  // The real fields and number input, so unit conversion and rounding are exercised.
+  SpeedLimitFields: (await import('../../../../packages/web-ui/src/components/dialogs/SpeedLimitFields')).SpeedLimitFields,
   DialogActions: ({
     actions,
   }: {
@@ -82,7 +91,12 @@ vi.mock('@taurent/web-ui', () => ({
 }));
 
 vi.mock('../connection/QBClientProvider', () => ({
-  useQBClient: () => ({ serverId: 'server-1', sessionGeneration: 42 }),
+  useQBClient: () => ({
+    serverId: 'server-1',
+    sessionGeneration: mocks.sessionGeneration,
+    isConnected: true,
+    capabilities: { supportsSpeedLimitsApi: mocks.supportsSpeedLimitsApi },
+  }),
 }));
 
 vi.mock('../windows/dialogs/dialogHostWindow', () => ({
@@ -106,6 +120,12 @@ describe('TransferLimitDialogScreen', () => {
     mocks.setDownloadLimit.mockClear();
     mocks.setUploadLimit.mockClear();
     mocks.setPreferences.mockClear();
+    mocks.supportsSpeedLimitsApi = false;
+    mocks.sessionGeneration = 42;
+    mocks.getSpeedLimits.mockReset().mockResolvedValue({
+      limits: { dl_limit: 1500, up_limit: 0, alt_dl_limit: 10 * 1024, alt_up_limit: 1234567 },
+    });
+    mocks.setSpeedLimits.mockReset().mockResolvedValue({ success: true });
   });
 
   afterEach(() => {
@@ -198,5 +218,82 @@ describe('TransferLimitDialogScreen', () => {
     expect(getByText('Could not update speed limits. Try again.')).toBeTruthy();
     expect(mocks.emit).not.toHaveBeenCalled();
     expect(mocks.dismissDialogWindow).not.toHaveBeenCalled();
+  });
+
+  async function renderAllLimits() {
+    mocks.supportsSpeedLimitsApi = true;
+    mocks.searchParams = new URLSearchParams({ mode: 'combined' });
+    const client = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <TransferLimitDialogScreen />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    await act(() => delay(10));
+    const input = (name: 'Download' | 'Upload', group: 0 | 1) =>
+      view.getAllByLabelText(name)[group] as HTMLInputElement;
+    const submit = () => act(async () => {
+      fireEvent.click(view.getByText('Set'));
+      await delay(10);
+    });
+    return { ...view, input, submit, rerenderScreen: () => view.rerender(tree()) };
+  }
+
+  it('saves all four limits, keeping untouched values exact and 0 as unlimited', async () => {
+    const { input, submit } = await renderAllLimits();
+    expect(input('Download', 0).value).toBe('1.465');
+    expect(input('Upload', 1).value).toBe('1205.632');
+
+    fireEvent.change(input('Upload', 0), { target: { value: '2' } });
+    fireEvent.change(input('Download', 1), { target: { value: '0' } });
+    await submit();
+
+    expect(mocks.setSpeedLimits).toHaveBeenCalledWith(
+      { dl_limit: 1500, up_limit: 2048, alt_dl_limit: 0, alt_up_limit: 1234567 },
+      42,
+    );
+    expect(mocks.getDownloadLimit).not.toHaveBeenCalled();
+    expect(mocks.setDownloadLimit).not.toHaveBeenCalled();
+    expect(mocks.setPreferences).not.toHaveBeenCalled();
+    expect(mocks.emit).toHaveBeenCalledTimes(1);
+    expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the edits when the save fails', async () => {
+    mocks.setSpeedLimits.mockRejectedValue(new Error('nope'));
+    const { input, submit, getByText } = await renderAllLimits();
+    fireEvent.change(input('Upload', 0), { target: { value: '2' } });
+    await submit();
+
+    expect(getByText('Could not update speed limits. Try again.')).toBeTruthy();
+    expect(input('Upload', 0).value).toBe('2');
+    expect(mocks.setSpeedLimits).toHaveBeenCalledTimes(1);
+    expect(mocks.dismissDialogWindow).not.toHaveBeenCalled();
+  });
+
+  it('cannot save when the limits could not be read', async () => {
+    mocks.getSpeedLimits.mockRejectedValue(new Error('offline'));
+    const { submit, getByText, container } = await renderAllLimits();
+    await submit();
+
+    expect(getByText('Could not load speed limits. Close and try again.')).toBeTruthy();
+    expect(container.querySelector('input')).toBeNull();
+    expect(mocks.setSpeedLimits).not.toHaveBeenCalled();
+  });
+
+  it('drops edits and reloads when the session changes', async () => {
+    const { input, submit, rerenderScreen } = await renderAllLimits();
+    fireEvent.change(input('Upload', 0), { target: { value: '2' } });
+    mocks.sessionGeneration = 43;
+    act(() => rerenderScreen());
+    await act(() => delay(10));
+    await submit();
+
+    expect(mocks.getSpeedLimits).toHaveBeenCalledTimes(2);
+    expect(mocks.setSpeedLimits).toHaveBeenCalledWith(
+      { dl_limit: 1500, up_limit: 0, alt_dl_limit: 10 * 1024, alt_up_limit: 1234567 },
+      43,
+    );
   });
 });

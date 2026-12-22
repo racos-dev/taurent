@@ -935,3 +935,99 @@ async fn session_pause_posts_once_and_reports_failures() {
         }
     }
 }
+
+const SPEED_LIMITS: qb_core::SpeedLimitsDto = qb_core::SpeedLimitsDto {
+    up_limit: 0,
+    dl_limit: 1500,
+    alt_up_limit: 1024,
+    alt_dl_limit: 2_147_483_647,
+};
+
+#[tokio::test]
+async fn speed_limits_skip_unsupported_stale_and_out_of_range_requests() {
+    let s = sessions(200, "");
+    let set = |limits, generation| {
+        crate::commands::transfer::set_speed_limits(
+            s.app.state(),
+            s.app.handle().clone(),
+            limits,
+            generation,
+        )
+    };
+    resolve(&s.state, "2.15.4");
+    let read = crate::commands::transfer::get_speed_limits(s.app.state()).await;
+    assert!(read.unwrap_err().contains("does not support"));
+    let write = set(SPEED_LIMITS, 1).await;
+    assert!(write.unwrap_err().contains("does not support"));
+
+    resolve(&s.state, "2.16.0");
+    let stale = set(SPEED_LIMITS, 0).await;
+    assert!(stale.unwrap_err().contains("session changed"));
+    let too_large = qb_core::SpeedLimitsDto {
+        alt_dl_limit: 2_147_483_648,
+        ..SPEED_LIMITS
+    };
+    let overflow = set(too_large, 1).await;
+    assert!(overflow.unwrap_err().contains("too large"));
+    assert!(s.a.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn speed_limits_read_requires_all_four_fields() {
+    let complete =
+        r#"{"up_limit":0,"dl_limit":1500,"alt_up_limit":1024,"alt_dl_limit":2147483647}"#;
+    for (status, body, error) in [
+        (200, complete, None),
+        (
+            200,
+            r#"{"up_limit":0,"dl_limit":1,"alt_up_limit":2}"#,
+            Some("speed limits"),
+        ),
+        (
+            200,
+            r#"{"up_limit":-1,"dl_limit":1,"alt_up_limit":2,"alt_dl_limit":3}"#,
+            Some("speed limits"),
+        ),
+        (200, "[0,1,2,3]", Some("speed limits")),
+        (500, complete, Some("HTTP 500")),
+    ] {
+        let s = sessions(status, body);
+        resolve(&s.state, "2.16.0");
+        let result = crate::commands::transfer::get_speed_limits(s.app.state()).await;
+        match error {
+            None => assert_eq!(result.unwrap().limits, SPEED_LIMITS),
+            Some(error) => {
+                let message = result.unwrap_err();
+                assert!(message.contains(error), "{body}: {message}");
+            }
+        }
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            ["GET /api/v2/transfer/getSpeedLimits HTTP/1.1"]
+        );
+    }
+}
+
+#[tokio::test]
+async fn speed_limits_write_posts_once_and_reports_failures() {
+    for status in [200, 500] {
+        let s = sessions(status, "");
+        resolve(&s.state, "2.16.0");
+        let result = crate::commands::transfer::set_speed_limits(
+            s.app.state(),
+            s.app.handle().clone(),
+            SPEED_LIMITS,
+            1,
+        )
+        .await;
+        match result {
+            Ok(response) => assert_eq!((status, response.session_generation), (200, 1)),
+            Err(message) => assert!(status == 500 && message.contains("HTTP 500"), "{message}"),
+        }
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            ["POST /api/v2/transfer/setSpeedLimits HTTP/1.1"]
+        );
+        assert!(s.b.lock().unwrap().is_empty());
+    }
+}

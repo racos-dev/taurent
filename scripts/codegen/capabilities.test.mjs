@@ -379,12 +379,13 @@ test('buildAddedInMap returns correct app versions for known capabilities', () =
 });
 
 test('buildAddedInMap marks unreleased caps as "unreleased"', () => {
-  const tomlData = parseToml(realTomlPath);
-  const map = buildAddedInMap(tomlData);
+  const map = buildAddedInMap({
+    corrections: {},
+    versions: { '9.0.0': { app_version: 'unreleased', adds: [{ name: 'supports_future' }] } },
+    app_versions: {},
+  });
 
-  assert.equal(map.supports_speed_limits_api, 'unreleased');
-  assert.equal(map.supports_file_download, 'unreleased');
-  assert.equal(map.supports_latency_statistics, 'unreleased');
+  assert.equal(map.supports_future, 'unreleased');
 });
 
 test('buildAddedInMap picks earliest semver occurrence regardless of TOML key order', () => {

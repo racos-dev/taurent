@@ -3,11 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { emit } from '@tauri-apps/api/event';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { DialogActions, NumberInput } from '@taurent/web-ui';
+import { DialogActions, NumberInput, SpeedLimitFields } from '@taurent/web-ui';
 import { useQBClient } from '../connection/QBClientProvider';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
-import { setSpeedLimitsViaTransfer } from '@taurent/web-core/hooks';
-import { RESOURCE } from '@taurent/web-core/query';
+import { setSpeedLimitsViaTransfer, useSpeedLimits } from '@taurent/web-core/hooks';
+import { RESOURCE, type QueryScope } from '@taurent/web-core/query';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
 type TransferLimitDialogDirection = 'download' | 'upload';
@@ -19,13 +19,14 @@ export function TransferLimitDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { serverId, sessionGeneration, isConnected, capabilities } = useQBClient();
 
   const mode = (searchParams.get('mode') ?? 'single') as TransferLimitDialogMode;
   const direction = (searchParams.get('direction') ?? 'download') as TransferLimitDialogDirection;
   // Value comes in as bytes per second from the single-direction opener.
   const initialValue = Number(searchParams.get('value') ?? '0');
   const isAltSpeed = searchParams.get('isAltSpeed') === '1';
+  const editsAllLimits = mode === 'combined' && capabilities.supportsSpeedLimitsApi;
 
   const [dlValue, setDlValue] = useState(initialValue);
   const [upValue, setUpValue] = useState(initialValue);
@@ -36,7 +37,7 @@ export function TransferLimitDialogScreen() {
 
   // Fetch live global limits when opening in combined mode
   useEffect(() => {
-    if (mode !== 'combined') return;
+    if (mode !== 'combined' || editsAllLimits) return;
     let cancelled = false;
     async function loadLimits() {
       try {
@@ -55,7 +56,7 @@ export function TransferLimitDialogScreen() {
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, editsAllLimits]);
 
   useEffect(() => {
     const title =
@@ -89,6 +90,16 @@ export function TransferLimitDialogScreen() {
     }
   }, [initialValue, direction, isAltSpeed, mode]);
 
+  async function finishSave() {
+    // Other windows cache preferences (alt limit values); Rust refreshes the live rates.
+    await emit('resource-invalidated', {
+      session_generation: sessionGeneration,
+      server_id: serverId,
+      resource: RESOURCE.PREFERENCES,
+    });
+    await dismissDialogWindow();
+  }
+
   async function handleSubmit() {
     setIsSubmitting(true);
     setError(null);
@@ -104,14 +115,7 @@ export function TransferLimitDialogScreen() {
         setPreferences: (prefs) => BridgeAdapter.application.setPreferences(prefs),
       });
 
-      // Other windows cache preferences (alt limit values); Rust refreshes the live rates.
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: RESOURCE.PREFERENCES,
-      });
-
-      await dismissDialogWindow();
+      await finishSave();
     } catch (err) {
       setError(err);
       setIsSubmitting(false);
@@ -126,6 +130,17 @@ export function TransferLimitDialogScreen() {
   const title = isAltSpeed
     ? direction === 'download' ? t('windows.altDownloadLimit') : t('windows.altUploadLimit')
     : direction === 'download' ? t('windows.downloadLimit') : t('windows.uploadLimit');
+
+  if (editsAllLimits) {
+    return (
+      <AllSpeedLimitsForm
+        key={sessionGeneration}
+        scope={{ serverId, sessionGeneration, isConnected }}
+        onSaved={finishSave}
+        onCancel={handleCancel}
+      />
+    );
+  }
 
   if (mode === 'combined') {
     return (
@@ -240,6 +255,76 @@ export function TransferLimitDialogScreen() {
             onClick: () => void handleSubmit(),
             variant: 'primary',
             disabled: isSubmitting,
+          },
+        ]}
+        stretch={false}
+        className="mt-auto shrink-0 justify-end gap-3 pt-4"
+      />
+    </div>
+  );
+}
+
+/** Combined dialog for servers with the speed limits API: normal and alternative limits. */
+function AllSpeedLimitsForm({
+  scope,
+  onSaved,
+  onCancel,
+}: {
+  scope: QueryScope;
+  onSaved: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t: tDialogs } = useTaurentTranslation('dialogs');
+  const { t: tCommon } = useTaurentTranslation('common');
+  const formatError = useLocalizedErrorFormatter();
+  const { limits, loadError, setLimit, isSaving, save } = useSpeedLimits(BridgeAdapter.transfer, scope);
+  const [saveError, setSaveError] = useState<unknown>(null);
+
+  async function handleSubmit() {
+    if (!limits || isSaving) return;
+    setSaveError(null);
+    try {
+      await save();
+      await onSaved();
+    } catch (err) {
+      setSaveError(err);
+    }
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-5 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <p className="text-xs text-text-secondary">{tDialogs('desktop.zeroUnlimited')}</p>
+        {limits && (
+          <SpeedLimitFields
+            limits={limits}
+            onChange={(key, value) => {
+              setLimit(key, value);
+              setSaveError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSubmit();
+              if (e.key === 'Escape') onCancel();
+            }}
+          />
+        )}
+        {!limits && !loadError && <p className="text-xs text-text-secondary">{tCommon('actions.working')}</p>}
+        {loadError && <p className="text-xs text-error">{tDialogs('speedLimits.loadFailed')}</p>}
+        {saveError !== null && (
+          <p className="max-h-16 overflow-y-auto break-words whitespace-pre-wrap text-xs text-error">
+            {formatError(saveError, 'speed-limits')}
+          </p>
+        )}
+      </div>
+
+      <DialogActions
+        actions={[
+          { label: tCommon('actions.cancel'), onClick: onCancel, disabled: isSaving },
+          {
+            label: isSaving ? tCommon('actions.saving') : tCommon('actions.set'),
+            onClick: () => void handleSubmit(),
+            variant: 'primary',
+            disabled: !limits || isSaving,
           },
         ]}
         stretch={false}
