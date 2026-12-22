@@ -27,6 +27,7 @@
     "./desktop/updater": "./src/desktop/updater.ts",
     "./adapters/mobile-tauri": "./src/adapters/mobile-tauri.ts",
     "./logging": "./src/logging.ts",
+    "./platform": "./src/platform.ts",
     "./testing/mockTauriTransport": "./src/testing/mockTauriTransport.ts",
     "./testing/fixtures/torrent": "./src/testing/fixtures/torrent.ts",
     "./testing/workspaceView": "./src/testing/workspaceView.ts",
@@ -41,9 +42,11 @@
   "dependencies": {
     "@taurent/shared": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-store": "^2.5.1",
     "@tauri-apps/plugin-updater": "^2.14.1"
   },
   "devDependencies": {
