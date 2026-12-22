@@ -57,7 +57,7 @@ pub async fn get_transfer_info(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let raw = qb_get(&state, "/api/v2/transfer/info").await?;
+    let raw = qb_get(&request, "/api/v2/transfer/info").await?;
     let info = parse_transfer_info(&raw).map_err(|e| e.to_string())?;
 
     Ok(TransferInfoResponse {
@@ -75,7 +75,7 @@ pub async fn get_speed_limits_mode(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/transfer/speedLimitsMode").await?;
+    let response = qb_get(&request, "/api/v2/transfer/speedLimitsMode").await?;
     let mode = response.as_bool().unwrap_or(false);
 
     Ok(SpeedLimitsModeResponse {
@@ -94,7 +94,7 @@ pub async fn toggle_speed_limits_mode(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let _ = qb_post(&state, "/api/v2/transfer/toggleSpeedLimitsMode", &[]).await?;
+    let _ = qb_post(&request, "/api/v2/transfer/toggleSpeedLimitsMode", &[]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "transfer".to_string());
 
@@ -113,7 +113,7 @@ pub async fn get_download_limit(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/transfer/downloadLimit").await?;
+    let response = qb_get(&request, "/api/v2/transfer/downloadLimit").await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(DownloadLimitResponse {
@@ -134,7 +134,7 @@ pub async fn set_download_limit(
     let server_id = request.server_id.clone();
 
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/transfer/setDownloadLimit",
         &[("limit", &limit.to_string())],
     )
@@ -157,7 +157,7 @@ pub async fn get_upload_limit(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/transfer/uploadLimit").await?;
+    let response = qb_get(&request, "/api/v2/transfer/uploadLimit").await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(UploadLimitResponse {
@@ -176,7 +176,7 @@ pub async fn get_global_download_limit(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/transfer/downloadLimit").await?;
+    let response = qb_get(&request, "/api/v2/transfer/downloadLimit").await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(DownloadLimitResponse {
@@ -195,7 +195,7 @@ pub async fn get_global_upload_limit(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/transfer/uploadLimit").await?;
+    let response = qb_get(&request, "/api/v2/transfer/uploadLimit").await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(UploadLimitResponse {
@@ -216,7 +216,7 @@ pub async fn set_upload_limit(
     let server_id = request.server_id.clone();
 
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/transfer/setUploadLimit",
         &[("limit", &limit.to_string())],
     )
@@ -243,7 +243,7 @@ pub async fn ban_peers(
 
     let peers_param = peers.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/transfer/banPeers",
         &[("peers", peers_param.as_str())],
     )
@@ -262,10 +262,10 @@ pub async fn ban_peers(
 pub async fn get_cookies(
     state: State<'_, SessionStateHandle>,
 ) -> Result<serde_json::Value, String> {
-    let _request = capture_request_context(&state)?;
+    let request = capture_request_context(&state)?;
 
     let path = "/api/v2/transfer/getCookies";
-    qb_get(&state, path).await
+    qb_get(&request, path).await
 }
 
 #[tauri::command]
@@ -280,7 +280,7 @@ pub async fn set_cookies(
 
     let path = "/api/v2/transfer/setCookies";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("url", url.as_str()), ("cookies", cookies.as_str())],
     )
@@ -300,7 +300,7 @@ pub async fn logout(state: State<'_, SessionStateHandle>) -> Result<OperationRes
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/auth/logout";
-    let _ = qb_post(&state, path, &[]).await?;
+    let _ = qb_post(&request, path, &[]).await?;
 
     Ok(OperationResponse {
         session_generation: gen,

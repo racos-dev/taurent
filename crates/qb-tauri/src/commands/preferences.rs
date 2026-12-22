@@ -43,7 +43,7 @@ pub async fn get_preferences(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let raw = qb_get(&state, "/api/v2/app/preferences")
+    let raw = qb_get(&request, "/api/v2/app/preferences")
         .await
         .map_err(|err| {
             log::error!("get_preferences failed: {}", err);
@@ -78,7 +78,7 @@ pub async fn set_preferences(
         .map_err(|e| format!("failed to serialize preferences update: {}", e))?;
 
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/app/setPreferences",
         &[("json", prefs_str.as_str())],
     )
@@ -101,7 +101,7 @@ pub async fn get_default_save_path(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/app/defaultSavePath").await?;
+    let response = qb_get(&request, "/api/v2/app/defaultSavePath").await?;
     let path = response.as_str().unwrap_or("").to_string();
 
     Ok(DefaultSavePathResponse {
@@ -119,7 +119,7 @@ pub async fn shutdown_server(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let _ = qb_post(&state, "/api/v2/app/shutdown", &[]).await?;
+    let _ = qb_post(&request, "/api/v2/app/shutdown", &[]).await?;
 
     Ok(OperationResponse {
         session_generation: gen,

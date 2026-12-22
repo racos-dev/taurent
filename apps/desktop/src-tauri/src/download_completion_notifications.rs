@@ -9,7 +9,7 @@ use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_store::StoreExt;
 
-use qb_tauri::client::qb_sync_maindata_from_handle;
+use qb_tauri::client::{capture_request_context, qb_sync_maindata_with_request};
 use qb_tauri::session::SessionStateHandle;
 
 async fn send_notification(app: &AppHandle, title: &str, body: &str, hash: &str) {
@@ -187,34 +187,32 @@ pub fn spawn_monitor(
                 baseline_complete.len()
             );
 
-            // Detect session generation changes (server switch, reconnect, etc.)
-            // and reseed baseline so we don't fire false-positive completion
-            // notifications for torrents that were already complete on the new server.
-            let current_generation = {
-                let session = match session_handle_clone.lock() {
-                    Ok(s) => s,
-                    Err(e) => {
-                        log::warn!("download_completion_notifications: session lock poisoned: {e}; skipping poll");
-                        continue;
+            // One capture per poll, so the reseed check and the request use the
+            // same session.
+            let response = match capture_request_context(&session_handle_clone) {
+                Ok(request) => {
+                    // Detect session generation changes (server switch, reconnect, etc.)
+                    // and reseed baseline so we don't fire false-positive completion
+                    // notifications for torrents that were already complete on the new server.
+                    let current_generation = request.session_generation;
+                    if should_reseed(last_generation, current_generation) {
+                        log::info!(
+                            "download_completion_notifications: session generation changed ({} → {}); reseeding baseline",
+                            last_generation.unwrap(),
+                            current_generation
+                        );
+                        baseline_complete.clear();
+                        torrent_names.clear();
+                        rid = None;
+                        is_seeding = true;
                     }
-                };
-                session.get_state().session_generation
+                    last_generation = Some(current_generation);
+                    qb_sync_maindata_with_request(&request, &session_handle_clone, rid).await
+                }
+                Err(err) => Err(err),
             };
 
-            if should_reseed(last_generation, current_generation) {
-                log::info!(
-                    "download_completion_notifications: session generation changed ({} → {}); reseeding baseline",
-                    last_generation.unwrap(),
-                    current_generation
-                );
-                baseline_complete.clear();
-                torrent_names.clear();
-                rid = None;
-                is_seeding = true;
-            }
-            last_generation = Some(current_generation);
-
-            match qb_sync_maindata_from_handle(&session_handle_clone, rid).await {
+            match response {
                 Ok((new_rid, data)) => {
                     let removed_count = data
                         .get("torrents_removed")

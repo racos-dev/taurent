@@ -197,7 +197,7 @@ pub async fn get_torrent_list(
         }
     }
 
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let torrents = parse_torrent_list(&raw).map_err(|e| e.to_string())?;
 
     Ok(TorrentListResponse {
@@ -220,7 +220,7 @@ pub async fn get_torrent_properties(
         "/api/v2/torrents/properties?hash={}",
         urlencoding::encode(&hash)
     );
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let properties = parse_torrent_properties(&raw).map_err(|e| e.to_string())?;
 
     Ok(TorrentPropertiesResponse {
@@ -243,7 +243,7 @@ pub async fn get_torrent_trackers(
         "/api/v2/torrents/trackers?hash={}",
         urlencoding::encode(&hash)
     );
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let trackers = parse_torrent_trackers(&raw).map_err(|e| e.to_string())?;
 
     Ok(TorrentTrackersResponse {
@@ -263,7 +263,7 @@ pub async fn get_torrent_files(
     let server_id = request.server_id.clone();
 
     let path = format!("/api/v2/torrents/files?hash={}", urlencoding::encode(&hash));
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let raw_str = raw.to_string();
 
     let files = match parse_torrent_files(&raw) {
@@ -381,7 +381,7 @@ pub async fn add_torrent_options(
                 form = form.part("torrents", part);
             }
 
-            let response = crate::client::qb_post_multipart(&state, path, form).await?;
+            let response = crate::client::qb_post_multipart(&request, path, form).await?;
 
             if options.delete_source_files_after_add.unwrap_or(false)
                 && add_response_allows_source_deletion(&response, file_paths.len())
@@ -441,7 +441,7 @@ pub async fn add_torrent_options(
                 .map(|(k, v)| (k.as_str(), v.as_str()))
                 .collect();
 
-            let _ = qb_post(&state, path, &params).await?;
+            let _ = qb_post(&request, path, &params).await?;
 
             emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
         }
@@ -470,7 +470,7 @@ pub async fn pause_torrents(
         "/api/v2/torrents/stop"
     };
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -497,7 +497,7 @@ pub async fn resume_torrents(
         "/api/v2/torrents/start"
     };
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -509,9 +509,9 @@ pub async fn resume_torrents(
 }
 
 #[tauri::command]
-pub async fn delete_torrents(
+pub async fn delete_torrents<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     hashes: Vec<String>,
     delete_files: bool,
 ) -> Result<OperationResponse, String> {
@@ -522,7 +522,7 @@ pub async fn delete_torrents(
     let path = "/api/v2/torrents/delete";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -552,7 +552,7 @@ pub async fn recheck_torrents(
 
     let path = "/api/v2/torrents/recheck";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -575,7 +575,7 @@ pub async fn reannounce_torrents(
 
     let path = "/api/v2/torrents/reannounce";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -600,7 +600,7 @@ pub async fn set_force_start(
     let path = "/api/v2/torrents/setForceStart";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -632,7 +632,7 @@ pub async fn set_torrent_category(
     let path = "/api/v2/torrents/setCategory";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -664,7 +664,7 @@ pub async fn get_torrent_download_limit(
         "/api/v2/torrents/downloadLimit?hashes={}",
         urlencoding::encode(&hashes_param)
     );
-    let response = qb_get(&state, &path).await?;
+    let response = qb_get(&request, &path).await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(DownloadLimitResponse {
@@ -688,7 +688,7 @@ pub async fn get_torrent_upload_limit(
         "/api/v2/torrents/uploadLimit?hashes={}",
         urlencoding::encode(&hashes_param)
     );
-    let response = qb_get(&state, &path).await?;
+    let response = qb_get(&request, &path).await?;
     let limit = response.as_i64().unwrap_or(0);
 
     Ok(UploadLimitResponse {
@@ -713,7 +713,7 @@ pub async fn set_torrent_download_limit(
     let hashes_param = hashes.join("|");
     let limit_param = limit.to_string();
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -746,7 +746,7 @@ pub async fn set_torrent_upload_limit(
     let hashes_param = hashes.join("|");
     let limit_param = limit.to_string();
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -784,7 +784,7 @@ pub async fn set_file_priority(
         .join("|");
     let priority_param = priority.to_string();
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hash", hash.as_str()),
@@ -816,7 +816,7 @@ pub async fn set_torrent_name(
 
     let path = "/api/v2/torrents/rename";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("name", name.as_str())],
     )
@@ -845,7 +845,7 @@ pub async fn set_torrent_location(
     let path = "/api/v2/torrents/setLocation";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -875,7 +875,7 @@ pub async fn increase_priority(
 
     let path = "/api/v2/torrents/increasePrio";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -898,7 +898,7 @@ pub async fn decrease_priority(
 
     let path = "/api/v2/torrents/decreasePrio";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -921,7 +921,7 @@ pub async fn top_priority(
 
     let path = "/api/v2/torrents/topPrio";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -944,7 +944,7 @@ pub async fn bottom_priority(
 
     let path = "/api/v2/torrents/bottomPrio";
     let hashes_param = hashes.join("|");
-    let _ = qb_post(&state, path, &[("hashes", hashes_param.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("hashes", hashes_param.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 
@@ -972,7 +972,7 @@ pub async fn add_trackers(
 
     let path = "/api/v2/torrents/addTrackers";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("urls", urls.as_str())],
     )
@@ -1007,7 +1007,7 @@ pub async fn add_peers(
 
     let path = "/api/v2/torrents/addPeers";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -1039,7 +1039,7 @@ pub async fn edit_tracker(
 
     let path = "/api/v2/torrents/editTracker";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hash", hash.as_str()),
@@ -1071,7 +1071,7 @@ pub async fn remove_trackers(
 
     let path = "/api/v2/torrents/removeTrackers";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("urls", urls.as_str())],
     )
@@ -1104,7 +1104,7 @@ pub async fn rename_file(
 
     let path = "/api/v2/torrents/renameFile";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hash", hash.as_str()),
@@ -1136,7 +1136,7 @@ pub async fn rename_folder(
 
     let path = "/api/v2/torrents/renameFolder";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("newPath", new_path.as_str())],
     )
@@ -1171,7 +1171,7 @@ pub async fn sync_torrent_peers(
     hash: String,
     rid: Option<u64>,
 ) -> Result<serde_json::Value, String> {
-    let _request = capture_request_context(&state)?;
+    let request = capture_request_context(&state)?;
 
     let rid_val = rid.unwrap_or(0);
     let path = format!(
@@ -1180,7 +1180,7 @@ pub async fn sync_torrent_peers(
         rid_val
     );
 
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let parsed = parse_sync_torrent_peers(&raw).map_err(|e| e.to_string())?;
 
     serde_json::to_value(parsed).map_err(|e| e.to_string())
@@ -1210,7 +1210,7 @@ pub async fn get_torrent_webseeds(
         "/api/v2/torrents/webseeds?hash={}",
         urlencoding::encode(&hash)
     );
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     let webseeds = parse_webseeds(&raw).map_err(|e| e.to_string())?;
 
     Ok(TorrentWebseedsResponse {
@@ -1233,7 +1233,7 @@ pub async fn add_webseeds(
 
     let path = "/api/v2/torrents/addWebSeeds";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("urls", urls.as_str())],
     )
@@ -1267,7 +1267,7 @@ pub async fn edit_webseed(
 
     let path = "/api/v2/torrents/editWebSeed";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hash", hash.as_str()),
@@ -1304,7 +1304,7 @@ pub async fn remove_webseeds(
 
     let path = "/api/v2/torrents/removeWebSeeds";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[("hash", hash.as_str()), ("urls", urls.as_str())],
     )
@@ -1353,7 +1353,7 @@ pub async fn start_search(
 
     let path = "/api/v2/search/start";
     let raw: serde_json::Value = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("query", query.as_str()),
@@ -1390,7 +1390,7 @@ pub async fn stop_search(
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/stop";
-    let _ = qb_post(&state, path, &[("id", &id.to_string())]).await?;
+    let _ = qb_post(&request, path, &[("id", &id.to_string())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "search".to_string());
 
@@ -1406,14 +1406,14 @@ pub async fn get_search_status(
     state: State<'_, SessionStateHandle>,
     id: Option<i32>,
 ) -> Result<Vec<SearchStatusDto>, String> {
-    let _request = capture_request_context(&state)?;
+    let request = capture_request_context(&state)?;
 
     let path = if let Some(search_id) = id {
         format!("/api/v2/search/status?id={}", search_id)
     } else {
         "/api/v2/search/status".to_string()
     };
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     parse_search_statuses(&raw).map_err(|e| e.to_string())
 }
 
@@ -1424,7 +1424,7 @@ pub async fn get_search_results(
     limit: Option<i32>,
     offset: Option<i32>,
 ) -> Result<SearchResultsDto, String> {
-    let _request = capture_request_context(&state)?;
+    let request = capture_request_context(&state)?;
 
     let limit_str = limit.unwrap_or(0).to_string();
     let offset_str = offset.unwrap_or(0).to_string();
@@ -1432,7 +1432,7 @@ pub async fn get_search_results(
         "/api/v2/search/results?id={}&limit={}&offset={}",
         id, limit_str, offset_str
     );
-    let raw = qb_get(&state, &path).await?;
+    let raw = qb_get(&request, &path).await?;
     parse_search_results(&raw).map_err(|e| e.to_string())
 }
 
@@ -1447,7 +1447,7 @@ pub async fn delete_search(
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/delete";
-    let _ = qb_post(&state, path, &[("id", &id.to_string())]).await?;
+    let _ = qb_post(&request, path, &[("id", &id.to_string())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "search".to_string());
 
@@ -1462,10 +1462,10 @@ pub async fn delete_search(
 pub async fn get_search_plugins(
     state: State<'_, SessionStateHandle>,
 ) -> Result<Vec<SearchPluginDto>, String> {
-    let _request = capture_request_context(&state)?;
+    let request = capture_request_context(&state)?;
 
     let path = "/api/v2/search/plugins";
-    let raw = qb_get(&state, path).await?;
+    let raw = qb_get(&request, path).await?;
     parse_search_plugins(&raw).map_err(|e| e.to_string())
 }
 
@@ -1480,7 +1480,7 @@ pub async fn install_search_plugin(
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/install";
-    let _ = qb_post(&state, path, &[("sources", sources.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("sources", sources.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "search-plugins".to_string());
 
@@ -1502,7 +1502,7 @@ pub async fn uninstall_search_plugin(
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/uninstall";
-    let _ = qb_post(&state, path, &[("names", names.as_str())]).await?;
+    let _ = qb_post(&request, path, &[("names", names.as_str())]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "search-plugins".to_string());
 
@@ -1526,7 +1526,7 @@ pub async fn enable_search_plugin(
 
     let path = "/api/v2/search/enable";
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("names", names.as_str()),
@@ -1554,7 +1554,7 @@ pub async fn update_search_plugins(
     let server_id = request.server_id.clone();
 
     let path = "/api/v2/search/update";
-    let _ = qb_post(&state, path, &[]).await?;
+    let _ = qb_post(&request, path, &[]).await?;
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "search-plugins".to_string());
 
@@ -1583,7 +1583,7 @@ pub async fn set_auto_management(
     let path = "/api/v2/torrents/setAutoManagement";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -1618,7 +1618,7 @@ pub async fn set_share_limits(
     let ratio_str = ratio_limit.to_string();
     let seeding_str = seeding_time_limit.to_string();
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),
@@ -1641,9 +1641,9 @@ pub async fn set_share_limits(
 /// target state. qBittorrent uses a toggle endpoint, so we fetch current
 /// state first and only call toggle for torrents whose state differs from target.
 #[tauri::command]
-pub async fn set_sequential_download(
+pub async fn set_sequential_download<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     hashes: Vec<String>,
     value: bool,
 ) -> Result<OperationResponse, String> {
@@ -1660,7 +1660,7 @@ pub async fn set_sequential_download(
             .collect::<Vec<_>>()
             .join("|")
     );
-    let torrents: serde_json::Value = qb_get(&state, &path).await?;
+    let torrents: serde_json::Value = qb_get(&request, &path).await?;
 
     // Collect hashes where seq_dl differs from target
     // /api/v2/torrents/info returns an array of torrent objects, not a keyed object
@@ -1689,7 +1689,7 @@ pub async fn set_sequential_download(
     if !to_toggle.is_empty() {
         let toggle_path = "/api/v2/torrents/toggleSequentialDownload";
         let toggle_param = to_toggle.join("|");
-        let _ = qb_post(&state, toggle_path, &[("hashes", toggle_param.as_str())]).await?;
+        let _ = qb_post(&request, toggle_path, &[("hashes", toggle_param.as_str())]).await?;
         emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
     }
 
@@ -1723,7 +1723,7 @@ pub async fn set_first_last_piece_priority(
             .collect::<Vec<_>>()
             .join("|")
     );
-    let torrents: serde_json::Value = qb_get(&state, &path).await?;
+    let torrents: serde_json::Value = qb_get(&request, &path).await?;
 
     // Collect hashes where f_l_piece_prio differs from target
     // /api/v2/torrents/info returns an array of torrent objects, not a keyed object
@@ -1752,7 +1752,7 @@ pub async fn set_first_last_piece_priority(
     if !to_toggle.is_empty() {
         let toggle_path = "/api/v2/torrents/toggleFirstLastPiecePrio";
         let toggle_param = to_toggle.join("|");
-        let _ = qb_post(&state, toggle_path, &[("hashes", toggle_param.as_str())]).await?;
+        let _ = qb_post(&request, toggle_path, &[("hashes", toggle_param.as_str())]).await?;
         emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
     }
 
@@ -1777,7 +1777,7 @@ pub async fn set_super_seeding(
     let path = "/api/v2/torrents/setSuperSeeding";
     let hashes_param = hashes.join("|");
     let _ = qb_post(
-        &state,
+        &request,
         path,
         &[
             ("hashes", hashes_param.as_str()),

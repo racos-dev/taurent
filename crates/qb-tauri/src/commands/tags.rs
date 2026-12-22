@@ -36,7 +36,7 @@ pub async fn get_tags(state: State<'_, SessionStateHandle>) -> Result<TagsRespon
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let response = qb_get(&state, "/api/v2/torrents/tags").await?;
+    let response = qb_get(&request, "/api/v2/torrents/tags").await?;
     let tags = parse_tags(&response).map_err(|e| e.to_string())?;
 
     Ok(TagsResponse {
@@ -58,7 +58,7 @@ pub async fn create_tags(
 
     let tags_param = join_tags(&tags);
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/createTags",
         &[("tags", tags_param.as_str())],
     )
@@ -85,7 +85,7 @@ pub async fn delete_tags(
 
     let tags_param = join_tags(&tags);
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/deleteTags",
         &[("tags", tags_param.as_str())],
     )
@@ -114,7 +114,7 @@ pub async fn add_torrent_tags(
     let hashes_param = hashes.join("|");
     let tags_param = join_tags(&tags);
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/addTags",
         &[
             ("hashes", hashes_param.as_str()),
@@ -146,7 +146,7 @@ pub async fn remove_torrent_tags(
     let hashes_param = hashes.join("|");
     let tags_param = join_tags(&tags);
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/removeTags",
         &[
             ("hashes", hashes_param.as_str()),

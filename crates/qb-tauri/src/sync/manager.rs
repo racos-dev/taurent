@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::mpsc;
 
 use super::events::MaindataSyncChangedEvent;
-use crate::client::qb_sync_maindata_from_handle;
+use crate::client::{capture_request_context, qb_sync_maindata_with_request};
 use crate::session::SessionStateHandle;
 use crate::workspace::{maybe_emit_workspace_view, WorkspaceViewState};
 
@@ -303,7 +303,15 @@ impl LiveSyncManager {
             Some(self.accumulator.rid())
         };
 
-        match qb_sync_maindata_from_handle(&self.session_handle, rid).await {
+        let response = match capture_request_context(&self.session_handle) {
+            Ok(request) if request.session_generation == self.session_generation => {
+                qb_sync_maindata_with_request(&request, &self.session_handle, rid).await
+            }
+            Ok(_) => Err("stale_session_generation".to_string()),
+            Err(err) => Err(err),
+        };
+
+        match response {
             Ok((_new_rid, mut data)) => {
                 log::debug!(
                     "LiveSyncManager poll success: server_id={}, rid={}",

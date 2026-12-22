@@ -39,7 +39,7 @@ pub async fn get_categories(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let raw = qb_get(&state, "/api/v2/torrents/categories").await?;
+    let raw = qb_get(&request, "/api/v2/torrents/categories").await?;
     let categories = parse_categories(&raw).map_err(|e| e.to_string())?;
 
     Ok(CategoriesResponse {
@@ -61,7 +61,7 @@ pub async fn create_category(
     let server_id = request.server_id.clone();
 
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/createCategory",
         &[
             ("category", category.as_str()),
@@ -91,7 +91,7 @@ pub async fn edit_category(
     let server_id = request.server_id.clone();
 
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/editCategory",
         &[
             ("category", category.as_str()),
@@ -121,7 +121,7 @@ pub async fn remove_categories(
 
     let categories_param = join_categories(&categories);
     let _ = qb_post(
-        &state,
+        &request,
         "/api/v2/torrents/removeCategories",
         &[("categories", categories_param.as_str())],
     )
