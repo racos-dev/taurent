@@ -27,7 +27,7 @@ test('parallel implementation lands serially and reviews an updated head again',
   const implemented = [];
   const reviews = new Map();
   let merging = false;
-  const result = await run({ maxRounds: 1 }, async (prompt, options) => {
+  const result = await run({ maxRounds: 1, maxFixRounds: 1 }, async (prompt, options) => {
     if (options.agentType === 'planner') return { ready: issues, waitingOnOwner: [] };
     if (options.agentType === 'cleaner') return 'clean';
     const number = Number(options.label.match(/#(\d+)/)[1]);
@@ -39,6 +39,8 @@ test('parallel implementation lands serially and reviews an updated head again',
     if (options.agentType === 'reviewer') {
       const count = (reviews.get(number) || 0) + 1;
       reviews.set(number, count);
+      if (count === 2) assert.match(prompt, /Re-review: commit 2-1 was approved, then the head changed: main advanced/);
+      else assert.doesNotMatch(prompt, /Re-review/);
       return { approved: true, commit: `${number}-${count}`, findings: [] };
     }
     assert.equal(options.agentType, 'merger');
@@ -79,6 +81,29 @@ test('review findings go back to the same PR before merging', async () => {
   }, pipeline, () => {});
   assert.equal(implementations, 2);
   assert.deepEqual(result.merged.map(issue => issue.number), [1]);
+});
+
+test('a head that keeps changing stops, and its answered issue is reported', async () => {
+  let implementations = 0;
+  let reviews = 0;
+  const result = await run({ only: [1] }, async (prompt, options) => {
+    switch (options.agentType) {
+      case 'planner': return options.phase === 'Plan'
+        ? { ready: issues, waitingOnOwner: [] }
+        : { action: 'clarified', note: 'review again' };
+      case 'implementer':
+        implementations++;
+        return { status: 'done', pr: 11, summary: 'done' };
+      case 'reviewer': return { approved: true, commit: `head-${++reviews}`, findings: [] };
+      case 'merger': return { merged: false, reviewAgain: true, reason: 'main advanced' };
+      case 'cleaner': return 'clean';
+      default: assert.fail(options.agentType);
+    }
+  }, pipeline, () => {});
+  assert.equal(implementations, 1);
+  assert.equal(reviews, 4);
+  assert.deepEqual(result.merged, []);
+  assert.deepEqual(result.clarified, [{ number: 1, title: 'Desktop fix', note: 'review again', pr: 11 }]);
 });
 
 test('issue numbers given as text are the only candidates', async () => {
