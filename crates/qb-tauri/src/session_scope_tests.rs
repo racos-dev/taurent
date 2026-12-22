@@ -403,15 +403,15 @@ async fn request_diagnostics_exclude_private_data() {
 
     let token = uuid::Uuid::new_v4().simple().to_string();
     let suffix = format!("Z{}Z", &token[..2]);
-    let secret = format!("{token}{suffix}");
-    let cookie = format!("SID={secret}");
-    let body = format!("magnet:?xt={secret}&tr=https://{secret}.invalid/announce");
+    let sentinel = format!("{token}{suffix}");
+    let cookie = format!("SID={sentinel}");
+    let body = format!("magnet:?xt={sentinel}&tr=https://{sentinel}.invalid/announce");
     let (url, _) = record(409, body.clone(), || {});
     let state = create_session_state();
-    connect(&state, "test", &format!("{url}/{secret}"));
+    connect(&state, "test", &format!("{url}/{sentinel}"));
     let mut request = capture_request_context(&state).unwrap();
     request.session_cookie = cookie.clone();
-    let path = format!("/api/v2/torrents/files?hash={secret}");
+    let path = format!("/api/v2/torrents/files?hash={sentinel}");
     let http = client::qb_get(&request.client, &request.base_url, &cookie, &path)
         .await
         .unwrap_err();
@@ -420,7 +420,7 @@ async fn request_diagnostics_exclude_private_data() {
     let ipc = crate::client::qb_get(&request, &path).await.unwrap_err();
     assert_eq!(ipc, "Request /api/v2/torrents/files failed with HTTP 409");
 
-    let rss = crate::client::qb_add_rss_feed(&request, &body, &secret)
+    let rss = crate::client::qb_add_rss_feed(&request, &body, &sentinel)
         .await
         .unwrap_err();
     assert_eq!(rss, http.to_string());
@@ -435,10 +435,10 @@ async fn request_diagnostics_exclude_private_data() {
     );
 
     let (login_url, _) = record(200, body.clone(), || {});
-    let mut login = url::Url::parse(&format!("{login_url}/{secret}/")).unwrap();
-    login.set_username(&secret).unwrap();
-    login.set_password(Some(&secret)).unwrap();
-    let auth = client::qbittorrent_login(&login, false, None, &secret, &secret, false)
+    let mut login = url::Url::parse(&format!("{login_url}/{sentinel}/")).unwrap();
+    login.set_username(&sentinel).unwrap();
+    login.set_password(Some(&sentinel)).unwrap();
+    let auth = client::qbittorrent_login(&login, false, None, &sentinel, &sentinel, false)
         .await
         .unwrap_err();
     assert!(auth.is_auth() && auth.message().contains("login") && auth.message().contains("200"));
@@ -469,7 +469,7 @@ async fn request_diagnostics_exclude_private_data() {
     );
 
     let invalid =
-        qb_core::parse_categories(&serde_json::json!({ (secret.clone()): { "name": 1 } }))
+        qb_core::parse_categories(&serde_json::json!({ (sentinel.clone()): { "name": 1 } }))
             .unwrap_err();
     let quoted =
         BackendError::from(serde_json::from_value::<u64>(serde_json::json!(body)).unwrap_err());
@@ -491,7 +491,7 @@ async fn request_diagnostics_exclude_private_data() {
             &log::Metadata::builder().target(target).build()
         ));
     }
-    log::debug!(target: "reqwest::connect", "destination {secret}");
+    log::debug!(target: "reqwest::connect", "destination {sentinel}");
     log::set_max_level(log::LevelFilter::Off);
     let logs = LOG.0.lock().unwrap().join("\n");
     for operation in ["GET /api/v2/torrents/files", "POST /api/v2/rss/addFeed"] {
