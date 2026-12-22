@@ -69,6 +69,7 @@ export function buildMockSnapshot(
       supports_file_renaming: true,
       supports_inactive_seeding_time_limit: !params.has('mockLegacyShareLimits'),
       supports_folder_renaming: true,
+      supports_free_space_at_path: !params.has('mockLegacyFreeSpace'),
       supports_latency_statistics: !params.has('mockLegacyStatistics'),
       supports_metadata_api: true,
       supports_pause_resume: true,
@@ -327,7 +328,16 @@ export function createMockSession() {
     },
   };
 
-  return { state, api, reset, recordCall, maybeFail, emitSession };
+  // Fixed answers so renderer tests can tell a full disk from an unknown one.
+  function getFreeSpaceAtPath(path: string) {
+    recordCall('application.getFreeSpaceAtPath', [path]);
+    const error = maybeFail('application.getFreeSpaceAtPath');
+    if (error) return Promise.reject(error);
+    const free_space = path === '/full' ? 0 : path === '/unknown' ? null : 500 * 1024 ** 3;
+    return Promise.resolve({ session_generation: 1, server_id: state.activeServerId, free_space });
+  }
+
+  return { state, api, reset, recordCall, maybeFail, emitSession, getFreeSpaceAtPath };
 }
 
 /** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */

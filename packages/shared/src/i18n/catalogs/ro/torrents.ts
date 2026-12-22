@@ -125,6 +125,7 @@ export const romanianTorrents = {
       rateLimits: 'Limite de viteză', limitDownloadRate: 'Limitează viteza de descărcare',
       limitUploadRate: 'Limitează viteza de încărcare', zeroUnlimited: '0 = nelimitat',
       pasteMagnet: 'Lipește un link magnet', selectTorrentFiles: 'Selectează fișiere torrent',
+      freeSpaceUnavailable: 'Spațiu liber indisponibil',
       savePathRequired: 'Introdu o cale de salvare', magnetRequired: 'Introdu o adresă URL sau un link magnet',
       invalidMagnet: 'Format URL sau magnet nevalid', fileRequired: 'Selectează cel puțin un fișier torrent',
       deleteSourceFilesAfterAdd: 'Șterge fișierele .torrent selectate după adăugare',

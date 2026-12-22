@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BridgeAdapter } from '@taurent/bridge/adapters/desktop';
 import { AddTorrentScreenBody } from '@taurent/web-ui';
 import { getCapabilityStatus } from '@taurent/web-core/capabilities';
-import { useDeleteAddedTorrentFilesPreference } from '@taurent/web-core/hooks';
+import { useDeleteAddedTorrentFilesPreference, useFreeSpaceAtPath } from '@taurent/web-core/hooks';
 import { useAddTorrent, useCategories, useTags } from '../hooks';
 import { useAddTorrentScreenController } from '@taurent/web-core';
 import { useQBClient } from '../connection';
@@ -29,7 +30,8 @@ export function AddTorrentScreen({ variant = 'main' }: AddTorrentScreenProps) {
     deleteAddedTorrentFiles,
     setDeleteAddedTorrentFiles,
   } = useDeleteAddedTorrentFilesPreference(storage);
-  const { capabilities } = useQBClient();
+  const client = useQBClient();
+  const { capabilities } = client;
   const metadataApiStatus = getCapabilityStatus(capabilities, 'supportsMetadataApi');
 
   const { categories } = useCategories();
@@ -68,6 +70,8 @@ export function AddTorrentScreen({ variant = 'main' }: AddTorrentScreenProps) {
       // Error is surfaced via controller.error
     },
   });
+
+  const freeSpace = useFreeSpaceAtPath(BridgeAdapter.application, client, controller.destinationPath);
 
   // Sync magnetUri from URL param on mount (for magnet-link shortcuts and singleton re-use)
   useEffect(() => {
@@ -188,6 +192,8 @@ export function AddTorrentScreen({ variant = 'main' }: AddTorrentScreenProps) {
           }}
           savePath={controller.savePath}
           onSavePathChange={controller.setSavePath}
+          onSavePathCommit={() => controller.commitSavePath(controller.savePath)}
+          freeSpace={freeSpace}
           category={controller.category}
           onCategoryChange={controller.setCategory}
           categories={categoryList}

@@ -153,6 +153,7 @@ pub fn run() {
             qb_app::clone_rss_rule,
             qb_app::remove_rss_rule,
             preferences::get_default_save_path,
+            preferences::get_free_space_at_path,
             preferences::shutdown_server,
             qb_torrents::add_trackers,
             qb_torrents::edit_tracker,

@@ -708,6 +708,7 @@ pub fn run() {
             preferences::get_preferences,
             preferences::set_preferences,
             preferences::get_default_save_path,
+            preferences::get_free_space_at_path,
             preferences::shutdown_server,
             torrents::add_trackers,
             torrents::add_peers,

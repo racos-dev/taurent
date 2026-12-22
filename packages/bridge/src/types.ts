@@ -165,6 +165,13 @@ export interface UploadLimitResponse {
   limit: number;
 }
 
+export interface FreeSpaceResponse {
+  session_generation: number;
+  server_id: string | null;
+  /** Bytes; null when qBittorrent cannot determine it (0 means a full disk). */
+  free_space: number | null;
+}
+
 export interface DefaultSavePathResponse {
   session_generation: number;
   server_id: string | null;

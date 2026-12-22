@@ -101,6 +101,61 @@ test.describe('desktop add torrent flows', () => {
     });
   });
 
+  test('shows free space for the committed destination', async ({ page }) => {
+    await gotoDesktop(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
+    const savePath = page.getByPlaceholder('Default download path');
+    const status = page.getByRole('status').filter({ hasText: /free space/i });
+    const lookups = async () => (await readRecordedCalls(page))
+      .filter((call) => call.name === 'application.getFreeSpaceAtPath')
+      .map((call) => call.args[0]);
+
+    await savePath.fill('/data');
+    await expect(status).toHaveCount(0);
+    expect(await lookups()).toEqual([]);
+
+    await savePath.press('Enter');
+    await expect(status).toHaveText('Free Space: 500.00 GB');
+    await savePath.fill('/full');
+    await expect(status).toHaveCount(0);
+    await savePath.blur();
+    await expect(status).toHaveText('Free Space: 0 B');
+    await savePath.fill('/unknown');
+    await savePath.blur();
+    await expect(status).toHaveText('Free space unavailable');
+    expect(await lookups()).toEqual(['/data', '/full', '/unknown']);
+  });
+
+  test('can add when the free space lookup fails', async ({ page }) => {
+    await gotoDesktop(page, { path: '/add-torrent', appScenario: 'connected', scenario: 'empty' });
+    await failNextMutation(page, 'application.getFreeSpaceAtPath', 'offline');
+    await fillMagnet(page, 'magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567');
+    const savePath = page.getByPlaceholder('Default download path');
+    await savePath.fill('/data');
+    await savePath.blur();
+    await expect(page.getByText('Free space unavailable')).toBeVisible();
+
+    await submitPrimary(page);
+
+    await waitForHomeReady(page);
+    expect((await readLatestRecordedCall(page, 'torrents.addTorrent'))?.args[0]).toMatchObject({ savepath: '/data' });
+  });
+
+  test('hides free space on older servers', async ({ page }) => {
+    await gotoDesktop(page, {
+      path: '/add-torrent',
+      appScenario: 'connected',
+      scenario: 'empty',
+      searchParams: { mockLegacyFreeSpace: '1' },
+    });
+    const savePath = page.getByPlaceholder('Default download path');
+    await savePath.fill('/data');
+    await savePath.press('Enter');
+
+    await expect(page.getByText(/free space/i)).toHaveCount(0);
+    const calls = await readRecordedCalls(page);
+    expect(calls.some((call) => call.name === 'application.getFreeSpaceAtPath')).toBe(false);
+  });
+
   test('cancels a file submission without adding', async ({ page }) => {
     await gotoDesktop(page, {
       path: `/add-torrent?files=${encodeURIComponent(JSON.stringify(['/imports/linux-alpha.torrent']))}`,

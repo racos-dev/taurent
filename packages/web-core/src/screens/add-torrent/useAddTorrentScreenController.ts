@@ -95,6 +95,10 @@ export interface AddTorrentScreenControllerResult {
   setMagnetUri: (v: string) => void;
   setSelectedFiles: (v: string[]) => void;
   setSavePath: (v: string) => void;
+  /** Mark a destination as final (blur, Enter, prefill) rather than mid-typing. */
+  commitSavePath: (v: string) => void;
+  /** Committed destination the server will use, or null while it is unknown. */
+  destinationPath: string | null;
   setCategory: (v: string) => void;
   setSelectedTags: (v: string[]) => void;
   setSequentialDownload: (v: boolean) => void;
@@ -152,6 +156,7 @@ export function useAddTorrentScreenController({
   const [magnetUri, setMagnetUri] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
   const [savePath, setSavePath] = useState('');
+  const [committedSavePath, commitSavePath] = useState('');
   const [category, setCategory] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sequentialDownload, setSequentialDownload] = useState(false);
@@ -166,6 +171,9 @@ export function useAddTorrentScreenController({
   const [contentLayout, setContentLayout] = useState<'Original' | 'Subfolder' | 'NoSubfolder'>('Original');
   const [stopCondition, setStopCondition] = useState<'none' | 'metadata' | 'files'>('none');
   const [addToTop, setAddToTop] = useState(false);
+
+  // With automatic torrent management the server picks the path.
+  const destinationPath = !autoTMM && savePath.trim() && savePath === committedSavePath ? savePath : null;
 
   // ─── Error / submit state ────────────────────────────────
   const [manualError, setManualError] = useState<string | null>(null);
@@ -325,6 +333,8 @@ export function useAddTorrentScreenController({
     setMagnetUri,
     setSelectedFiles,
     setSavePath,
+    commitSavePath,
+    destinationPath,
     setCategory,
     setSelectedTags,
     setSequentialDownload,

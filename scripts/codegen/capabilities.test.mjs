@@ -39,6 +39,7 @@ const EXPECTED_CAPABILITY_NAMES = [
   'supports_file_renaming',
   'supports_inactive_seeding_time_limit',
   'supports_folder_renaming',
+  'supports_free_space_at_path',
   'supports_latency_statistics',
   'supports_metadata_api',
   'supports_pause_resume',

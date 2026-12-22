@@ -24,6 +24,9 @@ export interface AddTorrentScreenBodyProps {
   // Destination
   savePath: string;
   onSavePathChange: (value: string) => void;
+  onSavePathCommit: () => void;
+  /** Bytes at the committed destination; null = unavailable, undefined = hidden. */
+  freeSpace?: number | null;
   category: string;
   onCategoryChange: (value: string) => void;
   categories: string[];

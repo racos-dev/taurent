@@ -452,3 +452,24 @@ describe('deleteSourceFilesAfterAdd', () => {
     expect(onSubmitError).toHaveBeenCalledWith('Could not add the torrent. Try again.');
   });
 });
+
+describe('destinationPath', () => {
+  it('is known only for a committed path under manual management', () => {
+    const { result } = renderController();
+    act(() => result.current.setSavePath('/data'));
+    expect(result.current.destinationPath).toBeNull();
+    act(() => result.current.commitSavePath('/data'));
+    expect(result.current.destinationPath).toBe('/data');
+    act(() => result.current.setSavePath('/data/new'));
+    expect(result.current.destinationPath).toBeNull();
+    act(() => result.current.setSavePath('/data'));
+    act(() => result.current.setAutoTMM(true));
+    expect(result.current.destinationPath).toBeNull();
+    act(() => {
+      result.current.setAutoTMM(false);
+      result.current.setSavePath(' ');
+      result.current.commitSavePath(' ');
+    });
+    expect(result.current.destinationPath).toBeNull();
+  });
+});

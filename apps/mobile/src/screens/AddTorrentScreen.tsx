@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
 import { pickTorrentFiles, storage } from '../platform';
+import { useQBClient } from '../connection/QBClientProvider';
 import { useCategories } from '../hooks/useCategories';
 import { useTags } from '../hooks/useTags';
 import { useAddTorrent } from '../hooks';
 import { usePreferences } from '../hooks/useSettings';
 import { AddTorrentScreenBody, ScreenHeader } from '@taurent/web-ui';
 import { useAddTorrentScreenController } from '@taurent/web-core';
-import { useDeleteAddedTorrentFilesPreference } from '@taurent/web-core/hooks';
+import { useDeleteAddedTorrentFilesPreference, useFreeSpaceAtPath } from '@taurent/web-core/hooks';
 import { mobileScreenRootClassName } from '../ui/mobileScreenLayout';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -43,11 +45,17 @@ export function AddTorrentScreen() {
   });
 
   // Populate save path from preferences on mount
+  // Depends on the stable setters only: `controller` changes every render and
+  // would keep overwriting the path the user types.
+  const { setSavePath, commitSavePath } = controller;
   useEffect(() => {
     if (preferences?.save_path) {
-      controller.setSavePath(preferences.save_path);
+      setSavePath(preferences.save_path);
+      commitSavePath(preferences.save_path);
     }
-  }, [controller, preferences?.save_path]);
+  }, [preferences?.save_path, setSavePath, commitSavePath]);
+
+  const freeSpace = useFreeSpaceAtPath(BridgeAdapter.application, useQBClient(), controller.destinationPath);
 
   // Populate magnetUri from URL param when mode is magnet
   useEffect(() => {
@@ -101,6 +109,8 @@ export function AddTorrentScreen() {
           }}
           savePath={controller.savePath}
           onSavePathChange={controller.setSavePath}
+          onSavePathCommit={() => controller.commitSavePath(controller.savePath)}
+          freeSpace={freeSpace}
           category={controller.category}
           onCategoryChange={controller.setCategory}
           categories={categoryList}

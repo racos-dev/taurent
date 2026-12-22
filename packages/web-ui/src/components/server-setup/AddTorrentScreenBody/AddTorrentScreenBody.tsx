@@ -8,7 +8,7 @@ import { Input } from '../../primitives/Input';
 import { Select } from '../../primitives/Select';
 import { ToggleSwitch } from '../../primitives/ToggleSwitch';
 import type { AddTorrentScreenBodyProps } from './types';
-import { useTaurentTranslation } from '@taurent/shared/i18n';
+import { useLocalizedFormatters, useTaurentTranslation } from '@taurent/shared/i18n';
 
 export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
   (
@@ -28,6 +28,8 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
       onDeleteSourceFilesAfterAddChange,
       savePath,
       onSavePathChange,
+      onSavePathCommit,
+      freeSpace,
       category,
       onCategoryChange,
       categories,
@@ -68,6 +70,7 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
   ) => {
     const { t } = useTaurentTranslation('torrents');
     const { t: tCommon } = useTaurentTranslation('common');
+    const format = useLocalizedFormatters();
     const isMobile = variant === 'mobile';
     const [showTagsDropdown, setShowTagsDropdown] = useState(false);
     // Read the active control density so the shared button/icon size maps
@@ -81,6 +84,17 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
         onStopConditionChange('none');
       }
     }, [onStopConditionChange, stopCondition, supportsMetadataApi]);
+
+    const commitOnEnter = (event: React.KeyboardEvent) => {
+      if (event.key === 'Enter') onSavePathCommit();
+    };
+    const freeSpaceStatus = freeSpace === undefined ? null : (
+      <p role="status" className="mt-1 text-xs text-text-secondary">
+        {freeSpace === null
+          ? t('addForm.freeSpaceUnavailable')
+          : t('statusBar.freeSpace', { value: format.formatBytes(freeSpace) })}
+      </p>
+    );
 
     if (isMobile) {
       return (
@@ -212,11 +226,14 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
                   type="text"
                   value={savePath}
                   onChange={onSavePathChange}
+                  onBlur={onSavePathCommit}
+                  onKeyDown={commitOnEnter}
                   placeholder={
                     // i18n-audit-ignore: filesystem path example is intentionally verbatim
                     '/downloads'
                   }
                 />
+              {freeSpaceStatus}
               </div>
 
               <Select
@@ -491,8 +508,11 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
                       type="text"
                       value={savePath}
                       onChange={onSavePathChange}
+                      onBlur={onSavePathCommit}
+                      onKeyDown={commitOnEnter}
                       placeholder={t('addForm.defaultDownloadPath')}
                     />
+                  {freeSpaceStatus}
                   </div>
 
                   {/* Rename */}

@@ -837,3 +837,61 @@ async fn request_diagnostics_exclude_private_data() {
         check(&serde_json::to_string(&error).unwrap());
     }
 }
+
+fn resolve(state: &SessionStateHandle, webapi: &str) {
+    state.lock().unwrap().set_resolved_capabilities(
+        webapi.into(),
+        "v5.3.0".into(),
+        qb_core::capability::QbResolver::resolve(webapi, "v5.3.0"),
+    );
+}
+
+#[tokio::test]
+async fn free_space_skips_unsupported_servers() {
+    let s = sessions(200, "1");
+    resolve(&s.state, "2.15.1");
+    let result =
+        crate::commands::preferences::get_free_space_at_path(s.app.state(), "/d".into()).await;
+    assert!(result.unwrap_err().contains("does not report"));
+    assert!(s.a.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn free_space_parses_the_wire_response_on_the_captured_session() {
+    for (status, body, expected) in [
+        (200, "1099511627776", Ok(Some(1_099_511_627_776))),
+        (200, "0", Ok(Some(0))),
+        (200, "-1", Ok(None)),
+        (200, "-2", Err("Invalid free space")),
+        (200, "1.5", Err("Invalid free space")),
+        (200, "", Err("Invalid free space")),
+        (200, "<html>", Err("Invalid free space")),
+        (500, "1", Err("HTTP 500")),
+    ] {
+        let s = sessions(status, body);
+        resolve(&s.state, "2.15.2");
+        let result = crate::commands::preferences::get_free_space_at_path(
+            s.app.state(),
+            "/data/A & B+C".into(),
+        )
+        .await;
+        match expected {
+            Ok(free_space) => {
+                let response = result.unwrap();
+                assert_eq!(response.free_space, free_space, "{body}");
+                assert_eq!(response.server_id.as_deref(), Some("a"));
+                assert_eq!(response.session_generation, 1);
+            }
+            Err(error) => {
+                let message = result.err().unwrap();
+                assert!(message.contains(error), "{body}: {message}");
+                assert!(!message.contains("/data"), "{message}");
+            }
+        }
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            ["GET /api/v2/app/getFreeSpaceAtPath?path=%2Fdata%2FA+%26+B%2BC HTTP/1.1"]
+        );
+        assert!(s.b.lock().unwrap().is_empty());
+    }
+}

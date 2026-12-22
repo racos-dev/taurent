@@ -37,6 +37,7 @@ import type {
   DownloadLimitResponse,
   UploadLimitResponse,
   DefaultSavePathResponse,
+  FreeSpaceResponse,
   SavedServerSummary,
   PathMapping,
   AddServerInput,
@@ -165,6 +166,7 @@ export interface ApplicationBridge {
   getPreferences(): Promise<PreferencesResponse>;
   setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse>;
   getDefaultSavePath(): Promise<DefaultSavePathResponse>;
+  getFreeSpaceAtPath(path: string): Promise<FreeSpaceResponse>;
   shutdown(): Promise<OperationResponse>;
 }
 
@@ -172,6 +174,7 @@ export interface ApplicationBridge {
 // Shared consumers should prefer application.* to stay desktop-aligned.
 export interface MobileApplicationBridge {
   getDefaultSavePath(): Promise<DefaultSavePathResponse>;
+  getFreeSpaceAtPath(path: string): Promise<FreeSpaceResponse>;
   shutdown(): Promise<OperationResponse>;
   getPreferences(): Promise<PreferencesResponse>;
   setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse>;

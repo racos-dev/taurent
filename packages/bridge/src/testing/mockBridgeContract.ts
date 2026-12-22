@@ -123,6 +123,7 @@ export function describeMockBridgeContract(bridge: ContractBridge): void {
         supports_file_renaming: true,
         supports_inactive_seeding_time_limit: true,
         supports_folder_renaming: true,
+        supports_free_space_at_path: true,
         supports_latency_statistics: true,
         supports_metadata_api: true,
         supports_pause_resume: true,

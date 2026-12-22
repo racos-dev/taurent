@@ -842,6 +842,8 @@ function createMockBridge(): DesktopBridge {
         if (error) return Promise.reject(error);
         return Promise.resolve(OK());
       },
+      getFreeSpaceAtPath: session.getFreeSpaceAtPath,
+
       getDefaultSavePath() {
         recordCall('application.getDefaultSavePath', []);
         return Promise.resolve({ path: '/downloads', session_generation: GEN, server_id: null });
