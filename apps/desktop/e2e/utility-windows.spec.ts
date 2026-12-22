@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import {
   failNextMutation,
   gotoDesktop,
+  readEmittedTauriEvents,
   readLatestRecordedCall,
+  readPendingMutationFailure,
   readMockWindowVisibility,
   readRecordedCalls,
   readMockWindowTitle,
@@ -168,7 +170,7 @@ test.describe('desktop utility windows', () => {
     expect(calls.some((call) => call.name === 'application.setPreferences')).toBe(false);
   });
 
-  test('saves dirty settings and closes when close confirm returns save', async ({ page }) => {
+  test('keeps dirty settings open after a failed save and closes on retry', async ({ page }) => {
     await gotoDesktop(page, {
       path: '/settings-window?section=remote-connection',
       appScenario: 'connected',
@@ -180,12 +182,29 @@ test.describe('desktop utility windows', () => {
 
     await expect.poll(() => requestMockWindowClose(page)).toBe(false);
     await expect(page.getByText('Unsaved Changes', { exact: true })).toBeVisible();
+    await failNextMutation(page, 'application.setPreferences', 'Save failed');
+    await page.getByRole('button', { name: 'Save & Close', exact: true }).click();
+    // Fail the automatic retry too.
+    await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
+    await failNextMutation(page, 'application.setPreferences', 'Save failed');
+    await expect(page.getByText('Could not save settings. Try again.')).toBeVisible();
+    expect(await readMockWindowVisibility(page)).toBe(true);
+
+    await expect.poll(() => requestMockWindowClose(page)).toBe(false);
     await page.getByRole('button', { name: 'Save & Close', exact: true }).click();
 
     await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
 
     const calls = await readRecordedCalls(page);
-    expect(calls.some((call) => call.name === 'application.setPreferences')).toBe(true);
+    expect(calls.filter((call) => call.name === 'application.setPreferences').map((call) => call.args))
+      .toEqual([[{ upnp: true }], [{ upnp: true }], [{ upnp: true }]]);
+    await expect.poll(async () => (await readEmittedTauriEvents(page))
+      .filter((event) => event.event === 'resource-invalidated')
+      .map((event) => event.payload))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ resource: 'preferences' }),
+        expect.objectContaining({ resource: 'torrents' }),
+      ]));
   });
 
   test('renders the saved servers section for a connected session', async ({ page }) => {

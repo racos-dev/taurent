@@ -12,8 +12,8 @@ import type { ThemePalette, ThemeVariant } from './types';
 
 export interface ThemePaletteMetadata {
   palette: ThemePalette;
-  labelKey: `theme.palettes.${ThemePalette}.label`;
-  descriptionKey: `theme.palettes.${ThemePalette}.description`;
+  labelKey: `palettes.${ThemePalette}.label`;
+  descriptionKey: `palettes.${ThemePalette}.description`;
   /** Palette only supports dark variant and will ignore system/manual variant selection */
   darkOnly: boolean;
   /** Ordered list of variants this palette supports */
@@ -27,64 +27,64 @@ export interface ThemePaletteMetadata {
 export const THEME_OPTIONS: ThemePaletteMetadata[] = [
   {
     palette: 'catppuccin',
-    labelKey: 'theme.palettes.catppuccin.label',
-    descriptionKey: 'theme.palettes.catppuccin.description',
+    labelKey: 'palettes.catppuccin.label',
+    descriptionKey: 'palettes.catppuccin.description',
     darkOnly: false,
     variants: ['light', 'dark'],
   },
   {
     palette: 'solarized',
-    labelKey: 'theme.palettes.solarized.label',
-    descriptionKey: 'theme.palettes.solarized.description',
+    labelKey: 'palettes.solarized.label',
+    descriptionKey: 'palettes.solarized.description',
     darkOnly: false,
     variants: ['light', 'dark'],
   },
   {
     palette: 'gruvbox',
-    labelKey: 'theme.palettes.gruvbox.label',
-    descriptionKey: 'theme.palettes.gruvbox.description',
+    labelKey: 'palettes.gruvbox.label',
+    descriptionKey: 'palettes.gruvbox.description',
     darkOnly: false,
     variants: ['light', 'dark'],
   },
   {
     palette: 'midnight',
-    labelKey: 'theme.palettes.midnight.label',
-    descriptionKey: 'theme.palettes.midnight.description',
+    labelKey: 'palettes.midnight.label',
+    descriptionKey: 'palettes.midnight.description',
     darkOnly: true,
     variants: ['dark'],
   },
   {
     palette: 'nord',
-    labelKey: 'theme.palettes.nord.label',
-    descriptionKey: 'theme.palettes.nord.description',
+    labelKey: 'palettes.nord.label',
+    descriptionKey: 'palettes.nord.description',
     darkOnly: true,
     variants: ['dark'],
   },
   {
     palette: 'dracula',
-    labelKey: 'theme.palettes.dracula.label',
-    descriptionKey: 'theme.palettes.dracula.description',
+    labelKey: 'palettes.dracula.label',
+    descriptionKey: 'palettes.dracula.description',
     darkOnly: true,
     variants: ['dark'],
   },
   {
     palette: 'tokyonight',
-    labelKey: 'theme.palettes.tokyonight.label',
-    descriptionKey: 'theme.palettes.tokyonight.description',
+    labelKey: 'palettes.tokyonight.label',
+    descriptionKey: 'palettes.tokyonight.description',
     darkOnly: true,
     variants: ['dark'],
   },
   {
     palette: 'monokai',
-    labelKey: 'theme.palettes.monokai.label',
-    descriptionKey: 'theme.palettes.monokai.description',
+    labelKey: 'palettes.monokai.label',
+    descriptionKey: 'palettes.monokai.description',
     darkOnly: true,
     variants: ['dark'],
   },
   {
     palette: 'onedark',
-    labelKey: 'theme.palettes.onedark.label',
-    descriptionKey: 'theme.palettes.onedark.description',
+    labelKey: 'palettes.onedark.label',
+    descriptionKey: 'palettes.onedark.description',
     darkOnly: true,
     variants: ['dark'],
   },

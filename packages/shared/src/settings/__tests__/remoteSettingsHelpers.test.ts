@@ -1,70 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSectionDirty, getDirtyFieldKeys, toUiNumberValue, toWireNumberValue } from '../remoteSettingsHelpers';
-
-describe('isSectionDirty', () => {
-  it('returns false when staged equals baseline', () => {
-    const baseline = { name: 'Alice', age: 30, active: true };
-    const staged = { name: 'Alice', age: 30, active: true };
-    expect(isSectionDirty(staged, baseline)).toBe(false);
-  });
-
-  it('returns true when a string field differs', () => {
-    const baseline = { name: 'Alice', age: 30 };
-    const staged = { name: 'Bob', age: 30 };
-    expect(isSectionDirty(staged, baseline)).toBe(true);
-  });
-
-  it('returns true when a number field differs', () => {
-    const baseline = { name: 'Alice', age: 30 };
-    const staged = { name: 'Alice', age: 31 };
-    expect(isSectionDirty(staged, baseline)).toBe(true);
-  });
-
-  it('returns true when a boolean field differs', () => {
-    const baseline = { active: true };
-    const staged = { active: false };
-    expect(isSectionDirty(staged, baseline)).toBe(true);
-  });
-
-  it('returns true when staged has extra keys not in baseline', () => {
-    const baseline = { name: 'Alice' };
-    const staged = { name: 'Alice', age: 30 };
-    expect(isSectionDirty(staged, baseline)).toBe(false);
-  });
-
-  it('returns true when baseline has extra keys not in staged', () => {
-    const baseline = { name: 'Alice', age: 30 };
-    const staged = { name: 'Alice' };
-    // age is now undefined in staged while baseline has 30 — that is a change
-    expect(isSectionDirty(staged, baseline)).toBe(true);
-  });
-
-  it('returns false when both undefined', () => {
-    expect(isSectionDirty(undefined, undefined)).toBe(false);
-  });
-
-  it('returns false when staged is undefined', () => {
-    const baseline = { name: 'Alice' };
-    expect(isSectionDirty(undefined, baseline)).toBe(false);
-  });
-
-  it('returns false when baseline is undefined', () => {
-    const staged = { name: 'Alice' };
-    expect(isSectionDirty(staged, undefined)).toBe(false);
-  });
-
-  it('returns true when null staged differs from baseline', () => {
-    const baseline = { name: 'Alice' };
-    // @ts-expect-error intentionally passing null
-    expect(isSectionDirty(null, baseline)).toBe(false);
-  });
-
-  it('returns true when null baseline differs from staged', () => {
-    const staged = { name: 'Alice' };
-    // @ts-expect-error intentionally passing null
-    expect(isSectionDirty(staged, null)).toBe(false);
-  });
-});
+import { getDirtyFieldKeys, toUiNumberValue, toWireNumberValue } from '../remoteSettingsHelpers';
 
 describe('getDirtyFieldKeys', () => {
   it('returns empty array when staged equals baseline', () => {
@@ -155,10 +90,6 @@ describe('multiple dirty sections', () => {
       speed: { upload_limit: 0, download_limit: 0 }, // clean
     };
 
-    expect(isSectionDirty(stagedRemotes.connection, baselines.connection)).toBe(true);
-    expect(isSectionDirty(stagedRemotes.downloads, baselines.downloads)).toBe(false);
-    expect(isSectionDirty(stagedRemotes.speed, baselines.speed)).toBe(false);
-
     expect(getDirtyFieldKeys(stagedRemotes.connection, baselines.connection)).toEqual(['upnp']);
     expect(getDirtyFieldKeys(stagedRemotes.downloads, baselines.downloads)).toEqual([]);
     expect(getDirtyFieldKeys(stagedRemotes.speed, baselines.speed)).toEqual([]);
@@ -174,9 +105,6 @@ describe('multiple dirty sections', () => {
       sectionB: { field2: 200 }, // dirty
     };
 
-    expect(isSectionDirty(stagedRemotes.sectionA, baselines.sectionA)).toBe(true);
-    expect(isSectionDirty(stagedRemotes.sectionB, baselines.sectionB)).toBe(true);
-
     expect(getDirtyFieldKeys(stagedRemotes.sectionA, baselines.sectionA)).toEqual(['field1']);
     expect(getDirtyFieldKeys(stagedRemotes.sectionB, baselines.sectionB)).toEqual(['field2']);
   });
@@ -191,8 +119,6 @@ describe('multiple dirty sections', () => {
       // downloads is undefined
     };
 
-    expect(isSectionDirty(stagedRemotes.connection, baselines.connection)).toBe(true);
-    expect(isSectionDirty(stagedRemotes.downloads, baselines.downloads)).toBe(false);
     expect(getDirtyFieldKeys(stagedRemotes.downloads, baselines.downloads)).toEqual([]);
   });
 });

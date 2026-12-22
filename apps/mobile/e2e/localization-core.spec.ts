@@ -71,6 +71,8 @@ test.describe('mobile localized settings journey', () => {
       language: 'system',
     });
 
+    await expect(page.getByText('System · Catppuccin')).toBeVisible();
+    await expect(page.getByText('Download and upload speed limits')).toBeVisible();
     await page.getByRole('button', { name: /BitTorrent/ }).first().click();
     const englishDhtRow = page.getByText(
       'Enable DHT (decentralized network) to find more peers',
@@ -117,6 +119,8 @@ test.describe('mobile localized settings journey', () => {
     await trackersField.fill('https://tracker.example.test/announce');
 
     await page.locator('header button').first().click();
+    await expect(page.getByText('Sistem · Catppuccin')).toBeVisible();
+    await expect(page.getByText('Limite de viteză pentru descărcare și încărcare')).toBeVisible();
     await page.getByRole('button', { name: /Conexiune/ }).first().click();
     const maxConnectionsRow = page.getByText('Număr maxim global de conexiuni', { exact: true })
       .locator('xpath=ancestor::div[contains(@class,"min-h-16")][1]');
