@@ -624,7 +624,7 @@ export function useSessionController({
     }
 
     attemptCountRef.current = attemptCount;
-    setRetryState({ isRetrying: true, attemptCount, maxAttempts, maxAttemptsReached: background });
+    setRetryState({ isRetrying: true, attemptCount, maxAttempts, maxAttemptsReached: false });
 
     const pending = { timer: window.setTimeout(runRetry, delayMs(background ? 1 : attemptCount)) };
     activeRetryRef.current = pending;
@@ -652,7 +652,7 @@ export function useSessionController({
     scheduleRetry(retryServerIdRef.current, false);
   }, [scheduleRetry]);
 
-  // Keep probing every 30s until recovery, cancellation or a fresh manual retry.
+  // Schedule one background probe 30s after manual retries are exhausted.
   useEffect(() => {
     if (!retryState.maxAttemptsReached) return;
 

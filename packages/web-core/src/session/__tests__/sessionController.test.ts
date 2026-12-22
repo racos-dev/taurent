@@ -379,7 +379,7 @@ describe('sessionController — cancellable retries', () => {
     expect(performRetry).toHaveBeenCalledTimes(2);
   });
 
-  it('shares the retry guard and delay with 30s recovery and stops on success', async () => {
+  it('shares the retry guard and delay with a single 30s recovery probe per exhausted run', async () => {
     const { result, emit, performRetry } = await setup(1);
     await act(result.current.retry);
     await advance(100);
@@ -387,20 +387,22 @@ describe('sessionController — cancellable retries', () => {
     expect(result.current.retryState.maxAttemptsReached).toBe(true);
 
     const error = new Error('offline');
-    performRetry.mockRejectedValueOnce(error);
+    performRetry.mockClear().mockRejectedValueOnce(error);
     await advance(30_000);
     await act(result.current.retry);
     await advance(99);
-    expect(performRetry).toHaveBeenCalledTimes(1);
+    expect(performRetry).not.toHaveBeenCalled();
     await advance(1);
-    expect(performRetry).toHaveBeenCalledTimes(2);
+    expect(performRetry).toHaveBeenCalledTimes(1);
+    await advance(60_000);
+    expect(performRetry).toHaveBeenCalledTimes(1);
     expect(reportOperationFailure).toHaveBeenCalledExactlyOnceWith({ operation: 'session-retry:background', error });
 
-    await advance(29_900);
+    await act(result.current.retry);
     expect(result.current.retryState.isRetrying).toBe(true);
     emit('connected');
     await advance(60_000);
-    expect(performRetry).toHaveBeenCalledTimes(2);
+    expect(performRetry).toHaveBeenCalledTimes(1);
     expect(result.current.retryState).toMatchObject({ isRetrying: false, maxAttemptsReached: false });
   });
 });
