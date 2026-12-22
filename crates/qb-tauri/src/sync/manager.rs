@@ -61,8 +61,23 @@ impl LiveSyncHandle {
     }
 
     /// Signal the poller to do an immediate poll (e.g. after a mutation invalidation).
-    pub async fn refresh(&self) {
-        let _ = self.refresh_tx.send(()).await;
+    /// Never blocks: a full channel already holds a pending poll.
+    pub fn refresh(&self) {
+        let _ = self.refresh_tx.try_send(());
+    }
+
+    /// A handle with no poller behind it; the receiver observes refresh requests.
+    #[cfg(test)]
+    pub(crate) fn detached(server_id: &str, session_generation: u64) -> (Self, mpsc::Receiver<()>) {
+        let (refresh_tx, refresh_rx) = mpsc::channel(1);
+        let handle = Self {
+            server_id: server_id.into(),
+            session_generation,
+            stop_tx: mpsc::channel(1).0,
+            refresh_tx,
+            visibility_tx: mpsc::channel(1).0,
+        };
+        (handle, refresh_rx)
     }
 
     /// Signal the poller that the app visibility has changed.
@@ -132,7 +147,7 @@ impl LiveSyncManager {
         workspace_state: Arc<WorkspaceViewState>,
     ) -> LiveSyncHandle {
         let (stop_tx, stop_rx) = mpsc::channel(1);
-        let (refresh_tx, refresh_rx) = mpsc::channel(10);
+        let (refresh_tx, refresh_rx) = mpsc::channel(1);
         let (visibility_tx, visibility_rx) = mpsc::channel(1);
 
         let mut manager = Self {

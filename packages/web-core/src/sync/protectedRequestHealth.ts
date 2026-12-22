@@ -69,8 +69,7 @@ const IDLE_PROTECTED_REQUEST_HEALTH: ProtectedRequestHealth = Object.freeze({
  * Resources considered "protected" — their failures indicate a
  * connected-server outage rather than a normal domain/API error.
  *
- * Excludes: server-list, user-data, sync-maindata (polled separately),
- * search (auxiliary), and any non-qBittorrent resources.
+ * Excludes: server-list, user-data, search (auxiliary), and any non-qBittorrent resources.
  *
  * Key shape: [resource, serverId, sessionGeneration, ...detail]
  */

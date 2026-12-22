@@ -1,5 +1,5 @@
 // Add torrent hook factory — creates a platform-specific useAddTorrent hook
-// from a bridge adapter + scope provider.
+// from a bridge adapter.
 //
 // Previously lived in apps/mobile/src/hooks/useAddTorrent.ts. Moved to web-core
 // so both platforms can share the same wiring.
@@ -9,7 +9,6 @@ import {
   useAddTorrent as useAddTorrentCore,
   type UseAddTorrentResult,
 } from './useAddTorrent';
-import type { QBClientContextValue } from '../session';
 
 export interface AddTorrentBridge {
   torrents: {
@@ -17,23 +16,11 @@ export interface AddTorrentBridge {
   };
 }
 
-export function createAddTorrentHook(options: {
-  bridge: AddTorrentBridge;
-  scopeProvider: () => QBClientContextValue;
-}) {
-  const { bridge, scopeProvider } = options;
-
+export function createAddTorrentHook({ bridge }: { bridge: AddTorrentBridge }) {
   return function useAddTorrent(): UseAddTorrentResult {
-    const { isConnected, serverId, sessionGeneration } = scopeProvider();
-
     return useAddTorrentCore({
       addTorrentFn: (torrentOptions: AddTorrentOptions) =>
         bridge.torrents.addTorrent(torrentOptions) as Promise<unknown>,
-      scope: {
-        serverId,
-        sessionGeneration,
-        isConnected,
-      },
     });
   };
 }

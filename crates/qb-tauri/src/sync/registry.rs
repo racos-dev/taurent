@@ -181,6 +181,20 @@ pub async fn stop_sync_for_server(
     Ok(())
 }
 
+/// Ask the poller for one immediate poll, only if it still belongs to the
+/// session that made the change.
+pub fn refresh_sync(registry: &SyncManagerRegistry, server_id: &str, session_generation: u64) {
+    let Ok(reg) = registry.lock() else {
+        log::warn!("refresh_sync: failed to lock registry");
+        return;
+    };
+    if let Some(entry) = reg.get(server_id) {
+        if entry.handle.session_generation == session_generation {
+            entry.handle.refresh();
+        }
+    }
+}
+
 /// Get the current accumulated snapshot for the active session.
 ///
 /// Emits an `info!` diagnostic log with elapsed read/clone/serialization time,
@@ -315,5 +329,50 @@ mod tests {
         assert_eq!(view.revision, 99);
         assert_eq!(view.total_count, 1);
         assert_eq!(view.sorted_hashes, vec!["abc".to_string()]);
+    }
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::*;
+    use crate::session::emit_resource_invalidated;
+    use tauri::Manager;
+
+    #[test]
+    fn mutation_invalidation_refreshes_only_the_matching_poller() {
+        let app = tauri::test::mock_app();
+        let registry = create_sync_manager_registry();
+        let (a, mut a_rx) = LiveSyncHandle::detached("a", 2);
+        let (b, mut b_rx) = LiveSyncHandle::detached("b", 2);
+        for handle in [a, b] {
+            let snapshot = Arc::new(StdMutex::new(MaindataSnapshot::default()));
+            let workspace = Arc::new(WorkspaceViewState::new(snapshot.clone()));
+            let entry = SyncEntry::new(handle, snapshot, workspace);
+            let id = entry.handle.server_id.clone();
+            registry.lock().unwrap().insert(id, entry);
+        }
+        app.manage(registry);
+        let emit = |generation, resource: &str| {
+            emit_resource_invalidated(app.handle(), generation, Some("a".into()), resource.into())
+        };
+
+        // Stale completion from an earlier session, and resources outside maindata.
+        emit(1, "torrents");
+        for resource in ["rss", "search-plugins", "torrent-webseeds:abc"] {
+            emit(2, resource);
+        }
+        assert!(a_rx.try_recv().is_err());
+
+        for resource in ["torrents", "categories", "tags", "transfer", "preferences"] {
+            emit(2, resource);
+            assert!(a_rx.try_recv().is_ok(), "{resource}");
+        }
+
+        // A burst coalesces into one pending poll without blocking the command.
+        emit(2, "torrents");
+        emit(2, "torrents");
+        assert!(a_rx.try_recv().is_ok());
+        assert!(a_rx.try_recv().is_err());
+        assert!(b_rx.try_recv().is_err());
     }
 }

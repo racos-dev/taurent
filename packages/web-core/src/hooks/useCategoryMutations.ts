@@ -13,10 +13,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
-import {
-  invalidateCategories,
-  invalidateCategoriesAndTorrents,
-} from '@taurent/web-core/query';
+import { invalidateCategories } from '@taurent/web-core/query';
 
 /**
  * Options for category mutation hooks.
@@ -79,8 +76,7 @@ export function useEditCategory({
 
 /**
  * Hook for removing categories.
- * Invalidates both categories and torrents on success
- * (torrents that had the removed category need refresh).
+ * Invalidates categories list on success.
  */
 export function useRemoveCategories({
   scope,
@@ -92,7 +88,7 @@ export function useRemoveCategories({
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      invalidateCategoriesAndTorrents(queryClient, scope);
+      invalidateCategories(queryClient, scope);
       onSuccess?.();
     },
   });

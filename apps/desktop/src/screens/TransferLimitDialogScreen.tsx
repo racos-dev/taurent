@@ -104,12 +104,7 @@ export function TransferLimitDialogScreen() {
         setPreferences: (prefs) => BridgeAdapter.application.setPreferences(prefs),
       });
 
-      // Invalidate transfer (for rate limit display) and preferences (for alt limit values)
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: RESOURCE.TRANSFER,
-      });
+      // Other windows cache preferences (alt limit values); Rust refreshes the live rates.
       await emit('resource-invalidated', {
         session_generation: sessionGeneration,
         server_id: serverId,

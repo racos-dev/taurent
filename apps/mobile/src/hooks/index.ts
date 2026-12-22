@@ -2,7 +2,7 @@
 // Platform-specific wiring for web-core factories lives here.
 
 import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
-import { useQBClient, useMaindataState } from '../connection/QBClientProvider';
+import { useMaindataState } from '../connection/QBClientProvider';
 import { createTorrentsHook } from '@taurent/web-core/hooks';
 import { createAddTorrentHook } from '@taurent/web-core/torrents';
 
@@ -12,10 +12,7 @@ import { createAddTorrentHook } from '@taurent/web-core/torrents';
 // directly so it can branch on `bridge.capabilities.supportsWorkspaceViewRust`
 // to consume the Rust-owned `workspace-view-changed` event when available.
 export const useTorrents = createTorrentsHook(useMaindataState, BridgeAdapter);
-export const useAddTorrent = createAddTorrentHook({
-  bridge: BridgeAdapter,
-  scopeProvider: useQBClient,
-});
+export const useAddTorrent = createAddTorrentHook({ bridge: BridgeAdapter });
 export type { AddTorrentOptions } from '@taurent/bridge';
 
 export { useTorrentActions } from './useTorrentActions';

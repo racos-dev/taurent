@@ -142,10 +142,6 @@ describe('isProtectedResource', () => {
     expect(isProtectedResource('server-list')).toBe(false);
   });
 
-  it('returns false for sync-maindata (polled separately)', () => {
-    expect(isProtectedResource('sync-maindata')).toBe(false);
-  });
-
   it('returns false for search (auxiliary)', () => {
     expect(isProtectedResource('search')).toBe(false);
   });

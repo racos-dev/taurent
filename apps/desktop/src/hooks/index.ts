@@ -2,7 +2,6 @@
 // Platform-specific wiring for web-core factories lives here.
 
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { useQBClient } from '../connection/QBClientProvider';
 import { createAddTorrentHook } from '@taurent/web-core/torrents';
 import {
   createTorrentWorkspaceViewProvider,
@@ -18,10 +17,7 @@ export const TorrentWorkspaceViewProvider = createTorrentWorkspaceViewProvider(
 
 // ─── Rest of hooks (unchanged) ───────────────────────────────────────────────
 
-export const useAddTorrent = createAddTorrentHook({
-  bridge: BridgeAdapter,
-  scopeProvider: useQBClient,
-});
+export const useAddTorrent = createAddTorrentHook({ bridge: BridgeAdapter });
 
 export {
   useCategories,

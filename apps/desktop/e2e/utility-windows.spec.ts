@@ -201,10 +201,7 @@ test.describe('desktop utility windows', () => {
     await expect.poll(async () => (await readEmittedTauriEvents(page))
       .filter((event) => event.event === 'resource-invalidated')
       .map((event) => event.payload))
-      .toEqual(expect.arrayContaining([
-        expect.objectContaining({ resource: 'preferences' }),
-        expect.objectContaining({ resource: 'torrents' }),
-      ]));
+      .toEqual([expect.objectContaining({ resource: 'preferences' })]);
   });
 
   test('renders the saved servers section for a connected session', async ({ page }) => {
