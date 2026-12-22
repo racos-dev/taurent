@@ -168,4 +168,39 @@ describe('TransferLimitDialogScreen', () => {
     expect(mocks.setPreferences).not.toHaveBeenCalled();
     expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);
   });
+
+  it('writes only the alternative preference key, without touching the transfer endpoints', async () => {
+    mocks.searchParams = new URLSearchParams({
+      direction: 'download',
+      value: String(256 * 1024),
+      isAltSpeed: '1',
+    });
+
+    const { getByText } = render(<TransferLimitDialogScreen />);
+    await act(async () => {
+      fireEvent.click(getByText('Set'));
+    });
+
+    expect(mocks.setPreferences).toHaveBeenCalledWith({ alt_dl_limit: 256 * 1024 });
+    expect(mocks.setDownloadLimit).not.toHaveBeenCalled();
+    expect(mocks.setUploadLimit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open with an error when one combined write fails', async () => {
+    mocks.searchParams = new URLSearchParams({ mode: 'combined' });
+    mocks.setUploadLimit.mockRejectedValueOnce(new Error('upload failed'));
+
+    const { getByText } = render(<TransferLimitDialogScreen />);
+    await act(async () => {
+      await delay(0);
+    });
+    await act(async () => {
+      fireEvent.click(getByText('Set'));
+    });
+
+    expect(mocks.setDownloadLimit).toHaveBeenCalledWith(50 * 1024);
+    expect(getByText('Could not update speed limits. Try again.')).toBeTruthy();
+    expect(mocks.emit).not.toHaveBeenCalled();
+    expect(mocks.dismissDialogWindow).not.toHaveBeenCalled();
+  });
 });

@@ -14,6 +14,46 @@ import type { QueryScope } from '../query/scope';
 import { invalidateTransferInfo, invalidateTorrentPeers } from '../query/invalidation';
 
 // ---------------------------------------------------------------------------
+// Global speed limits
+// ---------------------------------------------------------------------------
+
+/** Global limits in bytes per second (0 = unlimited). An omitted direction is left unchanged. */
+export interface GlobalSpeedLimits {
+  download?: number;
+  upload?: number;
+}
+
+/** Maps limits to their normal or alternative preference keys. */
+export function speedLimitPreferences({ download, upload }: GlobalSpeedLimits, alternative: boolean) {
+  return {
+    ...(download !== undefined && { [alternative ? 'alt_dl_limit' : 'dl_limit']: download }),
+    ...(upload !== undefined && { [alternative ? 'alt_up_limit' : 'up_limit']: upload }),
+  };
+}
+
+export interface SpeedLimitsTransferApi {
+  setDownloadLimit: (limit: number) => Promise<unknown>;
+  setUploadLimit: (limit: number) => Promise<unknown>;
+  setPreferences: (prefs: Record<string, number>) => Promise<unknown>;
+}
+
+/** Desktop write path: transfer endpoints for normal limits, preferences for alternative ones. */
+export async function setSpeedLimitsViaTransfer(
+  limits: GlobalSpeedLimits,
+  alternative: boolean,
+  api: SpeedLimitsTransferApi,
+): Promise<void> {
+  if (alternative) {
+    await api.setPreferences(speedLimitPreferences(limits, true));
+    return;
+  }
+  await Promise.all([
+    limits.download === undefined ? undefined : api.setDownloadLimit(limits.download),
+    limits.upload === undefined ? undefined : api.setUploadLimit(limits.upload),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
 // Speed limits mode
 // ---------------------------------------------------------------------------
 

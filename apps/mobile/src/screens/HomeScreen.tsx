@@ -6,6 +6,7 @@ import { useSelection } from '../hooks/useSelection';
 import { useSortPreference } from '../hooks/useSortPreference';
 import { useTorrentActions } from '../hooks/useTorrentActions';
 import { useTorrents, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks';
+import { speedLimitPreferences } from '@taurent/web-core/hooks';
 import { useHomeScreenController, useMobileHomeController, type SortOption } from '@taurent/web-core/screens';
 import {
   buildPrimaryBatchActions,
@@ -215,13 +216,9 @@ export function HomeScreen() {
   }, []);
 
   const handleSetSpeedLimits = useCallback((dlBytes: number, ulBytes: number) => {
-    const prefKey1 = useAltSpeeds ? 'alt_dl_limit' : 'dl_limit';
-    const prefKey2 = useAltSpeeds ? 'alt_up_limit' : 'up_limit';
-
-    setPreferencesMutation.setPreferences({
-      [prefKey1]: dlBytes,
-      [prefKey2]: ulBytes,
-    })
+    setPreferencesMutation.setPreferences(
+      speedLimitPreferences({ download: dlBytes, upload: ulBytes }, useAltSpeeds),
+    )
       .then(() => {
         toast.success(torrentT('workspace.speedLimitsUpdated'));
         setShowSpeedLimitsModal(false);

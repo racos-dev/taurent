@@ -6,7 +6,5 @@ export {
   usePreferences,
   useUpdatePreference,
   useSetPreferences,
-  useSetGlobalDownloadLimit,
-  useSetGlobalUploadLimit,
   useToggleSpeedLimitsMode,
 } from '../platform';
