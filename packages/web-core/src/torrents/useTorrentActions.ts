@@ -11,6 +11,7 @@
 //                   topPriority, bottomPriority
 // Always-exposed if provided: setCategory, addTags, removeTags
 
+import type { SetShareLimitsInput } from '@taurent/bridge/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
 import {
@@ -49,7 +50,7 @@ export interface UseTorrentActionsOptions {
   bottomPriority?: (hashes: string[]) => Promise<void>;
   // Desktop torrent management toggles
   setAutoManagement?: (vars: { hashes: string[]; enable: boolean }) => Promise<void>;
-  setShareLimits?: (vars: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }) => Promise<void>;
+  setShareLimits?: (vars: SetShareLimitsInput) => Promise<void>;
   setSequentialDownload?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
   setFirstLastPiecePriority?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
   setSuperSeeding?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
@@ -80,7 +81,7 @@ export interface UseTorrentActionsResult {
   bottomPriority: ReturnType<typeof useTorrentCommand<string[], void>> | undefined;
   // Desktop torrent management toggles — undefined if not supported
   setAutoManagement: ReturnType<typeof useTorrentCommand<{ hashes: string[]; enable: boolean }, void>> | undefined;
-  setShareLimits: ReturnType<typeof useTorrentCommand<{ hashes: string[]; ratioLimit: number; seedingTimeLimit: number }, void>> | undefined;
+  setShareLimits: ReturnType<typeof useTorrentCommand<SetShareLimitsInput, void>> | undefined;
   setSequentialDownload: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
   setFirstLastPiecePriority: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
   setSuperSeeding: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
@@ -201,8 +202,8 @@ export function useTorrentActions({
   const setAutoManagement_ = useTorrentCommand(
     setAutoManagement ?? (async (v: { hashes: string[]; enable: boolean }): Promise<void> => { void v; }),
   );
-  const setShareLimits_ = useTorrentCommand(
-    setShareLimits ?? (async (v: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }): Promise<void> => { void v; }),
+  const setShareLimits_ = useTorrentCommand<SetShareLimitsInput, void>(
+    setShareLimits ?? (async () => {}),
   );
   const setSequentialDownload_ = useTorrentCommand(
     setSequentialDownload ?? (async (v: { hashes: string[]; value: boolean }): Promise<void> => { void v; }),

@@ -5,13 +5,14 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
+use qb_core::share_limits::{ShareLimitAction, ShareLimitsPatch};
 use qb_core::{AddServerInput, ServerIdentity, SessionStatus};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri::{Listener, Manager};
 
 use crate::client::{capture_request_context, qb_sync_maindata_with_request};
 use crate::commands::servers::get_active_server;
-use crate::commands::torrents::{delete_torrents, set_sequential_download};
+use crate::commands::torrents::{delete_torrents, set_sequential_download, set_share_limits};
 use crate::server_repo::{self, ServerRepoStateHandle};
 use crate::session::{
     create_session_state, get_session_snapshot, session_connect_by_id, session_disconnect,
@@ -27,12 +28,13 @@ fn record(
     body: impl Into<String>,
     on_request: impl FnOnce() + Send + 'static,
 ) -> (String, Requests) {
-    record_responses(std::iter::repeat((status, body.into())), on_request)
+    record_responses(std::iter::repeat((status, body.into())), on_request, vec![])
 }
 
 fn record_responses(
     responses: impl Iterator<Item = (u16, String)> + Send + 'static,
     on_request: impl FnOnce() + Send + 'static,
+    expected_share_forms: Vec<String>,
 ) -> (String, Requests) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -40,7 +42,8 @@ fn record_responses(
     let log = requests.clone();
     std::thread::spawn(move || {
         let mut on_request = Some(on_request);
-        for ((status, body), stream) in responses.zip(listener.incoming()) {
+        let mut expected = expected_share_forms.into_iter();
+        for ((mut status, body), stream) in responses.zip(listener.incoming()) {
             let mut reader = BufReader::new(stream.unwrap());
             let mut request_line = String::new();
             reader.read_line(&mut request_line).unwrap();
@@ -58,7 +61,11 @@ fn record_responses(
             let mut form = vec![0; length];
             reader.read_exact(&mut form).unwrap();
             let mut entry = request_line.trim().to_string();
-            if entry.starts_with("POST /api/v2/rss/cloneRule ") {
+            let share_limits = entry.starts_with("POST /api/v2/torrents/setShareLimits ");
+            if share_limits && expected.next().as_deref().map(str::as_bytes) != Some(&form) {
+                status = 400;
+            }
+            if share_limits || entry.starts_with("POST /api/v2/rss/cloneRule ") {
                 entry.push(' ');
                 entry.push_str(&String::from_utf8(form).unwrap());
             }
@@ -118,9 +125,13 @@ fn sessions_with_responses(
     let state = create_session_state();
     let (b_url, b) = record(200, "[]", || {});
     let switch = state.clone();
-    let (a_url, a) = record_responses(responses, move || {
-        connect(&switch, "b", &b_url);
-    });
+    let (a_url, a) = record_responses(
+        responses,
+        move || {
+            connect(&switch, "b", &b_url);
+        },
+        vec![],
+    );
     connect(&state, "a", &a_url);
 
     let app = tauri::test::mock_app();
@@ -171,6 +182,206 @@ async fn multi_request_command_stays_on_the_captured_session() {
         *s.events.lock().unwrap(),
         [r#"{"session_generation":1,"server_id":"a","resource":"torrents"}"#]
     );
+}
+
+fn share_limits_fixture(
+    api: &str,
+    info: serde_json::Value,
+    posts: Vec<(&str, u16, &str)>,
+) -> (tauri::App<MockRuntime>, Requests, Requests) {
+    let forms = posts.iter().map(|(form, _, _)| form.to_string()).collect();
+    let responses = std::iter::once((200, info.to_string())).chain(
+        posts
+            .into_iter()
+            .map(|(_, status, body)| (status, body.to_owned()))
+            .collect::<Vec<_>>(),
+    );
+    let (url, requests) = record_responses(responses, || {}, forms);
+    let state = create_session_state();
+    connect(&state, "a", &url);
+    state.lock().unwrap().set_resolved_capabilities(
+        api.into(),
+        String::new(),
+        qb_core::capability::QbResolver::resolve(api, ""),
+    );
+    let app = tauri::test::mock_app();
+    app.manage(state);
+    let events = listen(&app);
+    (app, requests, events)
+}
+
+#[tokio::test]
+async fn share_limits_posts_exact_versioned_forms_and_refreshes() {
+    let old = "hashes=abc&ratioLimit=1.5&seedingTimeLimit=-2";
+    let inactive = format!("{old}&inactiveSeedingTimeLimit=-1");
+    let action = format!("{inactive}&shareLimitAction=EnableSuperSeeding");
+    let mode = format!("{action}&shareLimitsMode=MatchAll");
+
+    for (api, expected) in [
+        ("2.9.1", old),
+        ("2.9.2", &inactive),  // 4.6
+        ("2.11.4", &inactive), // 5.1
+        ("2.12.0", &action),
+        ("2.15.1", &action), // 5.2.3
+        ("2.15.3", &mode),
+        ("2.16.2", &mode), // 5.3.1
+    ] {
+        let info = serde_json::json!([{"hash":"abc","ratio_limit":3,"seeding_time_limit":-2,
+            "max_seeding_time":90,"inactive_seeding_time_limit":-1,"share_limit_action":"EnableSuperSeeding",
+            "share_limits_mode":"MatchAll"}]);
+        let (app, requests, events) = share_limits_fixture(api, info, vec![(expected, 204, "")]);
+        let result = set_share_limits(
+            app.state(),
+            app.handle().clone(),
+            vec!["abc".into()],
+            1,
+            ShareLimitsPatch {
+                ratio_limit: Some(1.5),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.session_generation, 1);
+        assert_eq!(requests.lock().unwrap().len(), 2);
+        assert_eq!(
+            *events.lock().unwrap(),
+            [r#"{"session_generation":1,"server_id":"a","resource":"torrents"}"#]
+        );
+    }
+}
+
+#[tokio::test]
+async fn share_limits_group_mixed_settings_and_surface_rejection() {
+    let info = serde_json::json!([
+        {"hash":"a","ratio_limit":-1,"seeding_time_limit":15},
+        {"hash":"b","ratio_limit":2,"seeding_time_limit":30},
+        {"hash":"c","ratio_limit":-1,"seeding_time_limit":15}
+    ]);
+    let first = "hashes=a%7Cc&ratioLimit=-1&seedingTimeLimit=15&inactiveSeedingTimeLimit=60&shareLimitAction=Default&shareLimitsMode=MatchAny";
+    let second = "hashes=b&ratioLimit=2&seedingTimeLimit=30&inactiveSeedingTimeLimit=60&shareLimitAction=Default&shareLimitsMode=MatchAny";
+    for (posts, message, refreshed) in [
+        (vec![(first, 400, "")], "HTTP 400", false),
+        (vec![(first, 200, "Fails.")], "rejected", false),
+        (
+            vec![(first, 200, "Ok."), (second, 409, "")],
+            "partially applied",
+            true,
+        ),
+    ] {
+        let count = posts.len();
+        let (app, requests, events) = share_limits_fixture("2.16.2", info.clone(), posts);
+        let changes = serde_json::from_value(serde_json::json!({
+            "inactive_seeding_time_limit":60,"share_limit_action":"Default","share_limits_mode":"MatchAny"
+        })).unwrap();
+        let error = set_share_limits(
+            app.state(),
+            app.handle().clone(),
+            vec!["a".into(), "b".into(), "c".into()],
+            1,
+            changes,
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.contains(message), "{error}");
+        let log = requests.lock().unwrap();
+        assert_eq!(log.len(), count + 1);
+        assert!(log[1].ends_with(first));
+        if refreshed {
+            assert!(log[2].ends_with(second));
+            assert!(error.contains("409"));
+        }
+        assert_eq!(events.lock().unwrap().len(), usize::from(refreshed));
+    }
+}
+
+#[tokio::test]
+async fn share_limits_fail_before_writing_missing_or_invalid_settings() {
+    for second in [
+        serde_json::json!({"hash":"c"}),
+        serde_json::json!({"hash":"b","seeding_time_limit":1,"inactive_seeding_time":60}),
+        serde_json::json!({"hash":"b","seeding_time_limit":1,"inactive_seeding_time_limit":-3}),
+    ] {
+        let info = serde_json::json!([{"hash":"a","seeding_time_limit":1,"inactive_seeding_time_limit":2},second]);
+        let (app, requests, events) = share_limits_fixture("2.9.2", info, vec![]);
+        let result = set_share_limits(
+            app.state(),
+            app.handle().clone(),
+            vec!["a".into(), "b".into()],
+            1,
+            ShareLimitsPatch {
+                ratio_limit: Some(1.5),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+        assert!(result.is_err());
+        assert_eq!(requests.lock().unwrap().len(), 1);
+        assert!(events.lock().unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn share_limits_require_confirmation_for_the_current_removal_action() {
+    let info = serde_json::json!([{"hash":"a","ratio_limit":2,"seeding_time_limit":-1,
+        "inactive_seeding_time_limit":-2,"share_limit_action":"RemoveWithContent"}]);
+    let expected = "hashes=a&ratioLimit=-2&seedingTimeLimit=-1&inactiveSeedingTimeLimit=-2&shareLimitAction=RemoveWithContent";
+    for confirmation in [
+        None,
+        Some(ShareLimitAction::Remove),
+        Some(ShareLimitAction::RemoveWithContent),
+    ] {
+        let (app, requests, _) =
+            share_limits_fixture("2.15.1", info.clone(), vec![(expected, 200, "")]);
+        let result = set_share_limits(
+            app.state(),
+            app.handle().clone(),
+            vec!["a".into()],
+            1,
+            ShareLimitsPatch {
+                ratio_limit: Some(-2.0),
+                ..Default::default()
+            },
+            confirmation,
+        )
+        .await;
+        if confirmation == Some(ShareLimitAction::RemoveWithContent) {
+            assert!(result.unwrap().success);
+        } else {
+            assert_eq!(result.unwrap_err(), "share_limits_removal_unconfirmed");
+            assert_eq!(requests.lock().unwrap().len(), 1);
+        }
+    }
+}
+
+#[tokio::test]
+async fn share_limits_abort_on_session_switch() {
+    let s = sessions(
+        200,
+        r#"[{"hash":"abc","ratio_limit":1,"seeding_time_limit":60}]"#,
+    );
+    // First the switch during GET, then a stale dialog retry.
+    for _ in 0..2 {
+        let result = set_share_limits(
+            s.app.state(),
+            s.app.handle().clone(),
+            vec!["abc".into()],
+            1,
+            ShareLimitsPatch {
+                ratio_limit: Some(1.5),
+                ..Default::default()
+            },
+            None,
+        )
+        .await;
+        assert_eq!(result.unwrap_err(), "stale_session_generation");
+    }
+    assert_eq!(s.a.lock().unwrap().len(), 1);
+    assert!(s.b.lock().unwrap().is_empty());
+    assert!(s.events.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

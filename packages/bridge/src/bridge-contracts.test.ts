@@ -1590,7 +1590,7 @@ describe('bridge contract coverage', () => {
     const bridge = create(transport);
 
     await bridge.transfer.toggleSpeedLimitsMode();
-    await bridge.torrents.setShareLimits(['h'], 1.5, 30);
+    await bridge.torrents.setShareLimits({ hashes: ['h'], sessionGeneration: 1, changes: { ratio_limit: 1.5, share_limits_mode: 'MatchAll' } });
     await bridge.torrents.syncTorrentPeers('h');
     await bridge.torrents.syncTorrentPeers('h', 4);
     await bridge.categories.editCategory('videos', '/downloads/videos');
@@ -1599,7 +1599,7 @@ describe('bridge contract coverage', () => {
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
-      ['set_share_limits', { hashes: ['h'], ratioLimit: 1.5, seedingTimeLimit: 30 }],
+      ['set_share_limits', { hashes: ['h'], sessionGeneration: 1, changes: { ratio_limit: 1.5, share_limits_mode: 'MatchAll' } }],
       ['sync_torrent_peers', { hash: 'h', rid: null }],
       ['sync_torrent_peers', { hash: 'h', rid: 4 }],
       ['edit_category', { category: 'videos', savePath: '/downloads/videos' }],

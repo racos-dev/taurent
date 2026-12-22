@@ -13,7 +13,7 @@ pub struct SessionRequestContext {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub supports_pause_resume: bool,
-    pub supports_rss_clone: bool,
+    pub capabilities: qb_core::capability::ResolvedCapabilities,
 }
 
 fn log_request_failure(
@@ -145,7 +145,7 @@ pub fn capture_request_context(
         session_generation: session.get_state().session_generation,
         server_id,
         supports_pause_resume: session.get_state().supports_pause_resume,
-        supports_rss_clone: session.get_state().capabilities.supports_rss_clone,
+        capabilities: session.get_state().capabilities.clone(),
     })
 }
 
@@ -423,7 +423,7 @@ pub async fn qb_clone_rss_rule(
     source_name: &str,
     clone_name: &str,
 ) -> Result<(), String> {
-    if !request.supports_rss_clone {
+    if !request.capabilities.supports_rss_clone {
         return Err("This server does not support cloning RSS rules".into());
     }
     qb_client::qb_clone_rss_rule(

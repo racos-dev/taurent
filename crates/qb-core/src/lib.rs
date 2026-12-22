@@ -7,6 +7,7 @@ pub mod error;
 pub mod normalize;
 pub mod server;
 pub mod session;
+pub mod share_limits;
 pub mod sync;
 pub mod workspace;
 

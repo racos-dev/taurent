@@ -4,6 +4,7 @@
 // Both desktop and mobile pass identical bridge adapter wiring to useTorrentActionsCore.
 // This factory eliminates that duplication.
 
+import type { SetShareLimitsInput } from '@taurent/bridge/types';
 import type { UseTorrentActionsOptions } from './useTorrentActions';
 
 type TorrentActionsAdapters = Omit<UseTorrentActionsOptions, 'scope'>;
@@ -33,7 +34,7 @@ export interface TorrentActionsBridge {
     setUploadLimit: (hashes: string[], limit: number) => Promise<unknown>;
     setFilePriority: (hash: string, ids: number[], priority: number) => Promise<unknown>;
     setAutoManagement: (hashes: string[], enable: boolean) => Promise<unknown>;
-    setShareLimits: (hashes: string[], ratioLimit: number, seedingTimeLimit: number) => Promise<unknown>;
+    setShareLimits: (input: SetShareLimitsInput) => Promise<unknown>;
     setSequentialDownload: (hashes: string[], value: boolean) => Promise<unknown>;
     setFirstLastPiecePriority: (hashes: string[], value: boolean) => Promise<unknown>;
     setSuperSeeding: (hashes: string[], value: boolean) => Promise<unknown>;
@@ -66,7 +67,7 @@ export function createTorrentActionsAdapters(bridge: TorrentActionsBridge): Torr
     setUploadLimit: async ({ hashes, limit }) => { await bridge.torrents.setUploadLimit(hashes, limit); },
     setFilePriority: async ({ hash, fileIds, priority }) => { await bridge.torrents.setFilePriority(hash, fileIds, priority); },
     setAutoManagement: async ({ hashes, enable }) => { await bridge.torrents.setAutoManagement(hashes, enable); },
-    setShareLimits: async ({ hashes, ratioLimit, seedingTimeLimit }) => { await bridge.torrents.setShareLimits(hashes, ratioLimit, seedingTimeLimit); },
+    setShareLimits: async (input) => { await bridge.torrents.setShareLimits(input); },
     setSequentialDownload: async ({ hashes, value }) => { await bridge.torrents.setSequentialDownload(hashes, value); },
     setFirstLastPiecePriority: async ({ hashes, value }) => { await bridge.torrents.setFirstLastPiecePriority(hashes, value); },
     setSuperSeeding: async ({ hashes, value }) => { await bridge.torrents.setSuperSeeding(hashes, value); },

@@ -2,6 +2,7 @@ import type { Preferences } from '@taurent/shared/types/qbittorrent';
 import type { Transport } from './transport';
 import type {
   OperationResponse,
+  SetShareLimitsInput,
   AddTorrentOptions,
   TorrentListParams,
   TorrentListResponse,
@@ -167,8 +168,8 @@ export function createCommonCommandHelpers(t: Transport) {
       async setAutoManagement(hashes: string[], enable: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_auto_management', { hashes, enable });
       },
-      async setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('set_share_limits', { hashes, ratioLimit, seedingTimeLimit });
+      async setShareLimits(input: SetShareLimitsInput): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_share_limits', input);
       },
       async setSequentialDownload(hashes: string[], value: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_sequential_download', { hashes, value });

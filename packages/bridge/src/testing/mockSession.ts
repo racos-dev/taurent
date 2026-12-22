@@ -50,6 +50,7 @@ export function buildMockSnapshot(
   server: SavedServerSummary | null,
   lastError: string | null = null,
 ): SessionSnapshot {
+  const params = new URLSearchParams(globalThis.location?.search);
   return {
     session_generation: 1,
     server_id: server?.id ?? null,
@@ -66,8 +67,9 @@ export function buildMockSnapshot(
       supports_categories_manage: true,
       supports_file_download: true,
       supports_file_renaming: true,
+      supports_inactive_seeding_time_limit: !params.has('mockLegacyShareLimits'),
       supports_folder_renaming: true,
-      supports_latency_statistics: !new URLSearchParams(globalThis.location?.search).has('mockLegacyStatistics'),
+      supports_latency_statistics: !params.has('mockLegacyStatistics'),
       supports_metadata_api: true,
       supports_pause_resume: true,
       supports_piece_availability: true,
@@ -77,6 +79,8 @@ export function buildMockSnapshot(
       supports_rss_matching: true,
       supports_rss_refresh: true,
       supports_rss_rules: true,
+      supports_share_limit_action: !params.has('mockLegacyShareLimits'),
+      supports_share_limits_mode: !params.has('mockLegacyShareLimits'),
       supports_search: true,
       supports_speed_limits_api: true,
       supports_tags: true,

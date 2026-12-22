@@ -242,7 +242,7 @@ pub fn parse_torrent_files(raw: &serde_json::Value) -> Result<Vec<TorrentFileDto
 /// Wire field names are snake_case to match qBittorrent's response and the
 /// `Torrent` interface in `@taurent/shared`. All fields except the documented
 /// drift fields (`download_path`, `infohash_v1`, `infohash_v2`,
-/// `trackers_count`, `reannounce`, `popularity`) are required — the parser
+/// `trackers_count`, `reannounce`, `popularity`, newer share limit settings) are required — the parser
 /// rejects any row that omits or mistypes a required field. Unknown
 /// additional fields on the wire are ignored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -289,6 +289,12 @@ pub struct TorrentDto {
     pub save_path: String,
     pub seeding_time: i64,
     pub seeding_time_limit: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inactive_seeding_time_limit: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share_limit_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share_limits_mode: Option<String>,
     pub seen_complete: i64,
     pub seq_dl: bool,
     pub size: i64,
@@ -681,6 +687,12 @@ pub struct MaindataTorrentRow {
     pub seeding_time: Option<i64>,
     #[serde(default)]
     pub seeding_time_limit: Option<i64>,
+    #[serde(default)]
+    pub inactive_seeding_time_limit: Option<i64>,
+    #[serde(default)]
+    pub share_limit_action: Option<String>,
+    #[serde(default)]
+    pub share_limits_mode: Option<String>,
     #[serde(default)]
     pub amount_left: Option<i64>,
     #[serde(default)]

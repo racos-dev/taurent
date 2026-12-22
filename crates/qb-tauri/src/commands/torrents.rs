@@ -4,6 +4,7 @@ use crate::client::{capture_request_context, qb_get, qb_post, SessionRequestCont
 use crate::commands::transfer::{DownloadLimitResponse, UploadLimitResponse};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
 use qb_core::normalize::{build_add_torrent_options, split_tags};
+use qb_core::share_limits::{ShareLimitAction, ShareLimitsPatch};
 use qb_core::{
     parse_search_plugins, parse_search_results, parse_search_start_id, parse_search_statuses,
     parse_sync_torrent_peers, parse_torrent_files, parse_torrent_list, parse_torrent_properties,
@@ -1552,31 +1553,62 @@ pub async fn set_auto_management(
 }
 
 #[tauri::command]
-pub async fn set_share_limits(
+pub async fn set_share_limits<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     hashes: Vec<String>,
-    ratio_limit: f64,
-    seeding_time_limit: i64,
+    session_generation: u64,
+    changes: ShareLimitsPatch,
+    confirmed_removal: Option<ShareLimitAction>,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
+    if session_generation != gen {
+        return Err("stale_session_generation".into());
+    }
+    if hashes.is_empty()
+        || hashes
+            .iter()
+            .any(|h| h.is_empty() || !h.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Err("Invalid share limit selection".into());
+    }
 
-    let path = "/api/v2/torrents/setShareLimits";
-    let hashes_param = hashes.join("|");
-    let ratio_str = ratio_limit.to_string();
-    let seeding_str = seeding_time_limit.to_string();
-    let _ = qb_post(
-        &request,
-        path,
-        &[
-            ("hashes", hashes_param.as_str()),
-            ("ratioLimit", ratio_str.as_str()),
-            ("seedingTimeLimit", seeding_str.as_str()),
-        ],
-    )
-    .await?;
+    // POST keeps large selections out of the URL, which proxies cap.
+    let selection = hashes.join("|");
+    let info = qb_post(&request, "/api/v2/torrents/info", &[("hashes", &selection)]).await?;
+    let groups = changes.grouped_forms(&hashes, info, &request.capabilities, confirmed_removal)?;
+    for (index, (fields, group)) in groups.into_iter().enumerate() {
+        let joined = group.join("|");
+        let mut form = vec![("hashes", joined.as_str())];
+        form.extend(fields.iter().map(|(key, value)| (*key, value.as_str())));
+        let result = async {
+            if state
+                .lock()
+                .map_err(|e| e.to_string())?
+                .get_state()
+                .session_generation
+                != gen
+            {
+                return Err("stale_session_generation".to_string());
+            }
+            let response = qb_post(&request, "/api/v2/torrents/setShareLimits", &form).await?;
+            match response {
+                serde_json::Value::Null => Ok(()),
+                serde_json::Value::String(s) if s.trim().is_empty() || s.trim() == "Ok." => Ok(()),
+                _ => Err("qBittorrent rejected the share limits".into()),
+            }
+        }
+        .await;
+        if let Err(error) = result {
+            if index == 0 {
+                return Err(error);
+            }
+            emit_resource_invalidated(&app, gen, server_id, "torrents".to_string());
+            return Err(format!("share_limits_partial: Share limits partially applied. Review the refreshed selection before retrying. {error}"));
+        }
+    }
 
     emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
 

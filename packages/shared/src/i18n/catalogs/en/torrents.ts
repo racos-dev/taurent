@@ -262,6 +262,13 @@ export const englishTorrents = {
         title: 'Limit Share Ratio', description: 'Set per-torrent ratio and seeding time limits.',
         ratioLimit: 'Ratio Limit', globalSetting: 'Global setting', customRatio: 'Custom ratio',
         seedingTimeLimit: 'Seeding Time Limit', customMinutes: 'Custom (minutes)',
+        inactive: 'Inactive Seeding Time Limit', unchanged: 'Leave unchanged',
+        mode: 'Apply the action when', any: 'Any limit is reached', all: 'All limits are reached',
+        action: 'Action', stop: 'Stop torrent', remove: 'Remove torrent', removeFiles: 'Remove torrent and delete files',
+        superSeeding: 'Enable super seeding',
+        confirm: 'Allow automatic removal when share limits are reached? This could happen immediately.',
+        stale: 'The session or removal action changed. Reopen the dialog to review the current settings.',
+        partial: 'Share limits were only partially applied. Reopen the dialog to review current settings before retrying.',
         ratioExample: 'e.g. 2.0', minutesExample: 'e.g. 1440 (24h)',
       },
       delete: {

@@ -14,6 +14,7 @@ import type { MobileBridge } from '@taurent/bridge/contracts/interfaces';
 import type {
   AddTorrentOptions,
   OperationResponse,
+  SetShareLimitsInput,
   SavedServerSummary,
   SyncMainData,
   MaindataSnapshotResponse,
@@ -820,8 +821,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('torrents.setAutoManagement', [hashes, enable]);
         return Promise.resolve(OK());
       },
-      setShareLimits(hashes: string[], ratioLimit: number, seedingTimeLimit: number) {
-        recordCall('torrents.setShareLimits', [hashes, ratioLimit, seedingTimeLimit]);
+      setShareLimits(input: SetShareLimitsInput) {
+        recordCall('torrents.setShareLimits', [input]);
         return Promise.resolve(OK());
       },
       setSequentialDownload(hashes: string[], value: boolean) {
