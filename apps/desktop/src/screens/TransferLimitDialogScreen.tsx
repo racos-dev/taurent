@@ -6,6 +6,7 @@ import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, NumberInput } from '@taurent/web-ui';
 import { useQBClient } from '../connection/QBClientProvider';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
+import { setSpeedLimitsViaTransfer } from '@taurent/web-core/hooks';
 import { RESOURCE } from '@taurent/web-core/query';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -92,24 +93,16 @@ export function TransferLimitDialogScreen() {
     setIsSubmitting(true);
     setError(null);
     try {
-      if (mode === 'combined') {
-        // Combined mode — submit both normal global limits via transfer API
-        await Promise.all([
-          BridgeAdapter.transfer.setDownloadLimit(dlValue),
-          BridgeAdapter.transfer.setUploadLimit(upValue),
-        ]);
-      } else if (isAltSpeed) {
-        // Alternative limits are stored in preferences
-        const prefs = direction === 'download' ? { alt_dl_limit: dlValue } : { alt_up_limit: dlValue };
-        await BridgeAdapter.application.setPreferences(prefs);
-      } else {
-        // Global limits use the transfer API
-        if (direction === 'download') {
-          await BridgeAdapter.transfer.setDownloadLimit(dlValue);
-        } else {
-          await BridgeAdapter.transfer.setUploadLimit(dlValue);
-        }
-      }
+      // Combined mode always edits the normal limits; single mode reuses dlValue for either direction.
+      const limits =
+        mode === 'combined'
+          ? { download: dlValue, upload: upValue }
+          : direction === 'download' ? { download: dlValue } : { upload: dlValue };
+      await setSpeedLimitsViaTransfer(limits, mode !== 'combined' && isAltSpeed, {
+        setDownloadLimit: (limit) => BridgeAdapter.transfer.setDownloadLimit(limit),
+        setUploadLimit: (limit) => BridgeAdapter.transfer.setUploadLimit(limit),
+        setPreferences: (prefs) => BridgeAdapter.application.setPreferences(prefs),
+      });
 
       // Invalidate transfer (for rate limit display) and preferences (for alt limit values)
       await emit('resource-invalidated', {

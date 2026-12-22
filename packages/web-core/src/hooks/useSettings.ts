@@ -9,13 +9,11 @@
 //   import { BridgeAdapter } from '@taurent/bridge/adapters/desktop';
 //   import { useQBClient } from '../connection';
 //
-//   const { usePreferences, useUpdatePreference, useSetPreferences, useSetGlobalDownloadLimit, useSetGlobalUploadLimit } =
+//   const { usePreferences, useUpdatePreference, useSetPreferences } =
 //     createSettingsHooks({
 //       adapters: {
 //         getPreferences: () => BridgeAdapter.application.getPreferences().then(r => r.preferences),
 //         setPreferences: (prefs) => BridgeAdapter.application.setPreferences(prefs),
-//         setGlobalDownloadLimit: (limit) => BridgeAdapter.transfer.setDownloadLimit(limit),
-//         setGlobalUploadLimit: (limit) => BridgeAdapter.transfer.setUploadLimit(limit),
 //       },
 //       scopeProvider: useQBClient,
 //     });
@@ -25,8 +23,6 @@ import { usePreferencesHydrated } from './usePreferences';
 import {
   useUpdatePreference as useCoreUpdatePreference,
   useSetPreferences as useCoreSetPreferences,
-  useSetGlobalDownloadLimit as useCoreSetGlobalDownloadLimit,
-  useSetGlobalUploadLimit as useCoreSetGlobalUploadLimit,
 } from './usePreferencesMutations';
 import {
   useToggleSpeedLimitsMode as useCoreToggleSpeedLimitsMode,
@@ -39,8 +35,6 @@ import { preferencesKey } from '../query/keys';
 export interface SettingsAdapters {
   getPreferences: () => Promise<Preferences>;
   setPreferences: (prefs: Record<string, unknown>) => Promise<unknown>;
-  setGlobalDownloadLimit: (limitBytes: number) => Promise<unknown>;
-  setGlobalUploadLimit: (limitBytes: number) => Promise<unknown>;
   toggleSpeedLimitsMode: () => Promise<unknown>;
 }
 
@@ -113,40 +107,6 @@ export function createSettingsHooks({ adapters, scopeProvider }: CreateSettingsH
     };
   }
 
-  function useSetGlobalDownloadLimit() {
-    const { isConnected, serverId, sessionGeneration } = scopeProvider();
-
-    const mutation = useCoreSetGlobalDownloadLimit({
-      scope: { serverId, sessionGeneration, isConnected },
-      mutationFn: async (limitBytes: number) => {
-        return adapters.setGlobalDownloadLimit(limitBytes);
-      },
-    });
-
-    return {
-      setDownloadLimit: mutation.mutateAsync,
-      isPending: mutation.isPending,
-      error: mutation.error,
-    };
-  }
-
-  function useSetGlobalUploadLimit() {
-    const { isConnected, serverId, sessionGeneration } = scopeProvider();
-
-    const mutation = useCoreSetGlobalUploadLimit({
-      scope: { serverId, sessionGeneration, isConnected },
-      mutationFn: async (limitBytes: number) => {
-        return adapters.setGlobalUploadLimit(limitBytes);
-      },
-    });
-
-    return {
-      setUploadLimit: mutation.mutateAsync,
-      isPending: mutation.isPending,
-      error: mutation.error,
-    };
-  }
-
   function useToggleSpeedLimitsMode() {
     const { isConnected, serverId, sessionGeneration } = scopeProvider();
     const queryClient = useQueryClient();
@@ -201,8 +161,6 @@ export function createSettingsHooks({ adapters, scopeProvider }: CreateSettingsH
     usePreferences,
     useUpdatePreference,
     useSetPreferences,
-    useSetGlobalDownloadLimit,
-    useSetGlobalUploadLimit,
     useToggleSpeedLimitsMode,
   };
 }

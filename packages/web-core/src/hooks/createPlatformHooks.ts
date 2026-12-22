@@ -52,8 +52,6 @@ export interface PlatformHooksBridge {
     setPreferences: (prefs: Record<string, unknown>) => Promise<unknown>;
   };
   transfer: {
-    setDownloadLimit: (limit: number) => Promise<unknown>;
-    setUploadLimit: (limit: number) => Promise<unknown>;
     toggleSpeedLimitsMode: () => Promise<unknown>;
   };
 }
@@ -96,8 +94,6 @@ export function createPlatformHooks({ bridge, scopeProvider }: CreatePlatformHoo
         return (r as PreferencesEnvelope).preferences;
       }),
     setPreferences: (prefs) => bridge.application.setPreferences(prefs),
-    setGlobalDownloadLimit: (limit) => bridge.transfer.setDownloadLimit(limit),
-    setGlobalUploadLimit: (limit) => bridge.transfer.setUploadLimit(limit),
     toggleSpeedLimitsMode: () => bridge.transfer.toggleSpeedLimitsMode(),
   };
 

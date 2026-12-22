@@ -19,7 +19,5 @@ export const {
   usePreferences,
   useUpdatePreference,
   useSetPreferences,
-  useSetGlobalDownloadLimit,
-  useSetGlobalUploadLimit,
   useToggleSpeedLimitsMode,
 } = createPlatformHooks({ bridge: BridgeAdapter, scopeProvider: useQBClient });

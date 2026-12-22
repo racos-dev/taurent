@@ -31,8 +31,6 @@ export {
   usePreferences,
   useUpdatePreference,
   useSetPreferences,
-  useSetGlobalDownloadLimit,
-  useSetGlobalUploadLimit,
   useToggleSpeedLimitsMode,
 } from './useSettings';
 export type { TorrentFilterType } from '@taurent/shared';
