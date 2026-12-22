@@ -585,7 +585,7 @@ export function useSessionController({
         setIsConnecting(false);
       }
 
-      if (!snapshot || latestSessionRef.current?.status !== 'disconnected') {
+      if (latestSessionRef.current === previousSession || latestSessionRef.current?.status !== 'disconnected') {
         reportOperationFailure({ operation: 'session-disconnect:', error });
         throw error;
       }

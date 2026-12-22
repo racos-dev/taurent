@@ -356,6 +356,21 @@ describe('sessionController — disconnect and cancellable retries', () => {
     expect(performRetry).toHaveBeenCalledExactlyOnceWith('a');
   });
 
+  it('trusts a disconnected event when the command and snapshot both fail', async () => {
+    const { result, bridge, emit } = await setup();
+    emit('connected');
+    vi.mocked(bridge.sessionDisconnect).mockImplementation(async () => {
+      emit('disconnected');
+      throw error;
+    });
+    vi.mocked(bridge.getSessionSnapshot).mockRejectedValue(new Error('Snapshot failed'));
+
+    await act(result.current.disconnect);
+
+    expect(result.current).toMatchObject({ isConnected: false, serverId: null });
+    expect(reportOperationFailure).not.toHaveBeenCalled();
+  });
+
   it('ignores a stale disconnected snapshot after a newer server event', async () => {
     const { result, bridge, emit, performRetry } = await setup();
     vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
