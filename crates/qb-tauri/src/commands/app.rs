@@ -56,7 +56,7 @@ pub async fn set_global_download_limit(
     let path = "/api/v2/torrents/setDownloadLimit";
     let limit_str = limit.to_string();
     let _ =
-        crate::client::qb_post(&state, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
+        crate::client::qb_post(&request, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
 
     emit_resource_invalidated(
         &app,
@@ -83,7 +83,7 @@ pub async fn set_global_upload_limit(
     let path = "/api/v2/torrents/setUploadLimit";
     let limit_str = limit.to_string();
     let _ =
-        crate::client::qb_post(&state, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
+        crate::client::qb_post(&request, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
 
     emit_resource_invalidated(
         &app,
@@ -111,7 +111,7 @@ pub async fn get_rss_items(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let items = qb_get_rss_items(&state).await?;
+    let items = qb_get_rss_items(&request).await?;
 
     Ok(RssItemsResponse {
         session_generation: gen,
@@ -128,7 +128,7 @@ pub async fn get_rss_rules(
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 
-    let rules = qb_get_rss_rules(&state).await?;
+    let rules = qb_get_rss_rules(&request).await?;
 
     Ok(RssRulesResponse {
         session_generation: gen,
@@ -146,7 +146,7 @@ pub async fn add_rss_feed(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_add_rss_feed(&state, &url, &path).await?;
+    let _ = crate::client::qb_add_rss_feed(&request, &url, &path).await?;
 
     emit_resource_invalidated(
         &app,
@@ -171,7 +171,7 @@ pub async fn set_rss_feed_url(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_set_rss_feed_url(&state, &path, &url).await?;
+    let _ = crate::client::qb_set_rss_feed_url(&request, &path, &url).await?;
 
     emit_resource_invalidated(
         &app,
@@ -195,7 +195,7 @@ pub async fn remove_rss_item(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_remove_rss_item(&state, &path).await?;
+    let _ = crate::client::qb_remove_rss_item(&request, &path).await?;
 
     emit_resource_invalidated(
         &app,
@@ -220,7 +220,7 @@ pub async fn set_rss_rule(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_set_rss_rule(&state, &rule_name, &rule_def).await?;
+    let _ = crate::client::qb_set_rss_rule(&request, &rule_name, &rule_def).await?;
 
     emit_resource_invalidated(
         &app,
@@ -245,7 +245,7 @@ pub async fn rename_rss_rule(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_rename_rss_rule(&state, &rule_name, &new_rule_name).await?;
+    let _ = crate::client::qb_rename_rss_rule(&request, &rule_name, &new_rule_name).await?;
 
     emit_resource_invalidated(
         &app,
@@ -269,7 +269,7 @@ pub async fn remove_rss_rule(
 ) -> Result<OperationResponse, String> {
     let request = crate::client::capture_request_context(&state)?;
 
-    let _ = crate::client::qb_remove_rss_rule(&state, &rule_name).await?;
+    let _ = crate::client::qb_remove_rss_rule(&request, &rule_name).await?;
 
     emit_resource_invalidated(
         &app,

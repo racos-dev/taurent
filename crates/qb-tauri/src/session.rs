@@ -666,11 +666,12 @@ pub async fn session_reconnect(
 /// Probe the active session to verify auth is still valid.
 /// If the probe returns 403 or a network error, transitions the session to Error
 /// and emits session-changed. Returns true if healthy, false if degraded.
-/// No-ops and returns false if session is not currently Connected.
+/// No-ops and returns false if session is not currently Connected, or if the
+/// session changes before a failed probe can be applied.
 #[tauri::command]
-pub async fn session_health_check(
+pub async fn session_health_check<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
 ) -> Result<bool, String> {
     // Extract what we need while holding the lock, then release before the async probe.
     // CRITICAL: never hold a Mutex across an .await.
@@ -690,11 +691,11 @@ pub async fn session_health_check(
             .get_session_cookie()
             .ok_or("No session cookie")?
             .clone();
-        (client, url, cookie)
+        (client, url, cookie, st.session_generation)
     };
     // Mutex is released here — safe to .await
 
-    let (client, url, cookie) = probe_params;
+    let (client, url, cookie, generation) = probe_params;
     match qb_probe(&client, &url, &cookie, "/api/v2/app/version").await {
         Ok(probe) if probe.status_code == 200 => Ok(true),
         Ok(probe) if probe.status_code == 403 => {
@@ -703,6 +704,9 @@ pub async fn session_health_check(
                 STARTUP_PROBE_PATH
             );
             let mut session = state.lock().unwrap();
+            if session.get_state().session_generation != generation {
+                return Ok(false);
+            }
             let generation = session.set_error(msg.clone());
             emit_session_changed(
                 &app,
@@ -723,6 +727,9 @@ pub async fn session_health_check(
         Err(e) => {
             let msg = format!("Health probe failed: {}", e);
             let mut session = state.lock().unwrap();
+            if session.get_state().session_generation != generation {
+                return Ok(false);
+            }
             let generation = session.set_error(msg.clone());
             emit_session_changed(
                 &app,
@@ -907,8 +914,8 @@ pub struct ResourceInvalidatedEvent {
 }
 
 #[allow(dead_code)]
-pub fn emit_session_changed(
-    app: &tauri::AppHandle,
+pub fn emit_session_changed<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     generation: u64,
     server_id: Option<String>,
     status: SessionStatus,
@@ -924,8 +931,8 @@ pub fn emit_session_changed(
 }
 
 #[allow(dead_code)]
-pub fn emit_resource_invalidated(
-    app: &tauri::AppHandle,
+pub fn emit_resource_invalidated<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     generation: u64,
     server_id: Option<String>,
     resource: String,

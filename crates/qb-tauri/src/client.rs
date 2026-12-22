@@ -2,7 +2,6 @@ use qb_core::{
     client as qb_client, client::normalize_server_url, parse_rss_items, parse_rss_rules,
     BackendError, RssItemDto, RssRuleDto, SessionStatus,
 };
-use tauri::State;
 
 use crate::session::SessionStateHandle;
 
@@ -181,11 +180,9 @@ pub fn capture_request_context(
 }
 
 pub async fn qb_get(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
     log::info!(
         "QB GET: server_id={}, generation={}, url={}, path={}",
@@ -203,18 +200,16 @@ pub async fn qb_get(
     )
     .await
     .map_err(|err| {
-        log_request_failure("GET", &request, path, &final_url, &err);
+        log_request_failure("GET", request, path, &final_url, &err);
         describe_backend_error(path, &err)
     })
 }
 
 pub async fn qb_post(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     path: &str,
     params: &[(&str, &str)],
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
     log::info!(
         "QB POST: server_id={}, generation={}, url={}, path={}",
@@ -233,18 +228,16 @@ pub async fn qb_post(
     )
     .await
     .map_err(|err| {
-        log_request_failure("POST", &request, path, &final_url, &err);
+        log_request_failure("POST", request, path, &final_url, &err);
         describe_backend_error(path, &err)
     })
 }
 
 pub async fn qb_post_multipart(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     path: &str,
     form: reqwest::multipart::Form,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
     log::info!(
         "QB POST multipart: server_id={}, generation={}, url={}, path={}",
@@ -263,7 +256,7 @@ pub async fn qb_post_multipart(
     )
     .await
     .map_err(|err| {
-        log_request_failure("POST multipart", &request, path, &final_url, &err);
+        log_request_failure("POST multipart", request, path, &final_url, &err);
         describe_backend_error(path, &err)
     })
 }
@@ -327,6 +320,10 @@ pub async fn qb_sync_maindata_with_request(
             // Extract identity while holding the lock, then release before async login.
             let identity = {
                 let session = state.lock().map_err(|e| e.to_string())?;
+                // Never log into a different server on behalf of a stale request.
+                if session.get_state().session_generation != request.session_generation {
+                    return Err("stale_session_generation".to_string());
+                }
                 session
                     .get_server_identity()
                     .ok_or_else(|| "No server identity available for refresh".to_string())?
@@ -422,20 +419,6 @@ pub async fn qb_sync_maindata_with_request(
     }
 }
 
-/// Fetch sync maindata using a direct `SessionStateHandle` reference.
-///
-/// Wraps `capture_request_context` and `qb_sync_maindata_with_request`.
-/// Intended for background tasks that receive the session handle directly rather
-/// than through a Tauri `State`, while still reusing the full stale-cookie refresh
-/// behavior.
-pub async fn qb_sync_maindata_from_handle(
-    state: &SessionStateHandle,
-    rid: Option<u64>,
-) -> Result<(u64, serde_json::Value), String> {
-    let request = capture_request_context(state)?;
-    qb_sync_maindata_with_request(&request, state, rid).await
-}
-
 /// Fetch RSS items from the qBittorrent RSS endpoint.
 ///
 /// Returns the raw qBittorrent response parsed through `qb-core::parse_rss_items`
@@ -444,11 +427,7 @@ pub async fn qb_sync_maindata_from_handle(
 /// full compatibility matrix. Parser failures are surfaced as `Err(String)`
 /// so the calling Tauri command can return them to the renderer instead of
 /// shipping raw, malformed JSON.
-pub async fn qb_get_rss_items(
-    state: &State<'_, SessionStateHandle>,
-) -> Result<Vec<RssItemDto>, String> {
-    let request = capture_request_context(state)?;
-
+pub async fn qb_get_rss_items(request: &SessionRequestContext) -> Result<Vec<RssItemDto>, String> {
     log::info!(
         "QB GET RSS ITEMS: server_id={}, url={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -485,11 +464,7 @@ pub async fn qb_get_rss_items(
 /// full compatibility matrix. Parser failures are surfaced as `Err(String)`
 /// so the calling Tauri command can return them to the renderer instead of
 /// shipping raw, malformed JSON.
-pub async fn qb_get_rss_rules(
-    state: &State<'_, SessionStateHandle>,
-) -> Result<Vec<RssRuleDto>, String> {
-    let request = capture_request_context(state)?;
-
+pub async fn qb_get_rss_rules(request: &SessionRequestContext) -> Result<Vec<RssRuleDto>, String> {
     log::info!(
         "QB GET RSS RULES: server_id={}, url={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -520,12 +495,10 @@ pub async fn qb_get_rss_rules(
 
 /// Add an RSS feed.
 pub async fn qb_add_rss_feed(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     url: &str,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB ADD RSS FEED: server_id={}, url={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -552,12 +525,10 @@ pub async fn qb_add_rss_feed(
 
 /// Change the URL of an existing RSS feed.
 pub async fn qb_set_rss_feed_url(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     path: &str,
     url: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB SET RSS FEED URL: server_id={}, path={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -584,11 +555,9 @@ pub async fn qb_set_rss_feed_url(
 
 /// Remove an RSS item (feed or folder) identified by path.
 pub async fn qb_remove_rss_item(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB REMOVE RSS ITEM: server_id={}, path={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -614,12 +583,10 @@ pub async fn qb_remove_rss_item(
 
 /// Create or update an RSS auto-download rule. `rule_def` must be a JSON string.
 pub async fn qb_set_rss_rule(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     rule_name: &str,
     rule_def: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB SET RSS RULE: server_id={}, rule_name={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -646,12 +613,10 @@ pub async fn qb_set_rss_rule(
 
 /// Rename an RSS auto-download rule.
 pub async fn qb_rename_rss_rule(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     rule_name: &str,
     new_rule_name: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB RENAME RSS RULE: server_id={}, rule_name={}",
         request.server_id.as_deref().unwrap_or("<none>"),
@@ -678,11 +643,9 @@ pub async fn qb_rename_rss_rule(
 
 /// Remove an RSS auto-download rule.
 pub async fn qb_remove_rss_rule(
-    state: &State<'_, SessionStateHandle>,
+    request: &SessionRequestContext,
     rule_name: &str,
 ) -> Result<serde_json::Value, String> {
-    let request = capture_request_context(state)?;
-
     log::info!(
         "QB REMOVE RSS RULE: server_id={}, rule_name={}",
         request.server_id.as_deref().unwrap_or("<none>"),
