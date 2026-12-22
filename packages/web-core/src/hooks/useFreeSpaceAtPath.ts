@@ -14,14 +14,15 @@ export function useFreeSpaceAtPath(
   path: string | null,
 ): number | null | undefined {
   const enabled = scope.isConnected && scope.capabilities.supportsFreeSpaceAtPath && path !== null;
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: freeSpaceKey(scope, path),
-    // Advisory only. The native side logs the failure; resolving keeps the path
-    // out of the query-error log and never affects adding the torrent.
-    queryFn: () => bridge.getFreeSpaceAtPath(path as string).then((r) => r.free_space, () => null),
+    // Advisory only, so no retries. A failure must still reject: a resolved query
+    // tells the outage tracker that the server answered.
+    queryFn: () => bridge.getFreeSpaceAtPath(path as string).then((r) => r.free_space),
+    retry: false,
     enabled,
     staleTime: 0,
     gcTime: 0,
   });
-  return enabled ? data : undefined;
+  return enabled ? (isError ? null : data) : undefined;
 }

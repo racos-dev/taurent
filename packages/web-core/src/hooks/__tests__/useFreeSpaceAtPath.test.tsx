@@ -5,12 +5,18 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FreeSpaceResponse } from '@taurent/bridge';
 import { makeAppCapabilities } from '../../capabilities';
+import { createQueryClient } from '../../query/query-client';
+import {
+  clearHealthStore,
+  getProtectedHealth,
+  isProtectedRequestDegraded,
+  reportProtectedFailure,
+} from '../../sync/protectedRequestHealth';
 import { useFreeSpaceAtPath } from '../useFreeSpaceAtPath';
 
 const reply = (free_space: number | null): FreeSpaceResponse => ({ session_generation: 1, server_id: 'a', free_space });
 
-function render(supportsFreeSpaceAtPath = true) {
-  const client = new QueryClient();
+function render(supportsFreeSpaceAtPath = true, client = new QueryClient()) {
   const getFreeSpaceAtPath = vi.fn<(path: string) => Promise<FreeSpaceResponse>>();
   const initialProps = { serverId: 'a', path: null as string | null };
   const hook = renderHook(
@@ -56,6 +62,22 @@ describe('useFreeSpaceAtPath', () => {
     rerender({ serverId: 'a', path: '/broken' });
     expect(result.current).toBeUndefined();
     await waitFor(() => expect(result.current).toBeNull());
+  });
+
+  it('keeps an existing outage and the path out of the log when a lookup fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    clearHealthStore();
+    reportProtectedFailure(['tags', 'a', 1], new Error('timeout'));
+    reportProtectedFailure(['categories', 'a', 1], new Error('timeout'));
+    const { result, rerender, getFreeSpaceAtPath } = render(true, createQueryClient());
+    getFreeSpaceAtPath.mockRejectedValue(new Error('timeout'));
+    rerender({ serverId: 'a', path: '/secret' });
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(isProtectedRequestDegraded(getProtectedHealth('a:1'))).toBe(true);
+    expect(log).toHaveBeenCalled();
+    expect(log.mock.calls.flat().join(' ')).not.toContain('/secret');
+    log.mockRestore();
+    clearHealthStore();
   });
 
   it('ignores a late answer for a previous path or server', async () => {
