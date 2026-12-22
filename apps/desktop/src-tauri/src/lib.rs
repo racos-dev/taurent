@@ -639,8 +639,6 @@ pub fn run() {
         .manage(ViewListenersReady::new())
         .manage(TrayState::default())
         .manage(native_ui::NativeUiLabelsState::default())
-        // codeql[rust/hard-coded-cryptographic-value] Tauri's handler macro emits command
-        // metadata, including parameter names like "password"; no credential value is hard-coded.
         .invoke_handler(tauri::generate_handler![
             qb_tauri::session::get_session_status,
             qb_tauri::session::get_session_generation,
@@ -649,10 +647,6 @@ pub fn run() {
             qb_tauri::session::session_disconnect,
             qb_tauri::session::session_reconnect,
             qb_tauri::session::session_health_check,
-            qb_tauri::session::session_switch_server,
-            qb_tauri::session::session_set_error,
-            qb_tauri::session::session_clear_error,
-            qb_tauri::session::session_set_connecting,
             qb_tauri::session::get_session_snapshot,
             servers::list_servers,
             servers::get_active_server,

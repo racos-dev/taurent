@@ -323,7 +323,7 @@ export function createMockSession() {
     },
   };
 
-  return { state, api, reset, getActiveServer, recordCall, maybeFail, updateSnapshot, emitSession };
+  return { state, api, reset, recordCall, maybeFail, emitSession };
 }
 
 /** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */

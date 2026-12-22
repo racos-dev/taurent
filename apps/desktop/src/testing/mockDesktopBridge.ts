@@ -554,10 +554,6 @@ function createMockBridge(): DesktopBridge {
     },
 
     ...session.api,
-    sessionSwitchServer() { return Promise.resolve(GEN); },
-    sessionSetError() { return Promise.resolve(GEN); },
-    sessionClearError() { return Promise.resolve(GEN); },
-    sessionSetConnecting() { return Promise.resolve(GEN); },
     getSessionGeneration() { return Promise.resolve(GEN); },
     getSessionStatus() { return Promise.resolve(session.state.snapshot.status); },
     // ── Torrents ──────────────────────────────────────────────────────────────

@@ -36,11 +36,7 @@ describe('bridge contract coverage', () => {
     await session.sessionConnectById('srv-1');
     await session.sessionDisconnect();
     await session.sessionReconnect();
-    await session.sessionSwitchServer('srv-1', 'Server', 'http://localhost', 'user', 'pass');
     await session.sessionSwitchServerById('srv-2');
-    await session.sessionSetError('oops');
-    await session.sessionClearError();
-    await session.sessionSetConnecting('srv-2', 'Alt', 'http://alt', 'alt-user', 'alt-pass');
     await session.getSessionGeneration();
     await session.getSessionStatus();
     await session.sessionHealthCheck();
@@ -50,29 +46,7 @@ describe('bridge contract coverage', () => {
       ['session_connect_by_id', { serverId: 'srv-1' }],
       ['session_disconnect'],
       ['session_reconnect'],
-      [
-        'session_switch_server',
-        {
-          serverId: 'srv-1',
-          serverName: 'Server',
-          serverUrl: 'http://localhost',
-          serverUsername: 'user',
-          serverPassword: 'pass',
-        },
-      ],
       ['session_switch_server_by_id', { serverId: 'srv-2' }],
-      ['session_set_error', { error: 'oops' }],
-      ['session_clear_error'],
-      [
-        'session_set_connecting',
-        {
-          serverId: 'srv-2',
-          serverName: 'Alt',
-          serverUrl: 'http://alt',
-          serverUsername: 'alt-user',
-          serverPassword: 'alt-pass',
-        },
-      ],
       ['get_session_generation'],
       ['get_session_status'],
       ['session_health_check'],
@@ -1514,7 +1488,6 @@ describe('bridge contract coverage', () => {
     const { transport, invoke } = createMockTransport();
     const bridge = create(transport);
 
-    await bridge.sessionSwitchServer('s', 'n', 'u', 'user', 'pw');
     await bridge.servers.sessionSwitchServerById('srv-2');
     await bridge.servers.normalizeServerUrl({ url: 'a.b' });
     const input = { name: 'n' } as never;
@@ -1530,7 +1503,6 @@ describe('bridge contract coverage', () => {
     await bridge.qBClient.getSearchResults(3);
 
     expect(invoke.mock.calls).toEqual([
-      ['session_switch_server', { serverId: 's', serverName: 'n', serverUrl: 'u', serverUsername: 'user', serverPassword: 'pw' }],
       ['session_switch_server_by_id', { serverId: 'srv-2' }],
       ['normalize_server_url_cmd', { input: { url: 'a.b' } }],
       ['list_servers'],

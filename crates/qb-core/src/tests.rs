@@ -180,20 +180,6 @@ fn set_error_preserves_error_message() {
 }
 
 #[test]
-fn clear_error_transitions_to_disconnected() {
-    let mut mgr = SessionManager::new();
-    mgr.set_error("temp error".into());
-    assert_eq!(mgr.get_state().status, SessionStatus::Error);
-
-    let gen = mgr.clear_error();
-    let state = mgr.get_state();
-
-    assert_eq!(state.status, SessionStatus::Disconnected);
-    assert!(state.last_error.is_none());
-    assert_eq!(state.session_generation, gen);
-}
-
-#[test]
 fn teardown_clears_everything() {
     let mut mgr = SessionManager::new();
     let server = test_server();
@@ -206,30 +192,6 @@ fn teardown_clears_everything() {
 
     assert_eq!(state.status, SessionStatus::Disconnected);
     assert!(state.server.is_none());
-    assert!(state.last_error.is_none());
-    assert_eq!(state.session_generation, gen);
-}
-
-#[test]
-fn switch_server_resets_to_connecting() {
-    let mut mgr = SessionManager::new();
-    let old_server = test_server();
-    let new_server = ServerIdentity {
-        id: "srv-2".into(),
-        name: "New Server".into(),
-        url: "http://remote:9090".into(),
-        username: "user".into(),
-        password: "pass".into(),
-        api_key: None,
-        allow_invalid_certs: false,
-    };
-
-    mgr.set_connecting(old_server);
-    let gen = mgr.switch_server(new_server.clone());
-    let state = mgr.get_state();
-
-    assert_eq!(state.status, SessionStatus::Connecting);
-    assert_eq!(state.server.as_ref().unwrap().id, "srv-2");
     assert!(state.last_error.is_none());
     assert_eq!(state.session_generation, gen);
 }
@@ -261,13 +223,11 @@ fn session_generation_increments_on_each_state_change() {
     let g1 = mgr.set_connecting(server.clone());
     let g2 = mgr.connect(server.clone(), client, "SID=x".to_string(), false);
     let g3 = mgr.set_error("oops".into());
-    let g4 = mgr.clear_error();
-    let g5 = mgr.disconnect();
+    let g4 = mgr.disconnect();
 
     assert!(g1 < g2);
     assert!(g2 < g3);
     assert!(g3 < g4);
-    assert!(g4 < g5);
 }
 
 // =============================================================================

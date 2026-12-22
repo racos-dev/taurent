@@ -272,21 +272,6 @@ impl SessionManager {
         self.session_cookie.as_ref()
     }
 
-    pub fn switch_server(&mut self, new_server: ServerIdentity) -> u64 {
-        let old_server_id = self.server_identity.as_ref().map(|s| s.id.clone());
-        self.server_identity = Some(new_server.clone());
-        self.session_cookie = None;
-        self.state.server = Some(SafeServerSummary::from(&new_server));
-        self.state.status = SessionStatus::Connecting;
-        self.state.last_error = None;
-        self.http_client = None;
-        log::info!(
-            "Session switched from server {:?} to new server",
-            old_server_id
-        );
-        self.advance_session()
-    }
-
     pub fn set_error(&mut self, error: String) -> u64 {
         self.state.status = SessionStatus::Error;
         self.state.last_error = Some(error.clone());
@@ -306,15 +291,6 @@ impl SessionManager {
         self.session_cookie = None;
         self.http_client = None;
         self.clear_resolved_capabilities();
-        self.advance_session()
-    }
-
-    /// Clear error and transition to Disconnected.
-    /// Preserves server identity and cookie so the UI can attempt reconnect.
-    pub fn clear_error(&mut self) -> u64 {
-        self.state.status = SessionStatus::Disconnected;
-        self.state.last_error = None;
-        log::info!("Session error cleared");
         self.advance_session()
     }
 
