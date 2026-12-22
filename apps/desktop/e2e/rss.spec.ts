@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { gotoDesktop } from './helpers/desktop';
 
-test('creates, edits and renames an RSS rule, keeping the editor open on failure', async ({ page }) => {
+test('creates, edits, renames and clones an RSS rule, keeping the editor open on failure', async ({ page }) => {
   await gotoDesktop(page, { path: '/rss', appScenario: 'connected', scenario: 'empty' });
   const dialog = page.getByRole('dialog');
-  // Mutations retry once, so both attempts have to be rejected.
+  // Create and rename retry once, so both attempts have to be rejected.
   const rejectTwice = async (operation: string, submit: () => Promise<void>) => {
     const failNext = () =>
       page.evaluate((op) => window.__TAURENT_AUTOMATION__?.setNextMutationFailure(op, 'rejected'), operation);
@@ -39,4 +39,26 @@ test('creates, edits and renames an RSS rule, keeping the editor open on failure
   await dialog.getByRole('button', { name: 'Rename' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Series', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit rule' }).click();
+  const name = dialog.getByPlaceholder('Leave empty to keep current name');
+  const clone = dialog.getByRole('button', { name: 'Clone' });
+  await expect(clone).toBeDisabled();
+  await name.fill('   ');
+  await expect(clone).toBeDisabled();
+  await name.fill(' Series copy ');
+  await page.evaluate(() => window.__TAURENT_AUTOMATION__?.setNextMutationFailure('qBClient.cloneRssRule', 'rejected'));
+  await clone.click();
+  await expect(dialog.getByRole('alert')).toContainText('Could not confirm the clone');
+  await expect(name).toHaveValue(' Series copy ');
+  await clone.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Series', { exact: true })).toBeVisible();
+  await expect(page.getByText('Series copy', { exact: true })).toBeVisible();
+  await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
+  await expect(page.getByText('1080p', { exact: true })).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Edit rule' }).first().click();
+  await name.fill(' Series copy ');
+  await expect(clone).toBeDisabled();
 });

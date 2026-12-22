@@ -262,6 +262,31 @@ pub async fn rename_rss_rule(
 }
 
 #[tauri::command]
+pub async fn clone_rss_rule<R: tauri::Runtime>(
+    state: State<'_, SessionStateHandle>,
+    app: tauri::AppHandle<R>,
+    source_name: String,
+    clone_name: String,
+) -> Result<OperationResponse, String> {
+    let request = crate::client::capture_request_context(&state)?;
+
+    crate::client::qb_clone_rss_rule(&request, &source_name, &clone_name).await?;
+
+    emit_resource_invalidated(
+        &app,
+        request.session_generation,
+        request.server_id.clone(),
+        "rss".to_string(),
+    );
+
+    Ok(OperationResponse {
+        session_generation: request.session_generation,
+        server_id: request.server_id,
+        success: true,
+    })
+}
+
+#[tauri::command]
 pub async fn remove_rss_rule(
     state: State<'_, SessionStateHandle>,
     app: tauri::AppHandle,

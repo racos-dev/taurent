@@ -39,6 +39,8 @@ export const englishRss = {
   newName: 'New name (optional)',
   newNamePlaceholder: 'Leave empty to keep current name',
   rename: 'Rename',
+  clone: 'Clone',
+  cloneFailed: 'Could not confirm the clone. Refresh the rules and check the new name.',
   ruleEnabled: 'Rule enabled',
   mustContain: 'Must contain',
   mustContainExample: 'e.g. 720p or S01',

@@ -249,6 +249,8 @@ export interface QBClientBridge {
   setRssRule(ruleName: string, rule: RssRuleInput): Promise<OperationResponse>;
   /** Rename an RSS auto-download rule. */
   renameRssRule(ruleName: string, newRuleName: string): Promise<OperationResponse>;
+  /** Clone a saved rule on the server, including server-owned fields. */
+  cloneRssRule(sourceName: string, cloneName: string): Promise<OperationResponse>;
   /** Remove an RSS auto-download rule. */
   removeRssRule(ruleName: string): Promise<OperationResponse>;
   /** Logout from the current session */

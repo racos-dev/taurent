@@ -747,6 +747,7 @@ pub fn run() {
             qb_tauri::commands::app::remove_rss_item,
             qb_tauri::commands::app::set_rss_rule,
             qb_tauri::commands::app::rename_rss_rule,
+            qb_tauri::commands::app::clone_rss_rule,
             qb_tauri::commands::app::remove_rss_rule,
             qb_tauri::commands::sync::get_maindata_snapshot,
             qb_tauri::commands::sync::get_maindata_sync_status,

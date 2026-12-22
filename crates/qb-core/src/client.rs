@@ -641,8 +641,9 @@ pub async fn qb_get_rss_rules(
     client: &Client,
     base_url: &str,
     cookie: &str,
-) -> BackendResult<serde_json::Value> {
-    qb_get(client, base_url, cookie, "/api/v2/rss/rules").await
+) -> BackendResult<Vec<crate::RssRuleDto>> {
+    let raw = qb_get(client, base_url, cookie, "/api/v2/rss/rules").await?;
+    crate::parse_rss_rules(&raw)
 }
 
 /// Add an RSS feed. `path` is the destination folder path (use empty string for root).
@@ -732,6 +733,49 @@ pub async fn qb_rename_rss_rule(
         &[("ruleName", rule_name), ("newRuleName", new_rule_name)],
     )
     .await
+}
+
+/// qBittorrent also returns 200 for a no-op, so check both sides of the write.
+pub async fn qb_clone_rss_rule(
+    client: &Client,
+    base_url: &str,
+    cookie: &str,
+    source_name: &str,
+    clone_name: &str,
+) -> BackendResult<()> {
+    let clone_name = clone_name.trim();
+    if source_name.trim().is_empty() || clone_name.is_empty() {
+        return Err(BackendError::new("RSS rule names cannot be blank"));
+    }
+
+    let rules = qb_get_rss_rules(client, base_url, cookie).await?;
+    if !rules.iter().any(|rule| rule.name == source_name) {
+        return Err(BackendError::new(
+            "Source RSS rule no longer exists. Refresh the rules.",
+        ));
+    }
+    if rules.iter().any(|rule| rule.name == clone_name) {
+        return Err(BackendError::new(
+            "RSS rule already exists. Choose a different name.",
+        ));
+    }
+
+    qb_post_form(
+        client,
+        base_url,
+        cookie,
+        "/api/v2/rss/cloneRule",
+        &[("sourceName", source_name), ("cloneName", clone_name)],
+    )
+    .await?;
+
+    let rules = qb_get_rss_rules(client, base_url, cookie).await?;
+    if !rules.iter().any(|rule| rule.name == clone_name) {
+        return Err(BackendError::invalid_response(
+            "Cloned RSS rule was not found. Refresh the rules and try again.",
+        ));
+    }
+    Ok(())
 }
 
 /// Remove an RSS auto-download rule.
