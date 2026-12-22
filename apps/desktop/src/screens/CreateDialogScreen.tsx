@@ -6,6 +6,9 @@ import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, Input } from '@taurent/web-ui';
 import { isConflictError } from '@taurent/shared/utils/error';
 import { useQBClient } from '../connection/QBClientProvider';
+import { useCreateCategory } from '../hooks/platform/useCategories';
+import { useCreateTags } from '../hooks/platform/useTags';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -21,6 +24,9 @@ export function CreateDialogScreen() {
   const hashesParam = searchParams.get('hashes') ?? '';
   const hashes = hashesParam ? hashesParam.split(',').filter(Boolean) : [];
   const { serverId, sessionGeneration } = useQBClient();
+  const createCategory = useCreateCategory();
+  const createTags = useCreateTags();
+  const { setCategory, addTags } = useTorrentActions();
 
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,40 +93,27 @@ export function CreateDialogScreen() {
     !existingNames.some((n) => n === name.trim());
 
   async function handleSubmit() {
-    if (!canSubmit) return;
+    if (isSubmitting || !canSubmit) return;
     setIsSubmitting(true);
     setError(null);
     try {
       const trimmedName = name.trim();
 
+      // If assignment failed, retry it without creating the same name again.
       if (type === 'category') {
-        await BridgeAdapter.categories.createCategory(trimmedName, '');
-        if (hashes.length > 0) {
-          await BridgeAdapter.torrents.setCategory(hashes, trimmedName);
+        if (!createCategory.isSuccess || createCategory.variables.categoryName !== trimmedName) {
+          await createCategory.mutateAsync({ categoryName: trimmedName });
         }
-        await emit('resource-invalidated', {
-          session_generation: sessionGeneration,
-          server_id: serverId,
-          resource: 'categories',
-        });
         if (hashes.length > 0) {
-          await emit('resource-invalidated', {
-            session_generation: sessionGeneration,
-            server_id: serverId,
-            resource: 'torrents',
-          });
+          await setCategory.mutateAsync({ hashes, category: trimmedName });
         }
       } else {
-        await BridgeAdapter.tags.createTags([trimmedName]);
-        if (hashes.length > 0) {
-          await BridgeAdapter.torrents.addTags(hashes, [trimmedName]);
+        if (!createTags.isSuccess || createTags.variables[0] !== trimmedName) {
+          await createTags.mutateAsync([trimmedName]);
         }
-        await emit('resource-invalidated', {
-          session_generation: sessionGeneration,
-          server_id: serverId,
-          resource: 'tags',
-        });
         if (hashes.length > 0) {
+          await addTags.mutateAsync({ hashes, tags: [trimmedName] });
+          // Rust only invalidates tags, so refresh torrents in the other windows too.
           await emit('resource-invalidated', {
             session_generation: sessionGeneration,
             server_id: serverId,

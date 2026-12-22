@@ -601,6 +601,10 @@ function createMockBridge(): DesktopBridge {
       },
       setCategory(hashes: string[], category: string) {
         recordCall('torrents.setCategory', [hashes, category]);
+        const error = maybeFail('torrents.setCategory');
+        if (error) {
+          return Promise.reject(error);
+        }
         return Promise.resolve(OK());
       },
       setName(hash: string, name: string) {
