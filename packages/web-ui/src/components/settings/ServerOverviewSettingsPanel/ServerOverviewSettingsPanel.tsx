@@ -1,6 +1,7 @@
 import React, { useCallback, useState, type FormEvent } from 'react';
-import { cn, Icon, normalizeServerUrl } from '@taurent/shared';
+import { cn, Icon } from '@taurent/shared';
 import type { CredentialStatus, ServerManagerContextType } from '@taurent/shared/types/server';
+import { buildSavedServerUpdate } from '@taurent/web-core/server';
 import { useAddServerScreenController } from '@taurent/web-core/screens';
 import { AddServerForm } from '../../server-setup/AddServerForm';
 import { AllowInvalidCertsToggle } from '../../server-setup/AllowInvalidCertsToggle';
@@ -13,22 +14,6 @@ import { StatusPanel } from '../../shared/StatusPanel';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
 import { useLocalizedErrorFormatter } from '@taurent/shared/i18n';
 
-const API_V2_SUFFIX = '/api/v2';
-
-function stripServerUrlSuffixes(url: string): string {
-  let normalized = url;
-
-  while (normalized.endsWith('/')) {
-    normalized = normalized.slice(0, -1);
-  }
-
-  if (normalized.endsWith(API_V2_SUFFIX)) {
-    normalized = normalized.slice(0, -API_V2_SUFFIX.length);
-  }
-
-  return normalized;
-}
-
 // Subset of Server from @taurent/shared/types/server — omits isAuthenticated
 // so desktop's useServerManager result (which spreads anonymous server objects)
 // can be passed directly without casting.
@@ -39,17 +24,6 @@ export interface ServerOverviewSettingsPanelServer {
   username?: string;
   allowInvalidCerts?: boolean;
   credentialStatus?: CredentialStatus;
-}
-
-export interface SaveServerData {
-  name: string;
-  url: string;
-  username: string;
-  /** Omit or pass empty string to leave the existing password unchanged. */
-  password?: string;
-  /** Omit or pass empty string to leave the existing API key unchanged. */
-  apiKey?: string;
-  allowInvalidCerts: boolean;
 }
 
 type AddSavedServer = (
@@ -68,7 +42,7 @@ export interface ServerOverviewSettingsPanelProps {
   onAddServer: AddSavedServer;
   /** Atomic save: updates server profile and optionally the password/API key in one call.
    *  Callers can reconnect the live session after this succeeds. */
-  onSaveServer: (serverId: string, data: SaveServerData) => Promise<void>;
+  onSaveServer: ServerManagerContextType['updateServer'];
   onRemoveServer: (serverId: string) => Promise<void>;
   onSwitchServer: (serverId: string) => Promise<void>;
   /** Bridge servers interface for URL normalization (add-server flow). */
@@ -174,11 +148,13 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
   const [editUsername, setEditUsername] = useState('');
   const [editAllowInvalidCerts, setEditAllowInvalidCerts] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleEditServer = useCallback(
     (serverId: string) => {
       const server = servers.find((s) => s.id === serverId);
-      if (server) {
+      // A finishing save closes the form, so do not open another one under it.
+      if (server && !isSaving) {
         setEditingServerId(serverId);
         setEditName(server.name);
         setEditUrl(server.url);
@@ -190,7 +166,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
         setEditError(null);
       }
     },
-    [servers, onEditPasswordChange, onEditApiKeyChange, onEditUseApiKeyChange]
+    [servers, isSaving, onEditPasswordChange, onEditApiKeyChange, onEditUseApiKeyChange]
   );
 
   const handleSaveEdit = useCallback(
@@ -199,33 +175,23 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
       setEditError(null);
 
       if (!editingServerId) return;
-      if (!editName.trim() || !editUrl.trim()) {
-        setEditError(t('form.requiredFields'));
-        return;
-      }
-      if (!editUseApiKey && !editUsername.trim()) {
+      const update = buildSavedServerUpdate({
+        name: editName,
+        url: editUrl,
+        username: editUsername,
+        password: editPassword,
+        apiKey: editApiKey,
+        useApiKey: editUseApiKey,
+        allowInvalidCerts: editAllowInvalidCerts,
+      });
+      if (!update) {
         setEditError(t('form.requiredFields'));
         return;
       }
 
+      setIsSaving(true);
       try {
-        const trimmedUrl = editUrl.trim();
-        const finalUrl = trimmedUrl.includes('://')
-          ? normalizeServerUrl(trimmedUrl)
-          : stripServerUrlSuffixes(trimmedUrl);
-
-        if (!trimmedUrl.includes('://')) {
-          setEditUrl(finalUrl);
-        }
-
-        await onSaveServer(editingServerId, {
-          name: editName.trim(),
-          url: finalUrl,
-          username: editUseApiKey ? '' : editUsername.trim(),
-          password: editUseApiKey ? undefined : editPassword || undefined,
-          apiKey: editUseApiKey ? editApiKey || undefined : undefined,
-          allowInvalidCerts: editAllowInvalidCerts,
-        });
+        await onSaveServer(editingServerId, update);
 
         setEditingServerId(null);
         setEditName('');
@@ -236,6 +202,8 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
         onEditUseApiKeyChange(false);
       } catch (err) {
         setEditError(formatPanelError(err, 'settings-save'));
+      } finally {
+        setIsSaving(false);
       }
     },
     [
@@ -306,14 +274,16 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
             </div>
           )}
 
+          {error && !(editingServerId && editError) && (
+            <StatusPanel title={t('server.unableToRead')} description={error} tone="error" />
+          )}
+
           {isLoading ? (
             <StatusPanel
               title={t('server.loadingSaved')}
               description={t('server.readingSaved')}
             />
-          ) : error ? (
-            <StatusPanel title={t('server.unableToRead')} description={error} tone="error" />
-          ) : servers.length === 0 && !showAddForm ? (
+          ) : servers.length === 0 && !showAddForm && !error ? (
             <StatusPanel title={t('server.noneSaved')} description={t('server.addToStart')} />
           ) : (
             <>
@@ -433,10 +403,11 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                               type="button"
                               variant="outline"
                               onClick={() => setEditingServerId(null)}
+                              disabled={isSaving}
                             >
                               {commonT('actions.cancel')}
                             </Button>
-                            <Button type="submit">
+                            <Button type="submit" loading={isSaving}>
                               {t('form.saveChanges')}
                             </Button>
                           </div>

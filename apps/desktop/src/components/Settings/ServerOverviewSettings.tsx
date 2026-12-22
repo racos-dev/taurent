@@ -33,19 +33,9 @@ export const ServerOverviewSettings = React.memo(() => {
   // one call, then reconnects the live Rust session when the currently active
   // server was edited.  This invalidates sessionGeneration so the main window
   // refreshes its maindata and torrent list instead of showing stale content.
-  const handleSaveServer = React.useCallback(
-    async (
-      serverId: string,
-      data: { name: string; url: string; username: string; password?: string; apiKey?: string; allowInvalidCerts: boolean },
-    ) => {
-      await updateServer(serverId, {
-        name: data.name,
-        url: data.url,
-        username: data.username,
-        password: data.password,
-        apiKey: data.apiKey ? data.apiKey : data.password ? null : undefined,
-        allowInvalidCerts: data.allowInvalidCerts,
-      });
+  const handleSaveServer = React.useCallback<typeof updateServer>(
+    async (serverId, update) => {
+      await updateServer(serverId, update);
 
       // Reconnect if the edited server is the currently active one.
       if (serverId === activeServerId) {

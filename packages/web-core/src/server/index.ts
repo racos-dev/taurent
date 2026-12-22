@@ -5,3 +5,4 @@ export {
   type ServerBridgeInterface,
   type ServerManagerController,
 } from './controller';
+export { buildSavedServerUpdate } from './savedServerUpdate';

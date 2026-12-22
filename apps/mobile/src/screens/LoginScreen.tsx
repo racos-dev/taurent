@@ -12,7 +12,7 @@ import {
   CredentialWarningBanner,
   AllowInvalidCertsToggle,
 } from '@taurent/web-ui';
-import { useLoginScreenController } from '@taurent/web-core';
+import { buildSavedServerUpdate, useLoginScreenController } from '@taurent/web-core';
 import type { Server } from '@taurent/shared/types/server';
 import { Icon } from '../ui/Icon';
 import { classifyError } from '@taurent/shared/utils/error';
@@ -50,6 +50,8 @@ export function LoginScreen() {
   const credentialWarning = warningServer?.credentialWarning;
 
   const startEditServer = (server: Server) => {
+    // A finishing save closes the form, so do not open another one under it.
+    if (savingServerId) return;
     setEditingServerId(server.id);
     setEditName(server.name);
     setEditUrl(server.url);
@@ -71,7 +73,14 @@ export function LoginScreen() {
   const saveEditServer = async () => {
     if (!editingServerId) return;
 
-    if (!editName.trim() || !editUrl.trim() || !editUsername.trim()) {
+    const update = buildSavedServerUpdate({
+      name: editName,
+      url: editUrl,
+      username: editUsername,
+      password: editPassword,
+      allowInvalidCerts: editAllowInvalidCerts,
+    });
+    if (!update) {
       setEditError(t('form.editRequired'));
       return;
     }
@@ -80,15 +89,7 @@ export function LoginScreen() {
     setEditError(null);
 
     try {
-      await updateServer(editingServerId, {
-        name: editName.trim(),
-        url: editUrl.trim(),
-        username: editUsername.trim(),
-        allowInvalidCerts: editAllowInvalidCerts,
-        ...(editPassword.trim()
-          ? { password: editPassword, rememberPassword: true }
-          : {}),
-      });
+      await updateServer(editingServerId, update);
       cancelEditServer();
     } catch (error) {
       setEditError(formatError(error, 'settings-save'));
