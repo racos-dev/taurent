@@ -25,6 +25,31 @@ describe('useAddServerScreenController', () => {
     });
   });
 
+  it.each(['stale_session_generation', new Error('stale_session_generation')])(
+    'keeps the saved server and shows the error when a switch is superseded (%s)',
+    async (error) => {
+      const removeServer = vi.fn();
+      const formatError = vi.fn().mockReturnValue('Switch superseded');
+      const { result } = renderHook(() => useAddServerScreenController({
+        addServer: vi.fn().mockResolvedValue({ id: 'server-1' }),
+        onSuccess: vi.fn().mockRejectedValue(error),
+        bridgeServers: { normalizeServerUrl: vi.fn().mockResolvedValue({ normalized: 'http://localhost' }) },
+        removeServer,
+        formatError,
+      }));
+      act(() => {
+        result.current.setName('Local');
+        result.current.setUrl('http://localhost');
+        result.current.setUsername('admin');
+      });
+      await act(() => result.current.handleSubmit());
+
+      expect(removeServer).not.toHaveBeenCalled();
+      expect(formatError).toHaveBeenCalledWith(error);
+      expect(result.current.error).toBe('Switch superseded');
+    },
+  );
+
   it('keeps entered values and shows an error when connection after add fails', async () => {
     const addServer = vi.fn().mockResolvedValue({ id: 'server-1' });
     const onSuccess = vi.fn().mockRejectedValue(new Error('auth error: invalid credentials'));

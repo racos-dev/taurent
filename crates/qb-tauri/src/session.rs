@@ -239,301 +239,220 @@ pub fn get_session_generation(state: State<'_, SessionStateHandle>) -> u64 {
     session.get_state().session_generation
 }
 
-/// Connect to a server by ID, loading credentials from the Rust server repository.
-/// This is the Phase 3 preferred flow - frontend passes only server_id, not raw credentials.
-#[tauri::command]
-pub async fn session_connect_by_id(
-    session_state: State<'_, SessionStateHandle>,
-    server_repo_state: State<'_, ServerRepoStateHandle>,
-    app: tauri::AppHandle,
-    server_id: String,
-) -> Result<u64, String> {
-    // Load server metadata and credentials from repo
-    let meta = {
-        let repo = server_repo_state.lock().unwrap();
-        repo_get_server_meta(&repo, &server_id)
-            .ok_or_else(|| format!("Server '{}' not found in repository", server_id))?
-    };
-    let creds = {
-        let repo = server_repo_state.lock().unwrap();
-        repo_get_server_credentials(&app, &repo, &server_id).ok_or_else(|| {
-            format!(
-                "Credentials are required for server '{}' but are not available. Please update server credentials.",
-                server_id
-            )
-        })?
-    };
-    // Merge username from metadata if credentials came from a legacy bare-password entry.
-    let username = if creds.username.is_empty() {
-        meta.username.clone()
-    } else {
-        creds.username.clone()
-    };
-
-    let mut identity = ServerIdentity {
-        id: meta.id.clone(),
-        name: meta.name.clone(),
-        url: meta.url.clone(),
-        username: username.clone(),
-        password: creds.password.clone(),
-        api_key: creds.api_key.clone(),
+fn saved_identity<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    repo: &ServerRepoStateHandle,
+    server_id: &str,
+) -> Result<ServerIdentity, String> {
+    let repo = repo.lock().unwrap();
+    let meta = repo_get_server_meta(&repo, server_id)
+        .ok_or_else(|| format!("Server '{}' not found in repository", server_id))?;
+    let creds = repo_get_server_credentials(app, &repo, server_id).ok_or_else(|| {
+        format!(
+            "Credentials are required for server '{}' but are not available. Please update server credentials.",
+            server_id
+        )
+    })?;
+    Ok(ServerIdentity {
+        id: meta.id,
+        name: meta.name,
+        url: meta.url,
+        // Legacy bare-password entries have no username.
+        username: if creds.username.is_empty() {
+            meta.username
+        } else {
+            creds.username
+        },
+        password: creds.password,
+        api_key: creds.api_key,
         allow_invalid_certs: meta.allow_invalid_certs,
-    };
-
-    let generation = {
-        let mut session = session_state.lock().unwrap();
-        session.set_connecting(identity.clone())
-    };
-
-    emit_session_changed(
-        &app,
-        generation,
-        Some(server_id.clone()),
-        SessionStatus::Connecting,
-        None,
-    );
-
-    let (parsed_url, allow_http_fallback) = parse_login_url(&meta.url)?;
-    let login_result = qbittorrent_login(
-        &parsed_url,
-        allow_http_fallback,
-        creds.api_key.as_deref(),
-        &username,
-        &creds.password,
-        meta.allow_invalid_certs,
-    )
-    .await;
-
-    match login_result {
-        Ok((client, sid_cookie, authenticated_base_url)) => {
-            identity.url = authenticated_base_url.clone();
-            let app_version =
-                match load_app_version(&client, &authenticated_base_url, &sid_cookie, &server_id)
-                    .await
-                {
-                    Ok(app_version) => app_version,
-                    Err(error_message) => {
-                        let mut session = session_state.lock().unwrap();
-                        let generation = session.set_error(error_message.clone());
-                        emit_session_changed(
-                            &app,
-                            generation,
-                            Some(server_id),
-                            SessionStatus::Error,
-                            Some(error_message),
-                        );
-                        return Ok(generation);
-                    }
-                };
-
-            let (api_version, capabilities) = match load_resolved_capabilities(
-                &client,
-                &authenticated_base_url,
-                &sid_cookie,
-                &server_id,
-                &app_version,
-            )
-            .await
-            {
-                Ok(result) => result,
-                Err(error_message) => {
-                    let mut session = session_state.lock().unwrap();
-                    let generation = session.set_error(error_message.clone());
-                    emit_session_changed(
-                        &app,
-                        generation,
-                        Some(server_id),
-                        SessionStatus::Error,
-                        Some(error_message),
-                    );
-                    return Ok(generation);
-                }
-            };
-
-            let supports_pause_resume = capabilities.supports_pause_resume;
-
-            if let Err(error_message) = {
-                let mut repo = server_repo_state.lock().unwrap();
-                repo_persist_authenticated_server(
-                    &app,
-                    &mut repo,
-                    &server_id,
-                    &authenticated_base_url,
-                    false,
-                )
-            } {
-                let mut session = session_state.lock().unwrap();
-                let generation = session.set_error(error_message.clone());
-                emit_session_changed(
-                    &app,
-                    generation,
-                    Some(server_id),
-                    SessionStatus::Error,
-                    Some(error_message.clone()),
-                );
-                return Err(error_message);
-            }
-
-            let mut session = session_state.lock().unwrap();
-            let generation = session.connect(identity, client, sid_cookie, supports_pause_resume);
-            session.set_resolved_capabilities(api_version, app_version.clone(), capabilities);
-            emit_session_changed(
-                &app,
-                generation,
-                session
-                    .get_state()
-                    .server
-                    .as_ref()
-                    .map(|server| server.id.clone()),
-                session.get_state().status,
-                session.get_state().last_error.clone(),
-            );
-            Ok(generation)
-        }
-        Err(error) => {
-            let error_message = error.to_string();
-            let mut session = session_state.lock().unwrap();
-            let generation = session.set_error(error_message.clone());
-            emit_session_changed(
-                &app,
-                generation,
-                Some(server_id),
-                SessionStatus::Error,
-                Some(error_message.clone()),
-            );
-            Err(error_message)
-        }
-    }
+    })
 }
 
-/// Atomic switch to a saved server by ID.
-/// Loads credentials from the repo, authenticates, and probes before committing.
-/// - On success: commits the new session, persists active server, saves repo, emits connected event.
-/// - On failure: returns error WITHOUT mutating the current session or persisted active server.
-#[tauri::command]
-pub async fn session_switch_server_by_id(
-    session_state: State<'_, SessionStateHandle>,
-    server_repo_state: State<'_, ServerRepoStateHandle>,
-    app: tauri::AppHandle,
-    server_id: String,
+fn set_session_error<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    session: &mut SessionManager,
+    error: String,
+) -> u64 {
+    let generation = session.set_error(error.clone());
+    emit_session_changed(
+        app,
+        generation,
+        session.get_state().server.as_ref().map(|s| s.id.clone()),
+        SessionStatus::Error,
+        Some(error),
+    );
+    generation
+}
+
+enum Connection<'a> {
+    Connect(&'a ServerRepoStateHandle, &'a str),
+    Switch(&'a ServerRepoStateHandle, &'a str),
+    Reconnect,
+}
+
+async fn run_connection<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    state: &SessionStateHandle,
+    operation: Connection<'_>,
 ) -> Result<u64, String> {
-    // Step 1: Load candidate server metadata and credentials from repo (without touching session)
-    let meta = {
-        let repo = server_repo_state.lock().unwrap();
-        repo_get_server_meta(&repo, &server_id)
-            .ok_or_else(|| format!("Server '{}' not found in repository", server_id))?
+    let switching = matches!(operation, Connection::Switch(..));
+    // Connect callers wait for events. Only a switch treats Ok as activation.
+    let stale = |session: &SessionManager| {
+        if switching {
+            Err("stale_session_generation".into())
+        } else {
+            Ok(session.get_state().session_generation)
+        }
     };
-    let creds = {
-        let repo = server_repo_state.lock().unwrap();
-        repo_get_server_credentials(&app, &repo, &server_id).ok_or_else(|| {
-            format!(
-                "Credentials are required for server '{}' but are not available. Please update server credentials.",
-                server_id
-            )
-        })?
-    };
-    let username = if creds.username.is_empty() {
-        meta.username.clone()
-    } else {
-        creds.username.clone()
+    let fail = |session: &mut SessionManager, error: String| {
+        // Preserve the active session, but settle any connect we superseded.
+        if session.get_state().status == SessionStatus::Connecting {
+            set_session_error(app, session, error.clone());
+        }
+        Err(error)
     };
 
-    let mut identity = ServerIdentity {
-        id: meta.id.clone(),
-        name: meta.name.clone(),
-        url: meta.url.clone(),
-        username: username.clone(),
-        password: creds.password.clone(),
-        api_key: creds.api_key.clone(),
-        allow_invalid_certs: meta.allow_invalid_certs,
+    let (attempt, mut identity) = match operation {
+        Connection::Connect(repo, id) | Connection::Switch(repo, id) => {
+            // Reserve our place before accessing the keychain, without holding
+            // the session lock while waiting for credentials.
+            let lookup = state.lock().unwrap().begin_attempt();
+            let identity = saved_identity(app, repo, id);
+            let mut session = state.lock().unwrap();
+            if !session.is_current_attempt(lookup) {
+                return stale(&session);
+            }
+            let identity = match identity {
+                Ok(identity) => identity,
+                Err(error) => return fail(&mut session, error),
+            };
+            if !switching {
+                let generation = session.set_connecting(identity.clone());
+                emit_session_changed(
+                    app,
+                    generation,
+                    Some(id.into()),
+                    SessionStatus::Connecting,
+                    None,
+                );
+            }
+            (session.current_attempt(), identity)
+        }
+        Connection::Reconnect => {
+            let mut session = state.lock().unwrap();
+            let generation = session.reconnect().map_err(str::to_string)?;
+            let identity = session
+                .get_server_identity()
+                .expect("reconnect requires an identity")
+                .clone();
+            emit_session_changed(
+                app,
+                generation,
+                Some(identity.id.clone()),
+                SessionStatus::Connecting,
+                None,
+            );
+            (session.current_attempt(), identity)
+        }
     };
 
-    // Step 2: Authenticate and probe the candidate server (NO session mutation)
-    let (parsed_url, allow_http_fallback) = parse_login_url(&meta.url)?;
-    let login_result = qbittorrent_login(
-        &parsed_url,
-        allow_http_fallback,
-        creds.api_key.as_deref(),
-        &username,
-        &creds.password,
-        meta.allow_invalid_certs,
-    )
+    let mut logged_in = false;
+    let result = async {
+        let (url, fallback) = parse_login_url(&identity.url)?;
+        let (client, cookie, base_url) = qbittorrent_login(
+            &url,
+            fallback,
+            identity.api_key.as_deref(),
+            &identity.username,
+            &identity.password,
+            identity.allow_invalid_certs,
+        )
+        .await
+        .map_err(|error| error.to_string())?;
+        logged_in = true;
+        let app_version = load_app_version(&client, &base_url, &cookie, &identity.id).await?;
+        let resolved =
+            load_resolved_capabilities(&client, &base_url, &cookie, &identity.id, &app_version)
+                .await?;
+        Ok((client, cookie, base_url, app_version, resolved))
+    }
     .await;
 
-    let (client, sid_cookie, supports_pause_resume, api_version, capabilities, app_version) =
-        match login_result {
-            Ok((client, sid_cookie, authenticated_base_url)) => {
-                identity.url = authenticated_base_url.clone();
-                let app_version = match load_app_version(
-                    &client,
-                    &authenticated_base_url,
-                    &sid_cookie,
-                    &server_id,
-                )
-                .await
-                {
-                    Ok(app_version) => app_version,
-                    Err(error_message) => {
-                        return Err(error_message);
-                    }
-                };
-
-                let (api_version, capabilities) = load_resolved_capabilities(
-                    &client,
-                    &authenticated_base_url,
-                    &sid_cookie,
-                    &server_id,
-                    &app_version,
-                )
-                .await?;
-
-                let supports_pause_resume = capabilities.supports_pause_resume;
-
-                (
-                    client,
-                    sid_cookie,
-                    supports_pause_resume,
-                    api_version,
-                    capabilities,
-                    app_version,
-                )
-            }
-            Err(error) => {
-                return Err(error.to_string());
-            }
-        };
-
-    // Step 3: Candidate is verified — persist its proven effective URL and active
-    // selection together. If this fails, session and repository state are untouched.
-    {
-        let mut repo = server_repo_state.lock().unwrap();
-        repo_persist_authenticated_server(&app, &mut repo, &server_id, &identity.url, true)?;
+    // Keep the check, persistence, state transition and event under one lock.
+    let mut session = state.lock().unwrap();
+    if !session.is_current_attempt(attempt) {
+        return stale(&session);
     }
-
-    // Step 4: Repo is saved — now commit the session.
-    let generation = {
-        let mut session = session_state.lock().unwrap();
-        let generation = session.connect(identity, client, sid_cookie, supports_pause_resume);
-        session.set_resolved_capabilities(api_version, app_version, capabilities);
-        generation
+    let (client, cookie, base_url, app_version, (api_version, capabilities)) = match result {
+        Ok(result) => result,
+        // Connect reports post-login probe failures through session-changed.
+        Err(error) if logged_in && matches!(operation, Connection::Connect(..)) => {
+            return Ok(set_session_error(app, &mut session, error));
+        }
+        Err(error) => return fail(&mut session, error),
     };
-
-    // Step 5: Emit the standard connected session change event
+    if let Connection::Connect(repo, _) | Connection::Switch(repo, _) = operation {
+        identity.url = base_url;
+        let persisted = repo_persist_authenticated_server(
+            app,
+            &mut repo.lock().unwrap(),
+            &identity.id,
+            &identity.url,
+            switching,
+        );
+        if let Err(error) = persisted {
+            return fail(&mut session, error);
+        }
+    }
+    let server_id = identity.id.clone();
+    let generation = session.connect(identity, client, cookie, capabilities.supports_pause_resume);
+    session.set_resolved_capabilities(api_version, app_version, capabilities);
     emit_session_changed(
-        &app,
+        app,
         generation,
         Some(server_id),
         SessionStatus::Connected,
         None,
     );
-
     Ok(generation)
 }
 
 #[tauri::command]
-pub fn session_disconnect(
+pub async fn session_connect_by_id<R: tauri::Runtime>(
+    session_state: State<'_, SessionStateHandle>,
+    server_repo_state: State<'_, ServerRepoStateHandle>,
+    app: tauri::AppHandle<R>,
+    server_id: String,
+) -> Result<u64, String> {
+    run_connection(
+        &app,
+        &session_state,
+        Connection::Connect(&server_repo_state, &server_id),
+    )
+    .await
+}
+
+/// Authenticate without disturbing the current session until persistence succeeds.
+#[tauri::command]
+pub async fn session_switch_server_by_id<R: tauri::Runtime>(
+    session_state: State<'_, SessionStateHandle>,
+    server_repo_state: State<'_, ServerRepoStateHandle>,
+    app: tauri::AppHandle<R>,
+    server_id: String,
+) -> Result<u64, String> {
+    run_connection(
+        &app,
+        &session_state,
+        Connection::Switch(&server_repo_state, &server_id),
+    )
+    .await
+}
+
+#[tauri::command]
+pub fn session_disconnect<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
 ) -> Result<u64, String> {
     let mut session = state.lock().unwrap();
     // Capture server_id before disconnect() clears state.server.
@@ -556,111 +475,11 @@ pub fn session_disconnect(
 }
 
 #[tauri::command]
-pub async fn session_reconnect(
+pub async fn session_reconnect<R: tauri::Runtime>(
     session_state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
 ) -> Result<u64, String> {
-    // Step 1: transition to Connecting and extract credentials.
-    // CRITICAL: release the Mutex lock before any .await to avoid deadlock.
-    let identity = {
-        let mut session = session_state.lock().unwrap();
-        let generation = session.reconnect().map_err(|e| e.to_string())?;
-        emit_session_changed(
-            &app,
-            generation,
-            session.get_state().server.as_ref().map(|s| s.id.clone()),
-            SessionStatus::Connecting,
-            None,
-        );
-        session
-            .get_server_identity()
-            .expect("server_identity must be set if reconnect() succeeded")
-            .clone()
-    };
-    // Mutex is released here — safe to .await
-
-    // Step 2: perform network login (same as session_connect_by_id)
-    let (parsed_url, allow_http_fallback) = parse_login_url(&identity.url)?;
-    let login_result = qbittorrent_login(
-        &parsed_url,
-        allow_http_fallback,
-        identity.api_key.as_deref(),
-        &identity.username,
-        &identity.password,
-        identity.allow_invalid_certs,
-    )
-    .await;
-
-    match login_result {
-        Ok((client, sid_cookie, authenticated_base_url)) => {
-            let app_version =
-                match load_app_version(&client, &authenticated_base_url, &sid_cookie, &identity.id)
-                    .await
-                {
-                    Ok(app_version) => app_version,
-                    Err(msg) => {
-                        let mut session = session_state.lock().unwrap();
-                        let generation = session.set_error(msg.clone());
-                        emit_session_changed(
-                            &app,
-                            generation,
-                            session.get_state().server.as_ref().map(|s| s.id.clone()),
-                            SessionStatus::Error,
-                            Some(msg.clone()),
-                        );
-                        return Err(msg);
-                    }
-                };
-            let (api_version, capabilities) = match load_resolved_capabilities(
-                &client,
-                &authenticated_base_url,
-                &sid_cookie,
-                &identity.id,
-                &app_version,
-            )
-            .await
-            {
-                Ok(result) => result,
-                Err(msg) => {
-                    let mut session = session_state.lock().unwrap();
-                    let generation = session.set_error(msg.clone());
-                    emit_session_changed(
-                        &app,
-                        generation,
-                        session.get_state().server.as_ref().map(|s| s.id.clone()),
-                        SessionStatus::Error,
-                        Some(msg.clone()),
-                    );
-                    return Err(msg);
-                }
-            };
-            let supports_pause_resume = capabilities.supports_pause_resume;
-            let mut session = session_state.lock().unwrap();
-            let generation = session.connect(identity, client, sid_cookie, supports_pause_resume);
-            session.set_resolved_capabilities(api_version, app_version.clone(), capabilities);
-            emit_session_changed(
-                &app,
-                generation,
-                session.get_state().server.as_ref().map(|s| s.id.clone()),
-                session.get_state().status,
-                session.get_state().last_error.clone(),
-            );
-            Ok(generation)
-        }
-        Err(e) => {
-            let msg = e.to_string();
-            let mut session = session_state.lock().unwrap();
-            let generation = session.set_error(msg.clone());
-            emit_session_changed(
-                &app,
-                generation,
-                session.get_state().server.as_ref().map(|s| s.id.clone()),
-                SessionStatus::Error,
-                Some(msg.clone()),
-            );
-            Err(msg)
-        }
-    }
+    run_connection(&app, &session_state, Connection::Reconnect).await
 }
 
 /// Probe the active session to verify auth is still valid.
@@ -696,51 +515,26 @@ pub async fn session_health_check<R: tauri::Runtime>(
     // Mutex is released here — safe to .await
 
     let (client, url, cookie, generation) = probe_params;
-    match qb_probe(&client, &url, &cookie, "/api/v2/app/version").await {
-        Ok(probe) if probe.status_code == 200 => Ok(true),
-        Ok(probe) if probe.status_code == 403 => {
-            let msg = format!(
-                "Session health check failed: protected request {} returned HTTP 403 Forbidden; the session cookie or authenticated request headers were rejected",
-                STARTUP_PROBE_PATH
-            );
-            let mut session = state.lock().unwrap();
-            if session.get_state().session_generation != generation {
-                return Ok(false);
-            }
-            let generation = session.set_error(msg.clone());
-            emit_session_changed(
-                &app,
-                generation,
-                session.get_state().server.as_ref().map(|s| s.id.clone()),
-                SessionStatus::Error,
-                Some(msg),
-            );
-            Ok(false)
-        }
+    let error = match qb_probe(&client, &url, &cookie, STARTUP_PROBE_PATH).await {
+        Ok(probe) if probe.status_code == 200 => return Ok(true),
+        Ok(probe) if probe.status_code == 403 => format!(
+            "Session health check failed: protected request {} returned HTTP 403 Forbidden; the session cookie or authenticated request headers were rejected",
+            STARTUP_PROBE_PATH
+        ),
         Ok(probe) => {
-            log::warn!(
-                "Health probe returned unexpected status: {}",
-                probe.status_code
-            );
-            Ok(true)
+            log::warn!("Health probe returned unexpected status: {}", probe.status_code);
+            return Ok(true);
         }
-        Err(e) => {
-            let msg = format!("Health probe failed: {}", e);
-            let mut session = state.lock().unwrap();
-            if session.get_state().session_generation != generation {
-                return Ok(false);
-            }
-            let generation = session.set_error(msg.clone());
-            emit_session_changed(
-                &app,
-                generation,
-                session.get_state().server.as_ref().map(|s| s.id.clone()),
-                SessionStatus::Error,
-                Some(msg),
-            );
-            Ok(false)
-        }
+        Err(e) => format!("Health probe failed: {}", e),
+    };
+    let mut session = state.lock().unwrap();
+    // Silent refresh replaces the cookie without advancing the generation.
+    if session.get_state().session_generation == generation
+        && session.get_session_cookie() == Some(&cookie)
+    {
+        set_session_error(&app, &mut session, error);
     }
+    Ok(false)
 }
 
 #[tauri::command]
@@ -786,19 +580,8 @@ pub fn session_set_error(
     error: String,
 ) -> Result<u64, String> {
     let mut session = state.lock().unwrap();
-    let generation = session.set_error(error);
-    emit_session_changed(
-        &app,
-        generation,
-        session
-            .get_state()
-            .server
-            .as_ref()
-            .map(|server| server.id.clone()),
-        session.get_state().status,
-        session.get_state().last_error.clone(),
-    );
-    Ok(generation)
+    session.begin_attempt();
+    Ok(set_session_error(&app, &mut session, error))
 }
 
 #[tauri::command]
