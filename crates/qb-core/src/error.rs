@@ -142,14 +142,8 @@ impl Display for BackendError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Network { message } => write!(f, "network error: {}", message),
-            Self::Http { status } => {
-                // The renderer parses a quoted reason for conflict handling.
-                let reason = reqwest::StatusCode::from_u16(*status)
-                    .ok()
-                    .and_then(|code| code.canonical_reason())
-                    .unwrap_or("Request failed");
-                write!(f, "HTTP error {status} \"{reason}\"")
-            }
+            // The renderer requires a quoted reason and treats "timeout" as a network error.
+            Self::Http { status } => write!(f, r#"HTTP error {status} "Request failed""#),
             Self::Auth { message } => write!(f, "auth error: {message}"),
             Self::Parse { message } => write!(f, "parse error: {message}"),
             Self::InvalidResponse { message } => write!(f, "invalid response: {}", message),

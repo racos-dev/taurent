@@ -416,7 +416,7 @@ async fn request_diagnostics_exclude_private_data() {
         .await
         .unwrap_err();
     assert!(matches!(http, BackendError::Http { status: 409 }));
-    assert_eq!(http.to_string(), r#"HTTP error 409 "Conflict""#);
+    assert_eq!(http.to_string(), r#"HTTP error 409 "Request failed""#);
     let ipc = crate::client::qb_get(&request, &path).await.unwrap_err();
     assert_eq!(ipc, "Request /api/v2/torrents/files failed with HTTP 409");
 
