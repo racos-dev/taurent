@@ -4,6 +4,7 @@ import {
   gotoMobile,
   readPendingMutationFailure,
   readRecordedCalls,
+  waitForHomeReady,
 } from './helpers/mobile';
 
 // Minimum interactive hit area introduced by the T169 mobile control-density
@@ -109,6 +110,20 @@ test.describe('mobile add torrent flows', () => {
 
     await page.getByRole('button', { name: 'Torrent File' }).click();
     await expect(cleanupToggle).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('cancels without adding', async ({ page }) => {
+    await gotoMobile(page, { appScenario: 'connected', scenario: 'empty' });
+    await waitForHomeReady(page);
+
+    // Open the form in-app so Cancel returns home and the recorded calls survive.
+    await page.getByRole('button', { name: 'Add torrent', exact: true }).click();
+    await page.getByPlaceholder('magnet:?xt=urn:btih:...').fill('magnet:?xt=urn:btih:abc');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await waitForHomeReady(page);
+    const calls = await readRecordedCalls(page);
+    expect(calls.some((call) => call.name === 'torrents.addTorrent')).toBe(false);
   });
 
   test('validates invalid magnet input', async ({ page }) => {

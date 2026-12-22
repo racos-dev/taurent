@@ -101,6 +101,21 @@ test.describe('desktop add torrent flows', () => {
     });
   });
 
+  test('cancels a file submission without adding', async ({ page }) => {
+    await gotoDesktop(page, {
+      path: `/add-torrent?files=${encodeURIComponent(JSON.stringify(['/imports/linux-alpha.torrent']))}`,
+      appScenario: 'connected',
+      scenario: 'empty',
+    });
+
+    await page.getByRole('checkbox', { name: 'Delete selected .torrent files after adding' }).check();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await waitForHomeReady(page);
+    const calls = await readRecordedCalls(page);
+    expect(calls.some((call) => call.name === 'torrents.addTorrent')).toBe(false);
+  });
+
   test('submits torrent files from the files param with combined options', async ({ page }) => {
     const files = ['/imports/linux-alpha.torrent', '/imports/linux-beta.torrent'];
 
