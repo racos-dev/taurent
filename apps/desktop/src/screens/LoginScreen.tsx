@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQBClient, useServerManager } from '../connection';
 import { StateCard, CredentialHealthIndicator, CredentialWarningBanner, Spinner } from '@taurent/web-ui';
@@ -16,9 +16,9 @@ export function LoginScreen() {
   const formatError = useLocalizedErrorFormatter();
   const navigate = useNavigate();
   const location = useLocation();
-  const { connect, isConnecting, isConnected, isHydrated, error: connectError, serverId: connectedServerId } = useQBClient();
+  const { connect, isConnecting, isConnected, error: connectError, serverId: connectedServerId } = useQBClient();
   const { servers, loading, removeServer } = useServerManager();
-  const locationState = location.state as { error?: string; errorCategory?: string; suppressConnectedRedirect?: boolean } | null;
+  const locationState = location.state as { error?: string; errorCategory?: string } | null;
   const rawError = locationState?.error ?? connectError ?? null;
   const visibleError = rawError ? formatError(rawError, 'connection') : null;
 
@@ -40,13 +40,6 @@ export function LoginScreen() {
     onConnectError: (msg, category) => navigate('/login', { replace: true, state: { error: msg, errorCategory: category } }),
     classifyError,
   });
-
-  // ─── Redirect if already connected ───────────────────────────
-  useEffect(() => {
-    if (isHydrated && isConnected && !locationState?.suppressConnectedRedirect) {
-      navigate('/', { replace: true });
-    }
-  }, [isHydrated, isConnected, locationState?.suppressConnectedRedirect, navigate]);
 
   const getServerStatus = (server: Server) => {
     if (isConnecting && connectedServerId === server.id) return 'connecting';
