@@ -14,7 +14,6 @@ import type { AccentPreference, ThemePalette, ThemeVariant } from '@taurent/shar
 import type { Server } from '@taurent/shared/types/server';
 import {
   Button,
-  ConfirmDialog,
   Input,
   LanguageSettingsPanel,
   NumberInputModal,
@@ -24,13 +23,12 @@ import {
   StateCard,
   ToggleSwitch,
 } from '@taurent/web-ui';
+import type { RemoteSettingsSnapshots } from '@taurent/web-core/screens';
 import { useNavigate } from 'react-router-dom';
 
 import { appBuildMetadata } from '../buildMetadata';
 import { Icon } from '../ui/Icon';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
-
-export type MobileRemoteSnapshots = Partial<Record<RemoteSettingsSectionKey, Record<string, unknown>>>;
 
 type MobileSettingsSectionKey =
   | 'appearance'
@@ -56,14 +54,6 @@ interface NumberEditorState {
   field: RemoteSettingsField;
 }
 
-interface ConfirmDialogState {
-  title: string;
-  message: string;
-  confirmLabel: string;
-  tone?: 'default' | 'danger';
-  onConfirm: () => Promise<void> | void;
-}
-
 interface MobileSettingsScreenBodyProps {
   connection: {
     isConnected: boolean;
@@ -71,7 +61,6 @@ interface MobileSettingsScreenBodyProps {
     serverUrl: string | null;
   };
   servers: Server[];
-  serverId: string | null;
   preferences: Preferences | null;
   effectivePreferences: Record<string, unknown> | null;
   isLoading: boolean;
@@ -98,8 +87,7 @@ interface MobileSettingsScreenBodyProps {
     onChange: (value: boolean) => void;
     onRetry: () => void;
   };
-  stagedValues: MobileRemoteSnapshots;
-  baselineValues: MobileRemoteSnapshots;
+  baselineValues: RemoteSettingsSnapshots;
   dirtyKeys: Partial<Record<RemoteSettingsSectionKey, string[]>>;
   isRemoteDirty: boolean;
   isSavingRemote: boolean;
@@ -109,8 +97,6 @@ interface MobileSettingsScreenBodyProps {
   onDiscardRemote: () => void;
   onOpenServerSwitcher: () => void;
   onOpenStatistics: () => void;
-  confirmDialog: ConfirmDialogState | null;
-  onCloseConfirmDialog: () => void;
 }
 
 const REMOTE_SECTIONS: Array<{
@@ -143,7 +129,6 @@ export function MobileSettingsScreenBody({
   onManualVariantChange,
   onAccentChange,
   localDownloadsSetting,
-  stagedValues,
   baselineValues,
   dirtyKeys,
   isRemoteDirty,
@@ -154,8 +139,6 @@ export function MobileSettingsScreenBody({
   onDiscardRemote,
   onOpenServerSwitcher,
   onOpenStatistics,
-  confirmDialog,
-  onCloseConfirmDialog,
 }: MobileSettingsScreenBodyProps) {
   const { t } = useTaurentTranslation('settings');
   const { t: tCommon } = useTaurentTranslation('common');
@@ -200,7 +183,6 @@ export function MobileSettingsScreenBody({
             onManualVariantChange={onManualVariantChange}
             onAccentChange={onAccentChange}
             localDownloadsSetting={localDownloadsSetting}
-            stagedValues={stagedValues}
             baselineValues={baselineValues}
             dirtyKeys={dirtyKeys}
             onRemoteFieldChange={onRemoteFieldChange}
@@ -226,7 +208,7 @@ export function MobileSettingsScreenBody({
       {isRemoteDirty ? (
         <MobileSaveBar
           isSaving={isSavingRemote}
-          error={remoteSaveError ? t('remoteStatus.saveFailed') : null}
+          error={remoteSaveError}
           onDiscard={onDiscardRemote}
           onSave={onSaveRemote}
         />
@@ -249,17 +231,6 @@ export function MobileSettingsScreenBody({
             setNumberEditor(null);
           }}
           onCancel={() => setNumberEditor(null)}
-        />
-      ) : null}
-
-      {confirmDialog ? (
-        <ConfirmDialog
-          title={confirmDialog.title}
-          message={confirmDialog.message}
-          confirmLabel={confirmDialog.confirmLabel}
-          onConfirm={confirmDialog.onConfirm}
-          onCancel={onCloseConfirmDialog}
-          tone={confirmDialog.tone}
         />
       ) : null}
     </div>
@@ -458,8 +429,7 @@ function SectionEditor(props: {
   onManualVariantChange: (variant: ThemeVariant) => void;
   onAccentChange: (accent: AccentPreference) => void;
   localDownloadsSetting: MobileSettingsScreenBodyProps['localDownloadsSetting'];
-  stagedValues: MobileRemoteSnapshots;
-  baselineValues: MobileRemoteSnapshots;
+  baselineValues: RemoteSettingsSnapshots;
   dirtyKeys: Partial<Record<RemoteSettingsSectionKey, string[]>>;
   onRemoteFieldChange: (section: RemoteSettingsSectionKey, key: string, value: boolean | number | string) => void;
   onOpenNumberEditor: (state: NumberEditorState) => void;

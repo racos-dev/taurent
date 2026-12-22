@@ -4,18 +4,16 @@
 
 import { useQBClient } from '../connection/QBClientProvider';
 import { useServerManager } from '../connection/ServerManager';
-import { usePreferences, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks/useSettings';
+import { usePreferences, useSetPreferences } from '../hooks/useSettings';
 import type { RemoteSettingsSectionKey } from '@taurent/shared/settings';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 import { useTheme } from '@taurent/web-ui/theme';
 import { useDeleteAddedTorrentFilesPreference } from '@taurent/web-core/hooks';
 import {
-  findRemoteSettingsSectionForField,
   useRemoteSettingsDraft,
   useSettingsScreenController,
 } from '@taurent/web-core/screens';
 import { StateCard } from '@taurent/web-ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { mobileCenteredStateClassName } from '../ui/mobileScreenLayout';
@@ -35,86 +33,21 @@ export function SettingsScreen() {
   const { t } = useTaurentTranslation('settings');
   const formatError = useLocalizedErrorFormatter();
   const navigate = useNavigate();
-  const { isConnected, isHydrated, serverId, serverName, serverUrl, disconnect } = useQBClient();
-  const { servers, removeServer, updateServer, switchServer } = useServerManager();
+  const { isConnected, isHydrated, serverId, serverName, serverUrl, sessionGeneration } = useQBClient();
+  const { servers } = useServerManager();
   const { preferences, isLoading, error, refetch } = usePreferences();
   const setPreferencesMutation = useSetPreferences();
   const { config, setMode, setSystemPalette, setManualPalette, setManualVariant, setAccent } = useTheme();
   const localTorrentFilePreference = useDeleteAddedTorrentFilesPreference(storage);
 
-  const { toggleSpeedLimitsMode } = useToggleSpeedLimitsMode();
-  const openServerPicker = useCallback(() => navigate('/manage-servers'), [navigate]);
-
-  const [remoteSaveError, setRemoteSaveError] = useState<unknown | null>(null);
-  const [isSavingRemote, setIsSavingRemote] = useState(false);
   const remoteDraft = useRemoteSettingsDraft({
     preferences: preferences ?? null,
     serverId,
+    sessionGeneration,
     sectionKeys: MOBILE_REMOTE_SECTION_KEYS,
+    setPreferences: setPreferencesMutation.mutateAsync,
   });
-
-  useEffect(() => {
-    setRemoteSaveError(null);
-  }, [serverId]);
-
-  const handleRemoteStagedChange = useCallback((section: RemoteSettingsSectionKey, key: string, value: unknown) => {
-    remoteDraft.setFieldValue(section, key, value);
-    setRemoteSaveError(null);
-  }, [remoteDraft]);
-
-  const handlePreferenceStage = useCallback((key: string, value: boolean | number | string) => {
-    const section = findRemoteSettingsSectionForField(key, MOBILE_REMOTE_SECTION_KEYS);
-    if (!section) return;
-    handleRemoteStagedChange(section, key, value);
-  }, [handleRemoteStagedChange]);
-
-  const handleSaveAllRemote = useCallback(async () => {
-    const updates = remoteDraft.buildUpdates();
-    if (Object.keys(updates).length === 0) return;
-
-    setIsSavingRemote(true);
-    setRemoteSaveError(null);
-
-    try {
-      await setPreferencesMutation.mutateAsync(updates);
-      remoteDraft.markSaved();
-    } catch (err) {
-      setRemoteSaveError(err);
-    } finally {
-      setIsSavingRemote(false);
-    }
-  }, [remoteDraft, setPreferencesMutation]);
-
-  const handleDiscardAllRemote = useCallback(() => {
-    remoteDraft.discard();
-    setRemoteSaveError(null);
-  }, [remoteDraft]);
-
-  const controller = useSettingsScreenController({
-    serverState: { isConnected, serverId, serverName, serverUrl },
-    servers,
-    updatePreference: handlePreferenceStage,
-    removeServer,
-    updateServer,
-    switchServer,
-    disconnect,
-    config,
-    onNavigateToLogin: () => navigate('/servers', { replace: true }),
-    onNavigateToHome: () => navigate('/', { replace: true }),
-    toggleSpeedLimitsMode,
-  });
-
-  const mobileSectionSummaries = useMemo(
-    () => ({
-      speed: controller.sectionSummaries.speed,
-      connection: controller.sectionSummaries.connection,
-      downloads: controller.sectionSummaries.downloads,
-      bittorrent: controller.sectionSummaries.bittorrent,
-      webui: controller.sectionSummaries.webui,
-      advanced: controller.sectionSummaries.advanced,
-    }),
-    [controller.sectionSummaries]
-  );
+  const { themeSummary, sectionSummaries } = useSettingsScreenController(config);
 
   if (!isHydrated) {
     return (
@@ -132,21 +65,14 @@ export function SettingsScreen() {
     <MobileSettingsScreenBody
         connection={{ isConnected, serverName, serverUrl }}
         servers={servers}
-        serverId={serverId}
         preferences={preferences ?? null}
         effectivePreferences={remoteDraft.effectivePreferences as Record<string, unknown> | null}
         isLoading={isLoading}
         error={error ? formatError(error, 'settings-load') : null}
         onRetry={refetch}
-        themeSummary={controller.themeSummary}
-        sectionSummaries={mobileSectionSummaries}
-        themeConfig={{
-          mode: config.mode,
-          systemPalette: config.systemPalette,
-          manualPalette: config.manualPalette,
-          manualVariant: config.manualVariant,
-          accent: config.accent,
-        }}
+        themeSummary={themeSummary}
+        sectionSummaries={sectionSummaries}
+        themeConfig={config}
         onThemeModeChange={setMode}
         onSystemPaletteChange={setSystemPalette}
         onManualPaletteChange={setManualPalette}
@@ -161,19 +87,16 @@ export function SettingsScreen() {
           onChange: (value) => void localTorrentFilePreference.setDeleteAddedTorrentFiles(value),
           onRetry: () => void localTorrentFilePreference.reload(),
         }}
-        stagedValues={remoteDraft.stagedValues}
         baselineValues={remoteDraft.baselineValues}
         dirtyKeys={remoteDraft.dirtyKeys}
         isRemoteDirty={remoteDraft.isDirty}
-        isSavingRemote={isSavingRemote}
-        remoteSaveError={remoteSaveError === null ? null : formatError(remoteSaveError, 'settings-save')}
-        onRemoteFieldChange={handleRemoteStagedChange}
-        onSaveRemote={() => void handleSaveAllRemote()}
-        onDiscardRemote={handleDiscardAllRemote}
-        onOpenServerSwitcher={openServerPicker}
+        isSavingRemote={remoteDraft.isSaving}
+        remoteSaveError={remoteDraft.saveError === null ? null : t('remoteStatus.saveFailed')}
+        onRemoteFieldChange={remoteDraft.setFieldValue}
+        onSaveRemote={() => void remoteDraft.save()}
+        onDiscardRemote={remoteDraft.discard}
+        onOpenServerSwitcher={() => navigate('/manage-servers')}
         onOpenStatistics={() => navigate('/statistics')}
-        confirmDialog={controller.confirmDialog}
-        onCloseConfirmDialog={controller.closeConfirmDialog}
       />
   );
 }

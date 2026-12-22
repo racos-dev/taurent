@@ -32,11 +32,6 @@ export const romanianSettings = {
     },
     screen: {
       app: 'Aplicație',
-      removeServerTitle: 'Elimini {{name}}?',
-      removeServerMessage: 'Aceasta șterge serverul salvat și datele sesiunii lui stocate pe acest dispozitiv.',
-      removeServerAction: 'Elimină serverul', speedLimit: 'Limită de viteză',
-      downloadLimit: 'Limită de descărcare', uploadLimit: 'Limită de încărcare',
-      unlimitedSpeedHint: 'Folosește 0 pentru viteză nelimitată.',
       speedSummary: 'Limite de viteză pentru descărcare și încărcare',
       connectionSummary: 'Port de ascultare și preferințe de rețea',
       downloadsSummary: 'Cale de salvare, porniri întrerupte și reguli pentru dosare',

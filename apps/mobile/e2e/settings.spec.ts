@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {
   clearRecordedCalls,
+  failNextMutation,
   gotoMobile,
   readLatestRecordedCall,
+  readPendingMutationFailure,
   readPreferences,
 } from './helpers/mobile';
 
@@ -288,6 +290,19 @@ test.describe('mobile settings screen in shell', () => {
     expect((await readPreferences(page))?.dht).toBe(true);
     expect(await readLatestRecordedCall(page, 'application.setPreferences')).toBeNull();
 
+    await failNextMutation(page, 'application.setPreferences', 'Save failed');
+    await page.getByRole('button', { name: 'Save All' }).click();
+    // Fail the automatic retry too.
+    await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
+    await failNextMutation(page, 'application.setPreferences', 'Save failed');
+    await expect(page.getByText('Remote save failed')).toBeVisible();
+    await expect(dhtToggle).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(dhtToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(/Unsaved/)).toBeHidden();
+
+    await dhtToggle.click();
+    await expect(page.getByText('Remote save failed')).toBeHidden();
     await page.getByRole('button', { name: 'Save All' }).click();
 
     await expect
