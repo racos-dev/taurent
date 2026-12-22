@@ -215,8 +215,7 @@ export function useSessionController({
   // Updated synchronously when retry() is called so callbacks see current value.
   const attemptCountRef = useRef(0);
 
-  // Ref to track connected state in visibilitychange/interval callbacks (avoids stale closures)
-  const isConnectedRef = useRef(false);
+  const latestSessionRef = useRef<SessionChangedEvent | null>(null);
 
   // -------------------------------------------------------------------------
   // Cleanup helpers
@@ -261,7 +260,12 @@ export function useSessionController({
   // -------------------------------------------------------------------------
 
   const reconcile = useCallback(
-    ({ status, server_id, session_generation, last_error }: SessionChangedEvent) => {
+    (event: SessionChangedEvent) => {
+      const { status, server_id, session_generation, last_error } = event;
+      // A session event can arrive while a snapshot is in flight.
+      if (session_generation < (latestSessionRef.current?.session_generation ?? -1)) return false;
+      latestSessionRef.current = event;
+
       // A retry can emit connecting and error with new generations for the same server.
       if (status === 'connected' || status === 'disconnected' || server_id !== retryServerIdRef.current) {
         cancelRetry();
@@ -270,7 +274,7 @@ export function useSessionController({
       setSessionGeneration(session_generation);
       setServerId(server_id);
       reconcileSessionState(status, last_error, setIsConnected, setIsConnecting, setError);
-      isConnectedRef.current = status === 'connected';
+      return true;
     },
     [cancelRetry]
   );
@@ -296,14 +300,6 @@ export function useSessionController({
         }
         isListenersActiveRef.current = true;
 
-        // Track any session-changed event that fires while the snapshot is in-flight.
-        // After the snapshot resolves, we compare session_generation values and apply
-        // whichever is newer, so a race-time server switch is never lost.
-        // Boxed as an object so TypeScript doesn't narrow it to `never` after awaits
-        // (CFA doesn't track that callbacks can mutate outer let-variables across await
-        // boundaries, but it does preserve object property mutations correctly).
-        const latestDuringInit: { event: SessionChangedEvent | null } = { event: null };
-
         // Register listeners sequentially so we can clean up on partial failure.
         let sessionUnlisten: UnlistenFn | null = null;
         let resourceUnlisten: UnlistenFn | null = null;
@@ -314,11 +310,10 @@ export function useSessionController({
             (event: SessionChangedEvent) => {
               if (!isMounted) return;
 
-              const wasConnected = isConnectedRef.current;
+              const wasConnected = latestSessionRef.current?.status === 'connected';
               const isManualConnectFailure = pendingConnectRejectRef.current !== null;
 
-              latestDuringInit.event = event;
-              reconcile(event);
+              if (!reconcile(event)) return;
 
               // Report unexpected connected-session drops into the notification lane.
               // Suppress foreground/manual connect failures because login/add-server
@@ -399,46 +394,22 @@ export function useSessionController({
 
         if (!isMounted) return;
 
-        // Step 3: Apply snapshot state, but only if no newer event arrived during the
-        // listener-registration + snapshot-fetch window. session_generation is
-        // monotonically increasing, so a higher value in latestDuringInit means the
-        // event handler has already applied fresher state and the snapshot is stale.
-        // Use optional chaining (-1 sentinel when no event arrived) so the comparison
-        // is a simple integer check that TypeScript handles without narrowing issues.
-        const latestGen = latestDuringInit.event?.session_generation ?? -1;
-        if (snapshot.session_generation >= latestGen) {
-          reconcile(snapshot);
-
-          // A restored session (e.g. tray resume) has no session-changed event.
-          if (snapshot.status === 'connected' && snapshot.server_id) {
-            invalidator.invalidateOnConnect(snapshot.server_id, snapshot.session_generation);
-          }
+        // A restored session (e.g. tray resume) has no session-changed event.
+        if (reconcile(snapshot) && snapshot.status === 'connected' && snapshot.server_id) {
+          invalidator.invalidateOnConnect(snapshot.server_id, snapshot.session_generation);
         }
-        // If latestDuringInit has a higher session_generation the event handler already
-        // applied the correct state — skip the stale snapshot.
 
-        if (!isMounted) return;
-
-        // Step 4: Mark hydrated AFTER listeners are registered and snapshot applied.
-        // This ensures connect() cannot be called before event handlers exist.
+        // Mark hydrated only after listeners are registered and the snapshot is reconciled.
         isInitCompleteRef.current = true;
-
-        // Determine effective restored connected state after reconciliation
-        // (accounts for latestDuringInit race handling — use whichever is newer).
-        const effectiveStatus: SessionStatus | null =
-          (latestDuringInit.event?.session_generation ?? -1) > snapshot.session_generation
-            ? latestDuringInit.event?.status ?? null
-            : snapshot.status;
-
         setIsHydrated(true);
         mark('session.snapshot.resolved');
 
         // Fire-and-forget post-hydration health check for restored connected sessions.
         // Does not block hydration; only runs once during init/restore.
-        if (effectiveStatus === 'connected') {
-        bridge.sessionHealthCheck?.().catch((err) => {
-          reportOperationFailure({ operation: 'session-health-check:init', error: err });
-        });
+        if (latestSessionRef.current?.status === 'connected') {
+          bridge.sessionHealthCheck?.().catch((err) => {
+            reportOperationFailure({ operation: 'session-health-check:init', error: err });
+          });
         }
       } catch (err) {
         if (!isMounted) return;
@@ -487,7 +458,7 @@ export function useSessionController({
       if (document.visibilityState !== 'visible') return;
       if (!isMountedRef.current || !isInitCompleteRef.current) return;
 
-      if (isConnectedRef.current) {
+      if (latestSessionRef.current?.status === 'connected') {
         // Connected but may have stale auth — probe silently
         bridge.sessionHealthCheck?.().catch((err) => {
           reportOperationFailure({ operation: 'session-health-check:visibility', error: err });
@@ -595,11 +566,29 @@ export function useSessionController({
     // Issue 3 fix: reject any pending connect promise on disconnect
     clearPendingConnect(new Error('Disconnected'));
 
+    const previousSession = latestSessionRef.current;
     try {
       await bridge.sessionDisconnect();
-    } catch (err) {
-      // Log but don't throw — disconnect should always succeed
-      console.error('[SessionController] Disconnect failed:', err);
+    } catch (error) {
+      // The command may have completed even if its response was lost.
+      let snapshot: SessionSnapshot | undefined;
+      try {
+        snapshot = await bridge.getSessionSnapshot();
+      } catch (snapshotError) {
+        console.error('[SessionController] Disconnect snapshot failed:', snapshotError);
+      }
+
+      if (_inflightConnect) throw error;
+      if (snapshot) {
+        reconcile(snapshot);
+      } else if (latestSessionRef.current === previousSession) {
+        setIsConnecting(false);
+      }
+
+      if (latestSessionRef.current === previousSession || latestSessionRef.current?.status !== 'disconnected') {
+        reportOperationFailure({ operation: 'session-disconnect:', error });
+        throw error;
+      }
     }
 
     setIsConnected(false);
@@ -607,7 +596,7 @@ export function useSessionController({
     setServerId(null);
     setError(null);
     retryServerIdRef.current = null;
-  }, [bridge, cancelRetry, clearPendingConnect]);
+  }, [bridge, cancelRetry, clearPendingConnect, reconcile]);
 
   // -------------------------------------------------------------------------
   // retry

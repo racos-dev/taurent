@@ -12,6 +12,7 @@ import { cleanup, renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { buildMockSnapshot, DEFAULT_SERVER } from '@taurent/bridge/testing/mockSession';
 import type { SessionStatus } from '@taurent/bridge/types';
 import { reportOperationFailure } from '../../hooks/operationFailureReporter';
 import type { SessionBridge, SessionEventListener, QueryInvalidator } from '../sessionController';
@@ -275,7 +276,7 @@ describe('sessionController — command rejection', () => {
   });
 });
 
-describe('sessionController — cancellable retries', () => {
+describe('sessionController — disconnect and cancellable retries', () => {
   async function setup(maxAttempts = 3) {
     const listeners = createFakeListeners();
     const options = {
@@ -294,7 +295,7 @@ describe('sessionController — cancellable retries', () => {
       onSession({ status, server_id, session_generation: result.current.sessionGeneration + 1, last_error: null });
     });
     emit('error');
-    return { result, unmount, emit, performRetry: options.retryConfig.performRetry };
+    return { result, unmount, emit, bridge: options.bridge, performRetry: options.retryConfig.performRetry };
   }
 
   async function advance(ms: number) {
@@ -302,6 +303,104 @@ describe('sessionController — cancellable retries', () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
   }
+
+  const error = new Error('Disconnect failed');
+
+  it('keeps the connected snapshot and retry target and reports the rejection once', async () => {
+    const { result, bridge, emit, performRetry } = await setup();
+    emit('connected');
+    vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
+    vi.mocked(bridge.getSessionSnapshot).mockResolvedValue({
+      ...buildMockSnapshot('connected', { ...DEFAULT_SERVER, id: 'a' }), session_generation: 3,
+    });
+
+    await act(async () => { await expect(result.current.disconnect()).rejects.toBe(error); });
+
+    expect(result.current).toMatchObject({ isConnected: true, serverId: 'a', sessionGeneration: 3 });
+    expect(reportOperationFailure).toHaveBeenCalledExactlyOnceWith({ operation: 'session-disconnect:', error });
+    await act(result.current.retry);
+    await advance(100);
+    expect(performRetry).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  it('finishes cleanup when the snapshot confirms a disconnect despite rejection', async () => {
+    const { result, bridge } = await setup();
+    vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
+    vi.mocked(bridge.getSessionSnapshot).mockResolvedValue({
+      ...buildMockSnapshot('disconnected', null), session_generation: 2,
+    });
+
+    await act(result.current.disconnect);
+
+    expect(result.current).toMatchObject({ isConnected: false, serverId: null, sessionGeneration: 2 });
+    await expect(result.current.retry()).rejects.toThrow('No server to retry');
+    expect(reportOperationFailure).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending connect but keeps its target if the snapshot also fails', async () => {
+    const { result, bridge, performRetry } = await setup();
+    vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
+    vi.mocked(bridge.getSessionSnapshot).mockRejectedValue(new Error('Snapshot failed'));
+
+    await act(async () => {
+      const connecting = result.current.connect('a');
+      const disconnecting = result.current.disconnect();
+      await expect(connecting).rejects.toThrow('Disconnected');
+      await expect(disconnecting).rejects.toBe(error);
+    });
+
+    expect(result.current).toMatchObject({ isConnecting: false, serverId: 'a', sessionGeneration: 1 });
+    expect(reportOperationFailure).toHaveBeenCalledExactlyOnceWith({ operation: 'session-disconnect:', error });
+    await act(result.current.retry);
+    await advance(100);
+    expect(performRetry).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  it('trusts a disconnected event when the command and snapshot both fail', async () => {
+    const { result, bridge, emit } = await setup();
+    emit('connected');
+    vi.mocked(bridge.sessionDisconnect).mockImplementation(async () => {
+      emit('disconnected');
+      throw error;
+    });
+    vi.mocked(bridge.getSessionSnapshot).mockRejectedValue(new Error('Snapshot failed'));
+
+    await act(result.current.disconnect);
+
+    expect(result.current).toMatchObject({ isConnected: false, serverId: null });
+    expect(reportOperationFailure).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale disconnected snapshot after a newer server event', async () => {
+    const { result, bridge, emit, performRetry } = await setup();
+    vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
+    vi.mocked(bridge.getSessionSnapshot).mockImplementation(async () => {
+      emit('connected', 'b');
+      return buildMockSnapshot('disconnected', null);
+    });
+
+    await act(async () => { await expect(result.current.disconnect()).rejects.toBe(error); });
+
+    expect(result.current).toMatchObject({ isConnected: true, serverId: 'b', sessionGeneration: 2 });
+    await act(result.current.retry);
+    await advance(100);
+    expect(performRetry).toHaveBeenCalledExactlyOnceWith('b');
+  });
+
+  it('leaves a replacement connect alone before its first event', async () => {
+    const { result, bridge, emit } = await setup();
+    vi.mocked(bridge.sessionDisconnect).mockRejectedValue(error);
+    vi.mocked(bridge.getSessionSnapshot).mockResolvedValue(buildMockSnapshot('disconnected', null));
+    let connecting!: Promise<void>;
+    await act(async () => {
+      const disconnecting = result.current.disconnect();
+      connecting = result.current.connect('b');
+      await expect(disconnecting).rejects.toBe(error);
+    });
+    expect(result.current.isConnecting).toBe(true);
+    emit('connected', 'b');
+    await connecting;
+  });
 
   it('cancels exponential backoff on disconnect and starts a fresh retry only once', async () => {
     const { result, emit, performRetry } = await setup();

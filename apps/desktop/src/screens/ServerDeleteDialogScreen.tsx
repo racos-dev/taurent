@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { emit } from '@tauri-apps/api/event';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
@@ -18,6 +18,8 @@ export function ServerDeleteDialogScreen() {
   const serverName = searchParams.get('serverName') ?? '';
   const { servers, removeServer } = useServerManager();
   const { serverId: activeServerId, disconnect } = useQBClient();
+  // A failed disconnect leaves the dialog open; retrying must not remove the server twice.
+  const removedServerId = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,25 +38,23 @@ export function ServerDeleteDialogScreen() {
     setError(null);
 
     try {
-      const wasActive = serverId === activeServerId;
-      const remainingServers = servers.filter((server) => server.id !== serverId);
-
-      await removeServer(serverId);
-
-      if (wasActive) {
+      if (removedServerId.current !== serverId) {
+        await removeServer(serverId);
+        removedServerId.current = serverId;
+      }
+      await emit('server-list-changed', {});
+      if (serverId === activeServerId) {
         await disconnect();
       }
 
-      await emit('server-list-changed', {});
-
-      if (remainingServers.length === 0) {
+      if (!servers.some((server) => server.id !== serverId)) {
         const settingsWindow = await Window.getByLabel('settings');
         await settingsWindow?.hide();
       }
 
       await dismissDialogWindow();
     } catch (err) {
-      setError(formatError(err, 'settings-save'));
+      setError(formatError(err, removedServerId.current === serverId ? 'connection' : 'settings-save'));
       setIsSubmitting(false);
     }
   }
