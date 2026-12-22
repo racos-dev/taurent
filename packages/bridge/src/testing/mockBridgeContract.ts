@@ -134,6 +134,7 @@ export function describeMockBridgeContract(bridge: ContractBridge): void {
         supports_rss_clone: true,
         supports_rss_matching: true,
         supports_rss_refresh: true,
+        supports_rss_rule_import_export: true,
         supports_rss_rules: true,
         supports_share_limit_action: true,
         supports_share_limits_mode: true,

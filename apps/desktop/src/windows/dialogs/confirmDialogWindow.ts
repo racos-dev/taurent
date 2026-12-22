@@ -16,6 +16,14 @@ export const CONFIRM_DIALOG_WINDOW_CONFIG = {
 export async function openConfirmDialogWindow(payload: {
   name: string;
   type: 'category' | 'tag';
+} | {
+  type: 'rss-import';
+  name: string;
+  serverId: string;
+  sessionGeneration: string;
 }): Promise<void> {
-  await openDialogHostWindow('confirm', CONFIRM_DIALOG_WINDOW_CONFIG, payload);
+  const config = payload.type === 'rss-import'
+    ? { ...CONFIRM_DIALOG_WINDOW_CONFIG, height: 260 }
+    : CONFIRM_DIALOG_WINDOW_CONFIG;
+  await openDialogHostWindow('confirm', config, payload);
 }

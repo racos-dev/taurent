@@ -957,6 +957,16 @@ function createMockBridge(): DesktopBridge {
       },
       getRssItems() { return Promise.resolve({ items: [] as never[], session_generation: GEN, server_id: null }); },
       ...createMockRssRules(session),
+      async transferRssRules(action: string, serverId: string, sessionGeneration: number) {
+        recordCall('qBClient.transferRssRules', [action, serverId, sessionGeneration]);
+        const error = maybeFail('qBClient.transferRssRules');
+        if (error) throw error;
+        if (new URLSearchParams(location.search).has('mockCancelRssFile')) return null;
+        if (action === 'import') {
+          emitResourceInvalidated({ resource: 'rss', server_id: serverId, session_generation: sessionGeneration });
+        }
+        return OK();
+      },
       addRssFeed() { return Promise.resolve(OK()); },
       setRssFeedUrl() { return Promise.resolve(OK()); },
       removeRssItem() { return Promise.resolve(OK()); },

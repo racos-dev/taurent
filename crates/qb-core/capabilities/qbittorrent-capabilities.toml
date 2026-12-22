@@ -139,6 +139,7 @@ adds = [
 [versions."2.16.2"]
 app_version = "v5.3.0"
 adds = [
+  { name = "supports_rss_rule_import_export", description = "RSS rule JSON import and export (rss/importRules, rss/exportRules)" },
   { name = "supports_session_pause", description = "Pause/resume the whole session (transfer/pauseSession, transfer/resumeSession, session_state)" },
 ]
 

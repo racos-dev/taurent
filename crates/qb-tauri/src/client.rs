@@ -30,7 +30,7 @@ fn log_request_failure(
 }
 
 // RSS commands return BackendError's quoted HTTP reason for renderer conflict handling.
-fn rss_failure(
+pub(crate) fn rss_failure(
     request: &SessionRequestContext,
     method: &str,
     route: &'static str,

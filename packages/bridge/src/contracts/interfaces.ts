@@ -310,7 +310,10 @@ export interface DesktopBridge extends SessionLifecycleBridge {
   categories: CategoriesBridge;
   tags: TagsBridge;
   application: ApplicationBridge;
-  qBClient: QBClientBridge;
+  qBClient: QBClientBridge & {
+    /** The native picker returns null on cancellation. */
+    transferRssRules(action: 'import' | 'export', serverId: string, sessionGeneration: number): Promise<OperationResponse | null>;
+  };
   servers: ServerBridge;
   getPathMappings(serverId: string): Promise<PathMapping[]>;
   setPathMappings(serverId: string, mappings: PathMapping[]): Promise<void>;
