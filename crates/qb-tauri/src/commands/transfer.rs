@@ -105,6 +105,36 @@ pub async fn toggle_speed_limits_mode(
     })
 }
 
+/// Pause or resume the whole session. Individual torrent states are untouched.
+#[tauri::command]
+pub async fn set_session_paused<R: tauri::Runtime>(
+    state: State<'_, SessionStateHandle>,
+    app: tauri::AppHandle<R>,
+    paused: bool,
+) -> Result<OperationResponse, String> {
+    let request = capture_request_context(&state)?;
+    if !request.capabilities.supports_session_pause {
+        return Err("This server does not support pausing the session".into());
+    }
+    let gen = request.session_generation;
+    let server_id = request.server_id.clone();
+
+    let path = if paused {
+        "/api/v2/transfer/pauseSession"
+    } else {
+        "/api/v2/transfer/resumeSession"
+    };
+    qb_post(&request, path, &[]).await?;
+
+    emit_resource_invalidated(&app, gen, server_id.clone(), "transfer".to_string());
+
+    Ok(OperationResponse {
+        session_generation: gen,
+        server_id,
+        success: true,
+    })
+}
+
 #[tauri::command]
 pub async fn get_download_limit(
     state: State<'_, SessionStateHandle>,

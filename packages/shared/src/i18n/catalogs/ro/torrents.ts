@@ -72,6 +72,8 @@ export const romanianTorrents = {
       alternativeLimitsEnabled: 'Limitele alternative de viteză au fost activate',
       alternativeLimitsDisabled: 'Limitele alternative de viteză au fost dezactivate',
       longPressToEditLimits: 'Ține apăsat pentru a edita limitele', speedLimitsUpdated: 'Limitele de viteză au fost actualizate',
+      pauseSession: 'Întrerupe sesiunea', resumeSession: 'Reia sesiunea',
+      pauseSessionFailed: 'Sesiunea nu a putut fi întreruptă', resumeSessionFailed: 'Sesiunea nu a putut fi reluată',
     },
     contextMenu: {
       start: 'Pornește', pause: 'Întrerupe', forceStart: 'Pornire forțată', remove: 'Elimină',

@@ -2,7 +2,9 @@ import { useQBClient, useMaindataSelector } from '../../connection';
 import { useUIStore } from '@taurent/shared/stores';
 import { useTorrentWorkspaceSummaryController } from '@taurent/web-core/screens';
 import { useToggleSpeedLimitsMode } from '../../hooks';
-import { cn, TorrentConnectionStatus } from '@taurent/shared';
+import { cn, Icon, TorrentConnectionStatus } from '@taurent/shared';
+import { useSetSessionPaused } from '@taurent/web-core/hooks';
+import { BridgeAdapter } from '@taurent/bridge/adapters/desktop';
 import { openTransferLimitDialogWindow } from '../../windows/dialogs/transferLimitDialogWindow';
 import { Gauge } from '@taurent/shared';
 import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
@@ -12,7 +14,9 @@ export function StatusBar() {
   const { t } = useTaurentTranslation('torrents');
   const format = useLocalizedFormatters();
   const formatError = useLocalizedErrorFormatter();
-  const { isConnecting, isConnected } = useQBClient();
+  const client = useQBClient();
+  const { isConnecting, isConnected, capabilities } = client;
+  const session = useSetSessionPaused(BridgeAdapter.transfer, client);
   const ss = useMaindataSelector((s) => s.server_state);
   const { filteredCount, totalCount, isFiltered } = useTorrentWorkspaceSummaryController();
   const { toggleSpeedLimitsMode, isPending: isToggling } = useToggleSpeedLimitsMode();
@@ -37,6 +41,7 @@ export function StatusBar() {
   const ulLimit = ss?.up_rate_limit ?? 0;
   const useAltSpeeds = ss?.use_alt_speed_limits ?? false;
   const freeSpace = ss?.free_space_on_disk;
+  const sessionPaused = isConnected && capabilities.supportsSessionPause ? ss?.session_state : undefined;
 
   return (
     <div className="bg-surface border-t border-border px-3 py-0 flex flex-nowrap items-center gap-2 overflow-hidden text-xs text-text-secondary h-6 select-none">
@@ -67,6 +72,31 @@ export function StatusBar() {
       <span className="shrink-0 whitespace-nowrap">
         {isConnected && freeSpace !== undefined ? t('statusBar.freeSpace', { value: format.formatBytes(freeSpace) }) : ''}
       </span>
+
+      {sessionPaused !== undefined && (
+        <>
+          <span className="shrink-0 text-text-muted">|</span>
+          <button
+            type="button"
+            title={t(sessionPaused ? 'workspace.resumeSession' : 'workspace.pauseSession')}
+            aria-label={t(sessionPaused ? 'workspace.resumeSession' : 'workspace.pauseSession')}
+            disabled={session.isPending}
+            onClick={() => {
+              session.setSessionPaused(!sessionPaused).catch((err) => {
+                toast.error(t(sessionPaused ? 'workspace.resumeSessionFailed' : 'workspace.pauseSessionFailed'), {
+                  description: formatError(err),
+                });
+              });
+            }}
+            className={cn(
+              'flex items-center justify-center w-5 shrink-0 rounded-sm cursor-pointer transition-colors disabled:cursor-default disabled:opacity-50',
+              sessionPaused ? 'text-warning hover:text-warning/80' : 'text-text-muted hover:text-text-secondary',
+            )}
+          >
+            <Icon name={sessionPaused ? 'play' : 'pause'} iconSize="sm" />
+          </button>
+        </>
+      )}
 
       {/* Alt speed toggle — always present when connected, fixed width */}
       <span className="shrink-0 text-text-muted">|</span>

@@ -53,6 +53,7 @@ const EXPECTED_CAPABILITY_NAMES = [
   'supports_share_limit_action',
   'supports_share_limits_mode',
   'supports_search',
+  'supports_session_pause',
   'supports_speed_limits_api',
   'supports_tags',
   'supports_torrent_comments',

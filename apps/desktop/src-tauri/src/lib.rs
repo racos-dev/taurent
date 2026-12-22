@@ -688,6 +688,7 @@ pub fn run() {
             transfer::get_transfer_info,
             transfer::get_speed_limits_mode,
             transfer::toggle_speed_limits_mode,
+            transfer::set_session_paused,
             transfer::get_download_limit,
             transfer::set_download_limit,
             transfer::get_upload_limit,

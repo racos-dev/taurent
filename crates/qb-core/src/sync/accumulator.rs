@@ -782,6 +782,7 @@ fn server_state_is_noop(current: &MaindataServerState, delta: &MaindataServerSta
         && opt_eq(&current.use_alt_speed_limits, &delta.use_alt_speed_limits)
         && opt_eq(&current.refresh_interval, &delta.refresh_interval)
         && opt_eq(&current.free_space_on_disk, &delta.free_space_on_disk)
+        && opt_eq(&current.session_state, &delta.session_state)
         && opt_eq(&current.alltime_dl, &delta.alltime_dl)
         && opt_eq(&current.alltime_ul, &delta.alltime_ul)
         && opt_eq(&current.average_time_queue, &delta.average_time_queue)
@@ -849,6 +850,7 @@ fn merge_server_states(
     if let Some(ref v) = delta.free_space_on_disk {
         result.free_space_on_disk = Some(*v);
     }
+    result.session_state = delta.session_state.or(current.session_state);
     if let Some(ref v) = delta.alltime_dl {
         result.alltime_dl = Some(*v);
     }
@@ -899,6 +901,25 @@ fn merge_server_states(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_state_follows_snapshot_and_deltas() {
+        let mut acc = MaindataAccumulator::new();
+        let mut apply = |payload: serde_json::Value| {
+            acc.apply(&payload)
+                .map(|_| acc.snapshot().server_state.and_then(|s| s.session_state))
+        };
+        let state = |rid: u64, fields: serde_json::Value| serde_json::json!({ "rid": rid, "server_state": fields });
+
+        let unknown = state(1, serde_json::json!({ "dl_info_speed": 1 }));
+        assert_eq!(apply(unknown).unwrap(), None);
+        let paused = state(2, serde_json::json!({ "session_state": true }));
+        assert_eq!(apply(paused).unwrap(), Some(true));
+        let unrelated = state(3, serde_json::json!({ "dl_info_speed": 2 }));
+        assert_eq!(apply(unrelated).unwrap(), Some(true));
+        let resumed = state(4, serde_json::json!({ "session_state": false }));
+        assert_eq!(apply(resumed).unwrap(), Some(false));
+    }
 
     #[test]
     fn test_full_update_replaces_everything() {

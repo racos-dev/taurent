@@ -15,6 +15,7 @@ export * from './useTransfer';
 export * from './useSettings';
 export * from './useDeleteAddedTorrentFilesPreference';
 export * from './useFreeSpaceAtPath';
+export * from './useSetSessionPaused';
 
 export { createCategoriesHooks } from './useCategories';
 export type { CategoriesAdapters, CreateCategoriesHooksOptions } from './useCategories';

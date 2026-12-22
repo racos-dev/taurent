@@ -614,6 +614,9 @@ export const HomeScreenBody = React.memo<HomeScreenProps>(({
   onLongPressAltSpeedButton,
   altSpeedActive,
   isTogglingAltSpeed,
+  sessionPaused,
+  onToggleSessionPaused,
+  isTogglingSessionPaused,
 }) => {
   const { t } = useTaurentTranslation('torrents');
   const { t: tCommon } = useTaurentTranslation('common');
@@ -775,6 +778,16 @@ export const HomeScreenBody = React.memo<HomeScreenProps>(({
                 {!isMobile && (
                   <IconButton title={t('workspace.settings')} onClick={onOpenSettings}>
                     <Icon name="settings" iconSize="md" />
+                  </IconButton>
+                )}
+                {isMobile && sessionPaused !== undefined && (
+                  <IconButton
+                    title={t(sessionPaused ? 'workspace.resumeSession' : 'workspace.pauseSession')}
+                    onClick={onToggleSessionPaused}
+                    disabled={isTogglingSessionPaused}
+                    className={sessionPaused ? 'text-warning' : ''}
+                  >
+                    <Icon name={sessionPaused ? 'play' : 'pause'} iconSize="md" />
                   </IconButton>
                 )}
                 {isMobile && onToggleAltSpeedLimits && (

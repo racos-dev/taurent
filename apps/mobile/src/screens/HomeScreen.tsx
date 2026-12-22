@@ -6,7 +6,8 @@ import { useSelection } from '../hooks/useSelection';
 import { useSortPreference } from '../hooks/useSortPreference';
 import { useTorrentActions } from '../hooks/useTorrentActions';
 import { useTorrents, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks';
-import { speedLimitPreferences } from '@taurent/web-core/hooks';
+import { speedLimitPreferences, useSetSessionPaused } from '@taurent/web-core/hooks';
+import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
 import { useHomeScreenController, useMobileHomeController, type SortOption } from '@taurent/web-core/screens';
 import {
   buildPrimaryBatchActions,
@@ -37,7 +38,7 @@ export function HomeScreen() {
   ], [torrentT]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { isConnected, isConnecting, isHydrated, serverName, error, disconnect, retry } = useQBClient();
+  const { isConnected, isConnecting, isHydrated, serverName, error, disconnect, retry, capabilities } = useQBClient();
   const { servers } = useServerManager();
 
   // ── URL filter params ────────────────────────────────────────────────────────
@@ -120,6 +121,19 @@ export function HomeScreen() {
         toast.error(formatError(err, 'speed-limits'));
       });
   }, [formatError, toggleSpeedLimitsMode, torrentT, useAltSpeeds]);
+
+  // ── Session pause ──────────────────────────────────────────────────────────────
+  const session = useSetSessionPaused(BridgeAdapter.transfer, useQBClient());
+  const sessionState = useMaindataSelector((s) => s.server_state?.session_state);
+  const sessionPaused = capabilities.supportsSessionPause ? sessionState : undefined;
+
+  const handleToggleSessionPaused = () => {
+    session.setSessionPaused(!sessionPaused).catch((err) => {
+      toast.error(torrentT(sessionPaused ? 'workspace.resumeSessionFailed' : 'workspace.pauseSessionFailed'), {
+        description: formatError(err),
+      });
+    });
+  };
 
   // ── Categories / tags from sync state ─────────────────────────────────────────
   const categories = useMaindataSelector((s) => s.categories ?? null);
@@ -357,6 +371,9 @@ export function HomeScreen() {
       onLongPressAltSpeedButton={handleLongPressAltSpeed}
       altSpeedActive={useAltSpeeds}
       isTogglingAltSpeed={isTogglingAltSpeed}
+      sessionPaused={sessionPaused}
+      onToggleSessionPaused={handleToggleSessionPaused}
+      isTogglingSessionPaused={session.isPending}
     />
       {showSpeedLimitsModal && (
         <SpeedLimitsModal
