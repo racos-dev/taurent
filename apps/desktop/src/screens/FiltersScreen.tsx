@@ -13,7 +13,7 @@ import { useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Filter, Download, Upload, CheckCircle, Pause, Zap, Moon, AlertCircle } from '@taurent/shared';
 import { FiltersScreenBody } from '@taurent/web-ui';
-import { TORRENT_FILTER_OPTIONS, type TorrentFilterType } from '@taurent/shared';
+import { buildTorrentFiltersQuery, TORRENT_FILTER_OPTIONS, type TorrentFilterType } from '@taurent/shared';
 import { useFiltersScreenController } from '@taurent/web-core/screens';
 import {
   useFiltersFormState,
@@ -71,13 +71,7 @@ export function FiltersScreen() {
     tag: string | null;
     tracker: string | null;
   }) => {
-    const params = new URLSearchParams();
-    if (filters.category !== null) params.set('selectedCategory', filters.category);
-    if (filters.tag) params.set('selectedTag', filters.tag);
-    if (filters.filter && filters.filter !== 'all') params.set('selectedFilter', filters.filter);
-    if (filters.tracker) params.set('selectedTracker', filters.tracker);
-    const queryString = params.toString();
-    navigate(`/?${queryString}`);
+    navigate(`/?${buildTorrentFiltersQuery(filters)}`);
   };
 
   const handleClear = () => {

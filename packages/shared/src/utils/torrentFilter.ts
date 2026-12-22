@@ -193,3 +193,21 @@ export const matchesTorrentTracker = (torrent: Torrent, trackerFilter: string): 
 
   return (torrent.tracker ?? '').trim().toLowerCase() === trackerFilter.trim().toLowerCase();
 };
+
+/**
+ * Serialize a filter selection into the home route query string.
+ * An empty category means "uncategorized" and is kept; a null category is omitted.
+ */
+export const buildTorrentFiltersQuery = (filters: {
+  filter: string | null;
+  category: string | null;
+  tag: string | null;
+  tracker: string | null;
+}): string => {
+  const params = new URLSearchParams();
+  if (filters.category !== null) params.set('selectedCategory', filters.category);
+  if (filters.tag) params.set('selectedTag', filters.tag);
+  if (filters.filter && filters.filter !== 'all') params.set('selectedFilter', filters.filter);
+  if (filters.tracker) params.set('selectedTracker', filters.tracker);
+  return params.toString();
+};
