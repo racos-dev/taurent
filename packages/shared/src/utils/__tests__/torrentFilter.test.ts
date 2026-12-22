@@ -16,6 +16,7 @@ import {
   matchesTorrentFilter,
   matchesTorrentSearch,
   matchesTorrentTracker,
+  buildTorrentFiltersQuery,
   isTorrentFilterType,
   TORRENT_FILTER_OPTIONS,
   FILTER_STATUS_TO_FILTER_TYPE,
@@ -392,5 +393,29 @@ describe('TORRENT_FILTER_OPTIONS', () => {
     for (const opt of TORRENT_FILTER_OPTIONS) {
       expect(opt.labelKey).toMatch(/^filters\./);
     }
+  });
+});
+
+describe('buildTorrentFiltersQuery', () => {
+  const none = { filter: null, category: null, tag: null, tracker: null };
+
+  it('serializes combined filters with special characters', () => {
+    const tracker = 'https://t.example/announce?a=1&b=2#x';
+    const query = buildTorrentFiltersQuery({ filter: 'seeding', category: 'tv/4k & more', tag: 'a+b = c', tracker });
+    expect([...new URLSearchParams(query)]).toEqual([
+      ['selectedCategory', 'tv/4k & more'],
+      ['selectedTag', 'a+b = c'],
+      ['selectedFilter', 'seeding'],
+      ['selectedTracker', tracker],
+    ]);
+  });
+
+  it('keeps an empty category and omits an absent one', () => {
+    expect(buildTorrentFiltersQuery({ ...none, category: '' })).toBe('selectedCategory=');
+    expect(buildTorrentFiltersQuery(none)).toBe('');
+  });
+
+  it('omits all, empty tag and empty tracker after a reset', () => {
+    expect(buildTorrentFiltersQuery({ filter: 'all', category: null, tag: '', tracker: '' })).toBe('');
   });
 });

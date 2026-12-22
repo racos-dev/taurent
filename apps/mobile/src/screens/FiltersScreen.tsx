@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { isTorrentFilterType, TORRENT_FILTER_OPTIONS as BASE_TORRENT_FILTER_OPTIONS } from '@taurent/shared';
+import { buildTorrentFiltersQuery, isTorrentFilterType, TORRENT_FILTER_OPTIONS as BASE_TORRENT_FILTER_OPTIONS } from '@taurent/shared';
 import { Button, FiltersScreenBody, ScreenHeader } from '@taurent/web-ui';
 import type { FilterStatusListOption } from '@taurent/web-ui';
 import { useFiltersFormState } from '../hooks';
@@ -75,13 +75,7 @@ export function FiltersScreen() {
     tag: string | null;
     tracker: string | null;
   }) => {
-    const params = new URLSearchParams();
-    if (filters.category !== null) params.set('selectedCategory', filters.category);
-    if (filters.tag) params.set('selectedTag', filters.tag);
-    if (filters.filter && filters.filter !== 'all') params.set('selectedFilter', filters.filter);
-    if (filters.tracker) params.set('selectedTracker', filters.tracker);
-    const queryString = params.toString();
-    navigate(`/?${queryString}`);
+    navigate(`/?${buildTorrentFiltersQuery(filters)}`);
   };
 
   const handleClear = () => {
