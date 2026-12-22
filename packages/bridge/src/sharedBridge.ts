@@ -108,6 +108,9 @@ export function createCommonCommandHelpers(t: Transport) {
       async setName(hash: string, name: string): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_torrent_name', { hash, name });
       },
+      async setComment(hash: string, comment: string, sessionGeneration: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_comment', { hash, comment, sessionGeneration });
+      },
       async setLocation(hashes: string[], location: string): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_torrent_location', { hashes, location });
       },

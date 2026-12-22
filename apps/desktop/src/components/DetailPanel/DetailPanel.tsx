@@ -26,7 +26,7 @@ import { DesktopTorrentDetailsFilesSection } from '../TorrentDetail/DesktopTorre
 import { useTorrentDetailController, type DetailTab } from '@taurent/web-core/screens';
 import type { PeerRow } from '@taurent/web-core/hooks';
 import type { Tracker, WebSeed } from '@taurent/shared/types/qbittorrent';
-import { openTorrentTextDialogWindow } from '../../windows/dialogs/torrentTextDialogWindow';
+import { openTorrentCommentDialogWindow, openTorrentTextDialogWindow } from '../../windows/dialogs/torrentTextDialogWindow';
 import { openTorrentNumericDialogWindow } from '../../windows/dialogs/torrentNumericDialogWindow';
 import { openTorrentDeleteDialogWindow } from '../../windows/dialogs/torrentDeleteDialogWindow';
 
@@ -540,6 +540,11 @@ export function DetailPanel() {
               isLoading={propertiesLoading}
               error={propertiesError}
               onRetry={propertiesRefetch}
+              onEditComment={capabilities.supportsTorrentComments ? () => {
+                void openTorrentCommentDialogWindow(torrent.hash, sessionGeneration).catch((err) => {
+                  toast.error(formatError(err, 'torrent-action'));
+                });
+              } : undefined}
             />
           )}
           {shellTab === 'trackers' && (

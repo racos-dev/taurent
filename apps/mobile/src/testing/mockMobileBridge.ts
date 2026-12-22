@@ -663,10 +663,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         return Promise.resolve(OK());
       },
 
-      getProperties(hash: string) {
-        recordCall('torrents.getProperties', [hash]);
-        return Promise.resolve(MOCK_TORRENT_PROPERTIES);
-      },
+      ...session.torrentProperties(MOCK_TORRENT_PROPERTIES),
 
       getTrackers(hash: string) {
         recordCall('torrents.getTrackers', [hash]);

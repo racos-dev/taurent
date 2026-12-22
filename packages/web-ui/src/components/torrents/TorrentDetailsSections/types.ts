@@ -45,6 +45,7 @@ export interface TorrentDetailsOverviewSectionProps extends SectionStateProps {
   variant?: 'desktop' | 'mobile';
   torrent: Torrent;
   properties: TorrentProperties | null;
+  onEditComment?: () => void;
 }
 
 // Trackers section props

@@ -13,6 +13,14 @@ export const TORRENT_TEXT_DIALOG_WINDOW_CONFIG = {
   centerOverOpener: true,
 } as const;
 
+export function openTorrentCommentDialogWindow(hash: string, sessionGeneration: number) {
+  return openDialogHostWindow('torrent-text', { ...TORRENT_TEXT_DIALOG_WINDOW_CONFIG, height: 300 }, {
+    type: 'comment',
+    hash,
+    sessionGeneration: String(sessionGeneration),
+  });
+}
+
 type TorrentTextDialogType = 'rename' | 'setLocation';
 
 export async function openTorrentTextDialogWindow(payload: {

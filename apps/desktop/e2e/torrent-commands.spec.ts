@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   failNextMutation,
+  emitMockTauriEvent,
+  readMockWindowVisibility,
   getFirstVisibleTorrentRow,
   getTorrentRowLocator,
   getVisibleTorrentRow,
@@ -555,4 +557,56 @@ test('cancels a stalled Save As from the loading toast', async ({ page }) => {
   await cancel.click();
   await expect(cancel).toBeHidden();
   await expect(page.getByText('File saved.')).toHaveCount(0);
+});
+
+test('torrent comment uses the scoped text window, preserves rejected input and clears', async ({ page }) => {
+  await loadMainWindow(page);
+  const row = getFirstVisibleTorrentRow(page);
+  const hash = await readRequiredTorrentRowHash(row);
+  await row.click();
+  const edit = page.getByRole('button', { name: 'Edit comment' });
+  await edit.click();
+  const dialog = await waitForMockWebview(page, { dialog: 'torrent-text', type: 'comment' });
+  const params = Object.fromEntries(new URLSearchParams(dialog.url.split('?')[1]));
+  expect(params).toMatchObject({ hash, sessionGeneration: '1' });
+  expect(params).not.toHaveProperty('value');
+
+  await openDialogHost(page, 'torrent-text', params);
+  const input = page.getByRole('textbox', { name: 'Comment' });
+  const writes = async () => (await readRecordedCalls(page)).filter(call => call.name === 'torrents.setComment');
+  await expect(input).toHaveValue('taurent mock fixture');
+  await input.fill('discard');
+  await submitPrimary(page, 'Cancel');
+  await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+  expect(await writes()).toHaveLength(0);
+
+  await openDialogHost(page, 'torrent-text', params);
+  const comment = '  雪 & = + % #\n<b>text</b>  ';
+  await input.fill(comment);
+  await failNextMutation(page, 'torrents.setComment', 'Rejected');
+  await submitPrimary(page, 'Save');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(input).toHaveValue(comment);
+  expect(await readMockWindowVisibility(page)).toBe(true);
+  await submitPrimary(page, 'Save');
+  await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+  expect((await writes()).map(call => call.args)).toEqual([[hash, comment, 1], [hash, comment, 1]]);
+
+  const reads = async () => (await readRecordedCalls(page)).filter(call => call.name === 'torrents.getProperties').length;
+  const previousReads = await reads();
+  await emitMockTauriEvent(page, 'dialog-host:navigate', {
+    route: '/dialog-host-window',
+    payload: { ...params, openId: 'again' },
+  });
+  // The new instance's fresh read proves the previous editor is gone.
+  await expect.poll(reads).toBeGreaterThan(previousReads);
+  await expect(input).toHaveValue(comment);
+  await input.fill('');
+  await submitPrimary(page, 'Save');
+  await expect.poll(async () => (await writes()).at(-1)?.args).toEqual([hash, '', 1]);
+
+  await gotoDesktop(page, { scenario: 'small-100', path: '/?mockLegacyTorrentComments=1' });
+  await getFirstVisibleTorrentRow(page).click();
+  await expect(page.getByText('taurent mock fixture')).toBeVisible();
+  await expect(edit).toHaveCount(0);
 });

@@ -3,12 +3,12 @@ import { localizeTorrentDetailedState, RatioIcon, ICON_SIZES } from '@taurent/sh
 import { useLocalizedFormatters, useTaurentTranslation } from '@taurent/shared/i18n';
 import { Clock, Download, Upload, Users, Link, HardDrive, Layers, Shield } from '@taurent/shared';
 import type { TorrentDetailsOverviewSectionProps } from './types';
-import type { Torrent, TorrentProperties } from '@taurent/shared/types/qbittorrent';
+import { Button } from '../../primitives/Button';
 import { StateCard } from '../../shared/StateCard';
 import { RetryButton } from '../../shared/RetryButton';
 
 // Desktop overview section — flat key-value layout matching qBittorrent's General tab
-function DesktopOverview({ torrent, properties }: { torrent: Torrent; properties: TorrentProperties | null }) {
+function DesktopOverview({ torrent, properties, onEditComment }: TorrentDetailsOverviewSectionProps) {
   const { t } = useTaurentTranslation('torrents');
   const { t: tCommon } = useTaurentTranslation('common');
   const format = useLocalizedFormatters();
@@ -67,9 +67,39 @@ function DesktopOverview({ torrent, properties }: { torrent: Torrent; properties
         <KVRow label={t('details.overview.pieces')} value={properties ? `${format.formatCount(properties.pieces_have)} / ${format.formatCount(properties.pieces_num)}` : '-'} />
         <KVRow label={t('details.overview.infoHashV1')} value={infohashV1 || tCommon('values.notAvailable')} />
         <KVRow label={t('details.overview.infoHashV2')} value={infohashV2 || tCommon('values.notAvailable')} />
-        <KVRow label={t('details.overview.comment')} value={properties?.comment || tCommon('values.none')} />
+        <CommentRow properties={properties} onEditComment={onEditComment} />
         <KVRow label={t('details.overview.private')} value={format.formatBoolean(Boolean(properties?.isPrivate))} />
       </div>
+    </div>
+  );
+}
+
+function CommentRow({ variant, properties, onEditComment }: Pick<TorrentDetailsOverviewSectionProps, 'variant' | 'properties' | 'onEditComment'>) {
+  const { t } = useTaurentTranslation('torrents');
+  const { t: tCommon } = useTaurentTranslation('common');
+  const mobile = variant === 'mobile';
+  const edit = properties && onEditComment && (
+    <Button size="sm" variant="ghost" onClick={onEditComment} className={mobile ? undefined : 'ml-auto shrink-0'}>
+      {t('details.overview.editComment')}
+    </Button>
+  );
+  if (mobile && !properties?.comment && !edit) return null;
+  const value = (
+    <span className="min-w-0 whitespace-pre-wrap break-all text-text-primary">{properties?.comment || tCommon('values.none')}</span>
+  );
+  return mobile ? (
+    <div className="px-3 py-2 text-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-text-secondary">{t('details.overview.comment')}</span>
+        {edit}
+      </div>
+      {value}
+    </div>
+  ) : (
+    <div className="flex items-baseline py-1">
+      <span className="w-32 shrink-0 text-text-secondary">{t('details.overview.comment')}:</span>
+      {value}
+      {edit}
     </div>
   );
 }
@@ -83,7 +113,7 @@ function KVRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-function MobileOverview({ torrent, properties }: { torrent: Torrent; properties: TorrentProperties | null }) {
+function MobileOverview({ torrent, properties, onEditComment }: TorrentDetailsOverviewSectionProps) {
   const { t } = useTaurentTranslation('torrents');
   const { t: tCommon } = useTaurentTranslation('common');
   const format = useLocalizedFormatters();
@@ -126,7 +156,7 @@ function MobileOverview({ torrent, properties }: { torrent: Torrent; properties:
         <DetailRow label={t('details.overview.added')} value={format.formatDateTime(torrent.added_on || properties?.addition_date || 0)} />
         <DetailRow label={t('fields.completed')} value={format.formatDateTime(torrent.completion_on || properties?.completion_date || 0)} />
         <DetailRow label={t('details.overview.createdByShort')} value={properties?.created_by || tCommon('values.unknown')} />
-        {properties?.comment ? <DetailRow label={t('details.overview.comment')} value={properties.comment} /> : null}
+        <CommentRow variant="mobile" properties={properties} onEditComment={onEditComment} />
       </SectionCard>
     </div>
   );
@@ -197,7 +227,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export const TorrentDetailsOverviewSection = React.memo<TorrentDetailsOverviewSectionProps>(
-  ({ variant = 'desktop', torrent, properties, isLoading, error, onRetry }) => {
+  ({ variant = 'desktop', torrent, properties, onEditComment, isLoading, error, onRetry }) => {
     const { t } = useTaurentTranslation('torrents');
     if (variant === 'mobile') {
       if (isLoading && !properties) {
@@ -226,7 +256,7 @@ export const TorrentDetailsOverviewSection = React.memo<TorrentDetailsOverviewSe
         );
       }
 
-      return <MobileOverview torrent={torrent} properties={properties} />;
+      return <MobileOverview torrent={torrent} properties={properties} onEditComment={onEditComment} />;
     }
 
     // Desktop
@@ -239,7 +269,7 @@ export const TorrentDetailsOverviewSection = React.memo<TorrentDetailsOverviewSe
       );
     }
 
-    return <DesktopOverview torrent={torrent} properties={properties} />;
+    return <DesktopOverview torrent={torrent} properties={properties} onEditComment={onEditComment} />;
   }
 );
 

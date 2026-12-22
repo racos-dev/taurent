@@ -227,6 +227,7 @@ export const englishTorrents = {
         resizeColumn: 'Resize {{column}}', column: 'column',
       },
       overview: {
+        editComment: 'Edit comment',
         transfer: 'Transfer', information: 'Information', timeActive: 'Time Active', connections: 'Connections',
         thisSession: '{{value}} this session', downloadedWithSession: '{{total}} ({{session}} this session)',
         uploadedWithSession: '{{total}} ({{session}} this session)', countWithTotal: '{{current}} ({{total}} total)',

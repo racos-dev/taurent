@@ -279,6 +279,15 @@ function normalizeHttpSourceUrls(value: string): string {
     .join('|');
 }
 
+// Rust invalidates torrent-properties:<hash> for the submitting session on success.
+export function useSetTorrentComment(torrents: Pick<TorrentBridgeBase, 'setComment'>) {
+  return useMutation({
+    mutationFn: ({ hash, comment, sessionGeneration }: { hash: string; comment: string; sessionGeneration: number }) =>
+      torrents.setComment(hash, comment, sessionGeneration),
+    retry: false,
+  });
+}
+
 export function useTorrentDetailMutations(
   scope: QueryScope,
   hash: string,

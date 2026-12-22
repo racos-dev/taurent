@@ -204,3 +204,47 @@ test('peer contribution scrolls into view at 320px and is hidden on legacy serve
     }
   }
 });
+
+test('torrent comment retains rejected text, refreshes as plain text and can be cleared', async ({ page }) => {
+  await gotoMobile(page, { scenario: 'small-100' });
+  const row = page.getByText('Torrent 100', { exact: true }).first();
+  await row.click();
+  const edit = page.getByRole('button', { name: 'Edit comment' });
+  const input = page.getByRole('textbox', { name: 'Comment' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const writes = async () => (await readRecordedCalls(page)).filter(call => call.name === 'torrents.setComment');
+  await edit.click();
+  const hash = new URL(page.url()).pathname.split('/').pop();
+  await expect(input).toHaveValue('taurent mobile mock fixture');
+  await input.fill('discard');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(input).toBeHidden();
+  expect(await writes()).toHaveLength(0);
+
+  await edit.click();
+  const comment = '  雪 & = + % #\n<b>text</b>  ';
+  await input.fill(comment);
+  await failNextMutation(page, 'torrents.setComment', 'Rejected');
+  await save.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(input).toHaveValue(comment);
+  await save.click();
+  await expect(input).toBeHidden();
+  const saved = page.getByText(comment, { exact: true });
+  await expect(saved).toBeVisible();
+  expect(await saved.textContent()).toBe(comment);
+  await edit.click();
+  await expect(input).toHaveValue(comment);
+  await input.fill('');
+  await save.click();
+  await expect(input).toBeHidden();
+  await expect(saved).toBeHidden();
+  expect((await writes()).map(call => call.args)).toEqual([[hash, comment, 1], [hash, comment, 1], [hash, '', 1]]);
+  await edit.click();
+  await expect(input).toHaveValue('');
+
+  await gotoMobile(page, { scenario: 'small-100', path: '/?mockLegacyTorrentComments=1' });
+  await row.click();
+  await expect(page.getByText('taurent mobile mock fixture')).toBeVisible();
+  await expect(edit).toHaveCount(0);
+});

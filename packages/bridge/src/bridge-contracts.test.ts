@@ -53,6 +53,14 @@ describe('bridge contract coverage', () => {
     ]);
   });
 
+  it('passes explicit empty comments and the opening session through both adapters', async () => {
+    for (const createBridge of [createDesktopBridge, createMobileTauriBridge]) {
+      const { transport, invoke } = createMockTransport();
+      await createBridge(transport).torrents.setComment('abc', '', 3);
+      expect(invoke).toHaveBeenCalledWith('set_torrent_comment', { hash: 'abc', comment: '', sessionGeneration: 3 });
+    }
+  });
+
   it('covers desktop bridge command names, parsing, validation fallback, and probe wiring', async () => {
     const transport = createMockTransport((cmd, _args) => {
       switch (cmd) {

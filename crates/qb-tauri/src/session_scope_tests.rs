@@ -66,6 +66,7 @@ fn record_responses(
                 status = 400;
             }
             if share_limits
+                || entry.starts_with("POST /api/v2/torrents/setComment ")
                 || entry.starts_with("POST /api/v2/rss/cloneRule ")
                 || entry.starts_with("POST /api/v2/rss/importRules ")
                 || entry.starts_with("POST /api/v2/transfer/setSpeedLimits ")
@@ -992,6 +993,73 @@ fn resolve(state: &SessionStateHandle, webapi: &str) {
         "v5.3.0".into(),
         qb_core::capability::QbResolver::resolve(webapi, "v5.3.0"),
     );
+}
+
+#[tokio::test]
+async fn torrent_comment_posts_verbatim_and_invalidates_only_the_captured_properties() {
+    for (comment, encoded, status, body) in [
+        ("  雪&=+%#\n  ", "++%E9%9B%AA%26%3D%2B%25%23%0A++", 200, ""),
+        ("", "", 200, "Ok."),
+        ("private", "private", 409, "private"),
+        ("private", "private", 200, "Fails."),
+    ] {
+        let s = sessions(status, body);
+        resolve(&s.state, "2.15.1");
+        let result = crate::commands::torrents::set_torrent_comment(
+            s.app.state(),
+            s.app.handle().clone(),
+            "abc".into(),
+            comment.into(),
+            1,
+        )
+        .await;
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            [format!(
+                "POST /api/v2/torrents/setComment HTTP/1.1 hashes=abc&comment={encoded}"
+            )]
+        );
+        assert!(s.b.lock().unwrap().is_empty());
+        if status != 200 || body == "Fails." {
+            assert!(!result.unwrap_err().contains(comment));
+            assert!(s.events.lock().unwrap().is_empty());
+        } else {
+            let response = result.unwrap();
+            assert_eq!(
+                (response.server_id.as_deref(), response.session_generation),
+                (Some("a"), 1)
+            );
+            assert_eq!(
+                *s.events.lock().unwrap(),
+                [r#"{"session_generation":1,"server_id":"a","resource":"torrent-properties:abc"}"#]
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn torrent_comment_skips_unsupported_stale_and_bulk_requests() {
+    let s = sessions(200, "");
+    for (api, hash, generation) in [
+        ("2.15.0", "abc", 1),
+        ("2.15.1", "abc", 0),
+        ("2.15.1", "all", 1),
+        ("2.15.1", "abc|def", 1),
+        ("2.15.1", "", 1),
+    ] {
+        resolve(&s.state, api);
+        crate::commands::torrents::set_torrent_comment(
+            s.app.state(),
+            s.app.handle().clone(),
+            hash.into(),
+            "draft".into(),
+            generation,
+        )
+        .await
+        .unwrap_err();
+    }
+    assert!(s.a.lock().unwrap().is_empty());
+    assert!(s.events.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

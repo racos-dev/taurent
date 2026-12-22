@@ -20,6 +20,7 @@ export interface TorrentDetailScreenBodyProps {
   // ── Torrent / connection ───────────────────────────────────────────────
   torrent: Torrent | null;
   properties: TorrentProperties | null;
+  onEditComment?: () => void;
   files: TorrentFile[] | null;
   trackers: import('@taurent/shared/types/qbittorrent').Tracker[] | null | undefined;
   peers: PeerRow[] | null | undefined;

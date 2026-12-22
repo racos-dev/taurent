@@ -679,6 +679,7 @@ pub fn run() {
             torrents::set_torrent_upload_limit,
             torrents::set_file_priority,
             torrents::set_torrent_name,
+            torrents::set_torrent_comment,
             torrents::rename_file,
             torrents::rename_folder,
             torrents::set_torrent_location,
