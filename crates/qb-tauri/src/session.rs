@@ -666,7 +666,8 @@ pub async fn session_reconnect(
 /// Probe the active session to verify auth is still valid.
 /// If the probe returns 403 or a network error, transitions the session to Error
 /// and emits session-changed. Returns true if healthy, false if degraded.
-/// No-ops and returns false if session is not currently Connected.
+/// No-ops and returns false if session is not currently Connected, or if the
+/// session changes before a failed probe can be applied.
 #[tauri::command]
 pub async fn session_health_check<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
@@ -704,7 +705,7 @@ pub async fn session_health_check<R: tauri::Runtime>(
             );
             let mut session = state.lock().unwrap();
             if session.get_state().session_generation != generation {
-                return Err("stale_session_generation".to_string());
+                return Ok(false);
             }
             let generation = session.set_error(msg.clone());
             emit_session_changed(
@@ -727,7 +728,7 @@ pub async fn session_health_check<R: tauri::Runtime>(
             let msg = format!("Health probe failed: {}", e);
             let mut session = state.lock().unwrap();
             if session.get_state().session_generation != generation {
-                return Err("stale_session_generation".to_string());
+                return Ok(false);
             }
             let generation = session.set_error(msg.clone());
             emit_session_changed(

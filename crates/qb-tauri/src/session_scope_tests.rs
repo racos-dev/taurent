@@ -193,7 +193,7 @@ async fn stale_403_neither_logs_in_nor_fails_the_new_session() {
     let s = sessions(403, "");
     let result = session_health_check(s.app.state(), s.app.handle().clone()).await;
 
-    assert_eq!(result.unwrap_err(), "stale_session_generation");
+    assert_eq!(result, Ok(false));
     assert!(s.events.lock().unwrap().is_empty());
     assert_eq!(
         s.state.lock().unwrap().get_state().status,
