@@ -5,6 +5,7 @@ import type { SessionChangedEvent } from '../events';
 import {
   makeServerCapabilities,
   type AddServerInput,
+  type RssRule,
   type SavedServerSummary,
   type SessionSnapshot,
   type SessionStatus,
@@ -322,4 +323,44 @@ export function createMockSession() {
   };
 
   return { state, api, reset, getActiveServer, recordCall, maybeFail, updateSnapshot, emitSession };
+}
+
+/** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */
+export function createMockRssRules({ recordCall, maybeFail }: ReturnType<typeof createMockSession>) {
+  const rules = new Map<string, RssRule>();
+  const envelope = { session_generation: 1, server_id: null };
+
+  function mutate(operation: string, args: unknown[], apply: () => void) {
+    recordCall(operation, args);
+    const error = maybeFail(operation);
+    if (error) return Promise.reject(error);
+    apply();
+    return Promise.resolve({ ...envelope, success: true });
+  }
+
+  return {
+    getRssRules() {
+      recordCall('qBClient.getRssRules', []);
+      return Promise.resolve({ ...envelope, rules: [...rules.values()] });
+    },
+    setRssRule(ruleName: string, rule: object) {
+      return mutate('qBClient.setRssRule', [ruleName, rule], () => {
+        rules.set(ruleName, {
+          name: ruleName, enabled: true, mustContain: '', mustNotContain: '', useRegex: false,
+          episodeFilter: '', smartFilter: false, affectedFeeds: [], ignoreDays: 0, lastMatch: '',
+          addPaused: false, assignedCategory: '', savePath: '',
+          // Drop omitted (undefined) fields so they keep the defaults above.
+          ...(JSON.parse(JSON.stringify(rule)) as Partial<RssRule>),
+        });
+      });
+    },
+    renameRssRule(ruleName: string, newRuleName: string) {
+      return mutate('qBClient.renameRssRule', [ruleName, newRuleName], () => {
+        const rule = rules.get(ruleName);
+        if (!rule) return;
+        rules.delete(ruleName);
+        rules.set(newRuleName, { ...rule, name: newRuleName });
+      });
+    },
+  };
 }

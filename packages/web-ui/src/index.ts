@@ -173,7 +173,6 @@ export type {
   RSSScreenProps,
   NormalizedRSSItem,
   NormalizedRSSRule,
-  WriteSafeRssRuleInput,
 } from './screens/RSSScreen';
 export { FiltersScreenBody } from './screens/FiltersScreen';
 export type {

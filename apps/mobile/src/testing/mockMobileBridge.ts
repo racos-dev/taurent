@@ -30,6 +30,7 @@ import { isValidSortField } from '@taurent/shared/utils/sortTorrents';
 import type { MaindataState, Preferences, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 import {
   cloneServer,
+  createMockRssRules,
   createMockSession,
   buildMockSnapshot,
   CREDENTIAL_MISSING_SERVER,
@@ -1167,10 +1168,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         return Promise.resolve({ session_generation: GEN, server_id: null, items: [] as never[] });
       },
 
-      getRssRules() {
-        recordCall('qBClient.getRssRules', []);
-        return Promise.resolve({ session_generation: GEN, server_id: null, rules: [] as never[] });
-      },
+      ...createMockRssRules(session),
 
       addRssFeed(path: string, url: string) {
         recordCall('qBClient.addRssFeed', [path, url]);
@@ -1184,16 +1182,6 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       removeRssItem(path: string) {
         recordCall('qBClient.removeRssItem', [path]);
-        return Promise.resolve(OK());
-      },
-
-      setRssRule(ruleName: string, rule: unknown) {
-        recordCall('qBClient.setRssRule', [ruleName, rule]);
-        return Promise.resolve(OK());
-      },
-
-      renameRssRule(ruleName: string, newRuleName: string) {
-        recordCall('qBClient.renameRssRule', [ruleName, newRuleName]);
         return Promise.resolve(OK());
       },
 

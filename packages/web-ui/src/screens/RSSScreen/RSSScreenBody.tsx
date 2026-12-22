@@ -12,6 +12,7 @@ import { Button } from '../../components/primitives/Button';
 import { RetryButton } from '../../components/shared/RetryButton';
 import { ToggleSwitch } from '../../components/primitives/ToggleSwitch';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
+import type { RssRuleFormValues } from '@taurent/web-core';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -64,31 +65,12 @@ export interface RSSScreenProps {
   isEditingFeedUrl: boolean;
   isRemovingItem: boolean;
   // Rule mutations
-  onSetRule: (ruleName: string, rule: WriteSafeRssRuleInput) => Promise<void>;
+  onSetRule: (ruleName: string, rule: RssRuleFormValues) => Promise<void>;
   onRenameRule: (ruleName: string, newRuleName: string) => Promise<void>;
   onRemoveRule: (ruleName: string) => void;
   isSettingRule: boolean;
   isRenamingRule: boolean;
   isRemovingRule: boolean;
-}
-
-/**
- * Write-safe subset of RSS rule fields — excludes server-owned read-only fields
- * like `lastMatch` and `previouslyMatchedEpisodes`.
- */
-export interface WriteSafeRssRuleInput {
-  enabled?: boolean;
-  mustContain?: string;
-  mustNotContain?: string;
-  useRegex?: boolean;
-  episodeFilter?: string;
-  smartFilter?: boolean;
-  affectedFeeds?: string[];
-  ignoreDays?: number;
-  /** Use explicit undefined for false to preserve false vs omitted distinction. */
-  addPaused?: boolean | null;
-  assignedCategory?: string;
-  savePath?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -335,7 +317,7 @@ interface RuleEditorProps {
   initialRule: NormalizedRSSRule | null;
   isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: (ruleName: string, rule: WriteSafeRssRuleInput) => Promise<void>;
+  onSubmit: (ruleName: string, rule: RssRuleFormValues) => Promise<void>;
   onRename?: (ruleName: string, newRuleName: string) => Promise<void>;
   isRenaming?: boolean;
 }
@@ -386,29 +368,20 @@ const RuleEditor = React.memo<RuleEditorProps>(({
   const isCreate = !initialRule;
 
   const handleSubmit = async () => {
-    const feeds = affectedFeeds
-      .split('\n')
-      .map((f) => f.trim())
-      .filter(Boolean);
-
-    const rule: WriteSafeRssRuleInput = {
-      enabled,
-      mustContain: mustContain || undefined,
-      mustNotContain: mustNotContain || undefined,
-      useRegex,
-      episodeFilter: episodeFilter || undefined,
-      smartFilter,
-      affectedFeeds: feeds.length > 0 ? feeds : undefined,
-      assignedCategory: assignedCategory || undefined,
-      savePath: savePath || undefined,
-      // Preserve explicit false — use ?? so false is not collapsed to undefined
-      addPaused: addPaused ?? undefined,
-      // Preserve explicit 0 — only omit if undefined (not passed)
-      ignoreDays: ignoreDays === 0 ? 0 : ignoreDays > 0 ? ignoreDays : undefined,
-    };
-
     try {
-      await onSubmit(ruleName, rule);
+      await onSubmit(ruleName, {
+        enabled,
+        mustContain,
+        mustNotContain,
+        useRegex,
+        episodeFilter,
+        smartFilter,
+        affectedFeeds,
+        assignedCategory,
+        savePath,
+        addPaused,
+        ignoreDays,
+      });
       onClose();
     } catch {
       // keep dialog open on failure — error surfaced via mutation error
@@ -713,15 +686,6 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
     setRuleEditorOpen(true);
   };
 
-  const handleRuleSubmit = async (ruleName: string, rule: WriteSafeRssRuleInput) => {
-    try {
-      await onSetRule(ruleName, rule);
-      setRuleEditorOpen(false);
-    } catch {
-      // keep editor open on failure — error surfaced via mutation error
-    }
-  };
-
   const handleRenameRule = async (ruleName: string, newRuleName: string) => {
     await onRenameRule(ruleName, newRuleName);
   };
@@ -910,7 +874,7 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
         isSubmitting={isSettingRule}
         isRenaming={isRenamingRule}
         onClose={handleCloseRuleEditor}
-        onSubmit={handleRuleSubmit}
+        onSubmit={onSetRule}
         onRename={handleRenameRule}
       />
 

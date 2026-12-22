@@ -37,6 +37,44 @@ import type { RssItem, RssRule, RssRuleInput } from '@taurent/bridge';
 import type { UseRssControllerResult } from './useRssController';
 import type { AppCapabilities } from '../capabilities';
 
+/** Rule editor fields, as the form holds them. */
+export interface RssRuleFormValues {
+  enabled: boolean;
+  mustContain: string;
+  mustNotContain: string;
+  useRegex: boolean;
+  episodeFilter: string;
+  smartFilter: boolean;
+  /** One feed URL per line. */
+  affectedFeeds: string;
+  assignedCategory: string;
+  savePath: string;
+  addPaused: boolean;
+  ignoreDays: number;
+}
+
+function toRssRuleInput(form: RssRuleFormValues): RssRuleInput {
+  const feeds = form.affectedFeeds
+    .split('\n')
+    .map((f) => f.trim())
+    .filter(Boolean);
+
+  return {
+    enabled: form.enabled,
+    mustContain: form.mustContain || undefined,
+    mustNotContain: form.mustNotContain || undefined,
+    useRegex: form.useRegex,
+    episodeFilter: form.episodeFilter || undefined,
+    smartFilter: form.smartFilter,
+    affectedFeeds: feeds.length > 0 ? feeds : undefined,
+    assignedCategory: form.assignedCategory || undefined,
+    savePath: form.savePath || undefined,
+    addPaused: form.addPaused,
+    // Explicit 0 is sent; negative values are omitted.
+    ignoreDays: form.ignoreDays >= 0 ? form.ignoreDays : undefined,
+  };
+}
+
 export interface UseRssScreenMutations {
   addFeed: (variables: { path: string; url: string }) => Promise<unknown>;
   setFeedUrl: (variables: { path: string; url: string }) => Promise<unknown>;
@@ -95,7 +133,7 @@ export interface UseRssScreenModelResult {
   isRemovingItem: boolean;
 
   // Rule mutations
-  onSetRule: (ruleName: string, rule: RssRuleInput) => Promise<void>;
+  onSetRule: (ruleName: string, form: RssRuleFormValues) => Promise<void>;
   onRenameRule: (ruleName: string, newRuleName: string) => Promise<void>;
   onRemoveRule: (ruleName: string) => void;
   isSettingRule: boolean;
@@ -203,8 +241,8 @@ export function useRssScreenModel({
     isRemovingItem: removeItemMutation.isPending,
 
     // Rule mutations
-    onSetRule: async (ruleName, rule) => {
-      await setRuleMutation.mutateAsync({ ruleName, rule });
+    onSetRule: async (ruleName, form) => {
+      await setRuleMutation.mutateAsync({ ruleName, rule: toRssRuleInput(form) });
     },
     onRenameRule: async (ruleName, newRuleName) => {
       await renameRuleMutation.mutateAsync({ ruleName, newRuleName });
