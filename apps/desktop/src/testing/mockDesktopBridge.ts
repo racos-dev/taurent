@@ -32,6 +32,7 @@ import { computeWorkspaceView } from '@taurent/bridge/testing/workspaceView';
 import type { MaindataState, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
 import {
   cloneServer,
+  createMockRssRules,
   createMockSession,
   buildMockSnapshot,
   CREDENTIAL_MISSING_SERVER,
@@ -951,12 +952,10 @@ function createMockBridge(): DesktopBridge {
         };
       },
       getRssItems() { return Promise.resolve({ items: [] as never[], session_generation: GEN, server_id: null }); },
-      getRssRules() { return Promise.resolve({ rules: [] as never[], session_generation: GEN, server_id: null }); },
+      ...createMockRssRules(session),
       addRssFeed() { return Promise.resolve(OK()); },
       setRssFeedUrl() { return Promise.resolve(OK()); },
       removeRssItem() { return Promise.resolve(OK()); },
-      setRssRule() { return Promise.resolve(OK()); },
-      renameRssRule() { return Promise.resolve(OK()); },
       removeRssRule() { return Promise.resolve(OK()); },
       logout() { return Promise.resolve(OK()); },
       startSearch() { return Promise.resolve({ id: 0 }); },
