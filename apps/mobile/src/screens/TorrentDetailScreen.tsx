@@ -4,9 +4,9 @@
 // Moved to shared: tab state, file sorting, dialog state, action handlers,
 // tracker-add flow, and all presentational body.
 import { useNavigate, useParams } from 'react-router-dom';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
-import { useTorrentDetailMutations } from '@taurent/web-core/hooks';
+import { useSetTorrentComment, useTorrentDetailMutations } from '@taurent/web-core/hooks';
 import { useTorrentActions } from '../hooks/useTorrentActions';
 import {
   useTorrentFiles,
@@ -18,7 +18,7 @@ import {
 import { useTorrents } from '../hooks';
 import { useMaindataState, useQBClient } from '../connection';
 import { useTorrentDetailController } from '@taurent/web-core/screens';
-import { TorrentDetailScreenBody } from '@taurent/web-ui';
+import { TorrentCommentEditor, TorrentDetailScreenBody } from '@taurent/web-ui';
 import { getCapabilityStatus } from '@taurent/web-core/capabilities';
 import { StateCard, ScreenHeader, Button } from '@taurent/web-ui';
 import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
@@ -59,6 +59,8 @@ export function TorrentDetailScreen() {
     decreasePriority,
   } = useTorrentActions();
   const { properties, isLoading: propertiesLoading, error: propertiesError, refetch: refetchProperties } = useTorrentProperties(hash, { getTorrentState });
+  const saveComment = useSetTorrentComment(BridgeAdapter.torrents);
+  const [commentTarget, setCommentTarget] = useState<{ hash: string; sessionGeneration: number } | null>(null);
   const { trackers, isLoading: trackersLoading, error: trackersError, refetch: refetchTrackers } = useTorrentTrackers(hash, { getTorrentState });
   const { files, isLoading: filesLoading, error: filesError, refetch: refetchFiles } = useTorrentFiles(hash, { getTorrentState });
   const { webSeeds, isLoading: webSeedsLoading, error: webSeedsError, refetch: refetchWebSeeds } = useTorrentWebSeeds(hash, {
@@ -196,6 +198,10 @@ export function TorrentDetailScreen() {
         isMobile={true}
         torrent={torrent}
         properties={properties ?? null}
+        onEditComment={capabilities.supportsTorrentComments ? () => {
+          saveComment.reset();
+          setCommentTarget({ hash, sessionGeneration });
+        } : undefined}
         files={files ?? null}
         trackers={trackers}
         peers={peers}
@@ -280,6 +286,17 @@ export function TorrentDetailScreen() {
         handleEditHttpSource={supportsWebseedManagement ? handleEditHttpSource : undefined}
         handleRemoveHttpSource={supportsWebseedManagement ? handleRemoveHttpSource : undefined}
       />
+      {capabilities.supportsTorrentComments && properties && commentTarget?.hash === hash
+        && commentTarget.sessionGeneration === sessionGeneration && (
+          <TorrentCommentEditor
+            mobile
+            initialComment={properties.comment}
+            isPending={saveComment.isPending}
+            error={saveComment.error}
+            onSave={(comment) => saveComment.mutate({ ...commentTarget, comment }, { onSuccess: () => setCommentTarget(null) })}
+            onCancel={() => setCommentTarget(null)}
+          />
+        )}
     </div>
   );
 }

@@ -106,6 +106,7 @@ pub fn run() {
             qb_torrents::set_torrent_upload_limit,
             qb_torrents::set_file_priority,
             qb_torrents::set_torrent_name,
+            qb_torrents::set_torrent_comment,
             qb_torrents::rename_file,
             qb_torrents::rename_folder,
             qb_torrents::set_torrent_location,

@@ -569,6 +569,15 @@ pub async fn qb_get_free_space_at_path(
     }
 }
 
+/// Torrent setters return an empty body or "Ok.". A 200 alone can also carry a rejection.
+pub fn torrent_action_succeeded(response: &serde_json::Value) -> bool {
+    match response {
+        serde_json::Value::Null => true,
+        serde_json::Value::String(s) => matches!(s.trim(), "" | "Ok."),
+        _ => false,
+    }
+}
+
 pub async fn qb_post_form(
     client: &Client,
     base_url: &str,

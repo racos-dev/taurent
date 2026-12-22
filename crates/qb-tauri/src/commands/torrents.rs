@@ -3,6 +3,7 @@
 use crate::client::{capture_request_context, qb_get, qb_post, SessionRequestContext};
 use crate::commands::transfer::{DownloadLimitResponse, UploadLimitResponse};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
+use qb_core::client::torrent_action_succeeded;
 use qb_core::normalize::{build_add_torrent_options, split_tags};
 use qb_core::share_limits::{ShareLimitAction, ShareLimitsPatch};
 use qb_core::{
@@ -793,6 +794,49 @@ pub async fn set_torrent_name(
     Ok(OperationResponse {
         session_generation: gen,
         server_id,
+        success: true,
+    })
+}
+
+#[tauri::command]
+pub async fn set_torrent_comment<R: tauri::Runtime>(
+    state: State<'_, SessionStateHandle>,
+    app: tauri::AppHandle<R>,
+    hash: String,
+    comment: String,
+    session_generation: u64,
+) -> Result<OperationResponse, String> {
+    let request = capture_request_context(&state)?;
+    if request.session_generation != session_generation {
+        return Err("stale_session_generation".into());
+    }
+    if !request.capabilities.supports_torrent_comments {
+        return Err("This server does not support editing torrent comments".into());
+    }
+    // The endpoint also accepts "all" and pipe-separated selections.
+    if hash.is_empty() || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Invalid torrent hash".into());
+    }
+
+    let response = qb_post(
+        &request,
+        "/api/v2/torrents/setComment",
+        &[("hashes", &hash), ("comment", &comment)],
+    )
+    .await?;
+    if !torrent_action_succeeded(&response) {
+        return Err("qBittorrent rejected the torrent comment".into());
+    }
+
+    emit_resource_invalidated(
+        &app,
+        session_generation,
+        request.server_id.clone(),
+        format!("torrent-properties:{hash}"),
+    );
+    Ok(OperationResponse {
+        session_generation,
+        server_id: request.server_id,
         success: true,
     })
 }
@@ -1594,11 +1638,10 @@ pub async fn set_share_limits<R: tauri::Runtime>(
                 return Err("stale_session_generation".to_string());
             }
             let response = qb_post(&request, "/api/v2/torrents/setShareLimits", &form).await?;
-            match response {
-                serde_json::Value::Null => Ok(()),
-                serde_json::Value::String(s) if s.trim().is_empty() || s.trim() == "Ok." => Ok(()),
-                _ => Err("qBittorrent rejected the share limits".into()),
+            if !torrent_action_succeeded(&response) {
+                return Err("qBittorrent rejected the share limits".into());
             }
+            Ok(())
         }
         .await;
         if let Err(error) = result {

@@ -84,6 +84,7 @@ export interface TorrentBridgeBase {
   recheck(hashes: string[]): Promise<OperationResponse>;
   reannounce(hashes: string[]): Promise<OperationResponse>;
   setForceStart(hashes: string[], value: boolean): Promise<OperationResponse>;
+  setComment(hash: string, comment: string, sessionGeneration: number): Promise<OperationResponse>;
   getProperties(hash: string): Promise<TorrentPropertiesResponse>;
   getTrackers(hash: string): Promise<TorrentTrackersResponse>;
   getFiles(hash: string): Promise<TorrentFilesResponse>;

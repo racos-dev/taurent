@@ -176,6 +176,7 @@ export const romanianTorrents = {
         openFolder: 'Deschide dosarul', resizeColumn: 'Redimensionează {{column}}', column: 'coloana',
       },
       overview: {
+        editComment: 'Editează comentariul',
         transfer: 'Transfer', information: 'Informații', timeActive: 'Timp activ', connections: 'Conexiuni',
         thisSession: '{{value}} în această sesiune', downloadedWithSession: '{{total}} ({{session}} în această sesiune)',
         uploadedWithSession: '{{total}} ({{session}} în această sesiune)',

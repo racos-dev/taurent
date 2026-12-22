@@ -11,7 +11,8 @@ import {
   type SessionStatus,
   type UpdateServerInput,
 } from '../types';
-import { emitSessionChanged } from './mockTauriTransport';
+import type { TorrentProperties } from '@taurent/shared/types/qbittorrent';
+import { emitResourceInvalidated, emitSessionChanged } from './mockTauriTransport';
 
 export const DEFAULT_SERVER: SavedServerSummary = {
   id: 'mock-server-id',
@@ -88,7 +89,7 @@ export function buildMockSnapshot(
       supports_search: true,
       supports_speed_limits_api: !params.has('mockLegacySpeedLimits'),
       supports_tags: true,
-      supports_torrent_comments: true,
+      supports_torrent_comments: !params.has('mockLegacyTorrentComments'),
       supports_tracker_editing: true,
       supports_webseed_management: true,
     }),
@@ -215,7 +216,29 @@ export function createMockSession() {
     } satisfies SessionChangedEvent);
   }
 
+  const comments = new Map<string, string>();
+
+  function torrentProperties(fixture: TorrentProperties) {
+    const key = (hash: string) => `${state.snapshot.server_id}:${hash}`;
+    return {
+      async getProperties(hash: string) {
+        recordCall('torrents.getProperties', [hash]);
+        return { ...fixture, comment: comments.get(key(hash)) ?? fixture.comment };
+      },
+      async setComment(hash: string, comment: string, sessionGeneration: number) {
+        recordCall('torrents.setComment', [hash, comment, sessionGeneration]);
+        const error = maybeFail('torrents.setComment');
+        if (error) throw error;
+        comments.set(key(hash), comment);
+        const scope = { server_id: state.snapshot.server_id, session_generation: sessionGeneration };
+        emitResourceInvalidated({ ...scope, resource: `torrent-properties:${hash}` });
+        return { ...scope, success: true };
+      },
+    };
+  }
+
   function reset(init: MockSessionInit) {
+    comments.clear();
     state.servers = cloneServers(init.servers);
     state.activeServerId = init.activeServerId;
     state.snapshot = { ...init.snapshot };
@@ -364,7 +387,7 @@ export function createMockSession() {
     return Promise.resolve({ session_generation: sessionGeneration, server_id: state.activeServerId, success: true });
   }
 
-  return { state, api, reset, getSpeedLimits, setSpeedLimits, recordCall, maybeFail, emitSession, getFreeSpaceAtPath, setSessionPaused };
+  return { state, api, reset, torrentProperties, getSpeedLimits, setSpeedLimits, recordCall, maybeFail, emitSession, getFreeSpaceAtPath, setSessionPaused };
 }
 
 /** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */

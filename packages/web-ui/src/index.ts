@@ -117,6 +117,7 @@ export { PluginInstallDialog } from './components/dialogs/PluginInstallDialog';
 export type { PluginInstallDialogProps } from './components/dialogs/PluginInstallDialog';
 export { SpeedLimitsModal } from './components/dialogs/SpeedLimitsModal';
 export type { SpeedLimitsModalProps } from './components/dialogs/SpeedLimitsModal/SpeedLimitsModal';
+export { TorrentCommentEditor } from './components/torrents/TorrentCommentEditor';
 export { TorrentDetailHeader } from './components/torrents/TorrentDetailHeader';
 export type { TorrentDetailHeaderProps } from './components/torrents/TorrentDetailHeader';
 export { ActionButton, ActionChip, TorrentActionsBar } from './components/torrents/TorrentActions';

@@ -1,12 +1,59 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { DialogActions, Input } from '@taurent/web-ui';
+import { DialogActions, Input, TorrentCommentEditor } from '@taurent/web-ui';
+import { BridgeAdapter } from '@taurent/bridge/adapters/desktop';
+import { useSetTorrentComment, useTorrentProperties } from '@taurent/web-core/hooks';
+import { useQBClient } from '../connection';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 
 export function TorrentTextDialogScreen() {
+  const [params] = useSearchParams();
+  return params.get('type') === 'comment'
+    ? <CommentDialog hash={params.get('hash') ?? ''} sessionGeneration={Number(params.get('sessionGeneration'))} />
+    : <RenameOrMoveDialog />;
+}
+
+function CommentDialog({ hash, sessionGeneration }: { hash: string; sessionGeneration: number }) {
+  const { t } = useTaurentTranslation('torrents');
+  const scope = useQBClient();
+  const enabled = scope.isConnected && scope.isHydrated && scope.capabilities.supportsTorrentComments
+    && scope.sessionGeneration === sessionGeneration && !!hash;
+  // Read the current value in this window so the comment never enters the route.
+  const { properties, isFetching, error } = useTorrentProperties({
+    scope, hash, enabled, queryFn: BridgeAdapter.torrents.getProperties,
+    staleTime: 0, refetchInterval: false, retry: 1,
+  });
+  const save = useSetTorrentComment(BridgeAdapter.torrents);
+  // Latched from the first fresh read, so a later refetch or disconnect cannot unmount the draft.
+  const [initialComment, setInitialComment] = useState<string | null>(null);
+  if (initialComment === null && enabled && properties && !isFetching && !error) {
+    setInitialComment(properties.comment);
+  }
+
+  useEffect(() => {
+    void getCurrentWindow().setTitle(t('details.overview.editComment'));
+  }, [t]);
+
+  if (initialComment === null) {
+    return <p className="p-4 text-sm">{error || (scope.isHydrated && !enabled)
+      ? t('details.overview.propertiesError') : t('details.screen.loading')}</p>;
+  }
+
+  return (
+    <TorrentCommentEditor
+      initialComment={initialComment}
+      isPending={save.isPending}
+      error={save.error}
+      onSave={(comment) => save.mutate({ hash, comment, sessionGeneration }, { onSuccess: dismissDialogWindow })}
+      onCancel={dismissDialogWindow}
+    />
+  );
+}
+
+function RenameOrMoveDialog() {
   const { t } = useTaurentTranslation('torrents');
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();

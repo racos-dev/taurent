@@ -33,6 +33,7 @@ const TAB_IDS = ['overview', 'trackers', 'peers', 'files', 'httpSources'] as con
 export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(({
   torrent,
   properties,
+  onEditComment,
   files,
   trackers,
   peers,
@@ -290,6 +291,7 @@ export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(
             variant="mobile"
             torrent={torrent}
             properties={properties ?? null}
+            onEditComment={onEditComment}
             isLoading={propertiesLoading}
             error={propertiesError}
             onRetry={() => void refetchProperties()}
