@@ -57,9 +57,6 @@ function formatOperationFailure(operation: string, error: unknown, t: TaurentTFu
   if (operation.startsWith('session-error:')) {
     return localizedError(error, 'connection', t);
   }
-  if (operation.startsWith('server-switch:')) {
-    return localizedError(error, 'serverSwitch', t);
-  }
   if (operation === 'native-menu-sync') {
     return localizedError(error, 'nativeMenu', t);
   }
