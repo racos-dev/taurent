@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, NumberInput, Select } from '@taurent/web-ui';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -41,7 +39,7 @@ export function TorrentShareLimitsDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { setShareLimits } = useTorrentActions();
 
   const initialRatio = Number(searchParams.get('ratio') ?? '-2');
   const initialSeedingTime = Number(searchParams.get('seedingTime') ?? '-2');
@@ -75,13 +73,8 @@ export function TorrentShareLimitsDialogScreen() {
     setError(null);
     try {
       const ratioLimit = ratioToSentinel(ratioMode, ratioCustom);
-      const seedingLimit = seedingToSentinel(seedingMode, seedingCustom);
-      await BridgeAdapter.torrents.setShareLimits(hashes, ratioLimit, seedingLimit);
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
+      const seedingTimeLimit = seedingToSentinel(seedingMode, seedingCustom);
+      await setShareLimits.mutateAsync({ hashes, ratioLimit, seedingTimeLimit });
       await dismissDialogWindow();
     } catch (err) {
       setError(formatError(err, 'torrent-action'));

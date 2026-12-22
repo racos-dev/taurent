@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, Input } from '@taurent/web-ui';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useEditCategory } from '../hooks/platform/useCategories';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -14,7 +12,7 @@ export function EditCategoryDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const editCategory = useEditCategory();
 
   const name = searchParams.get('name') ?? '';
   const initialSavePath = searchParams.get('savePath') ?? '';
@@ -40,16 +38,11 @@ export function EditCategoryDialogScreen() {
   const hasChanges = savePath.trim() !== initialSavePath;
 
   async function handleSubmit() {
-    if (!hasChanges) return;
+    if (isSubmitting || !hasChanges) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      await BridgeAdapter.categories.editCategory(name, savePath.trim());
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'categories',
-      });
+      await editCategory.mutateAsync({ categoryName: name, savePath: savePath.trim() });
       await dismissDialogWindow();
     } catch (err) {
       setError(err);

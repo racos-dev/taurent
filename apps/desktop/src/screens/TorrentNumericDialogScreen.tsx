@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, NumberInput } from '@taurent/web-ui';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
-import { useQBClient } from '../connection/QBClientProvider';
+import { useTorrentActions } from '../hooks/torrents/useTorrentActions';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 
 export function TorrentNumericDialogScreen() {
@@ -13,7 +11,7 @@ export function TorrentNumericDialogScreen() {
   const { t: tCommon } = useTaurentTranslation('common');
   const formatError = useLocalizedErrorFormatter();
   const [searchParams] = useSearchParams();
-  const { serverId, sessionGeneration } = useQBClient();
+  const { setDownloadLimit, setUploadLimit } = useTorrentActions();
 
   const type = (searchParams.get('type') ?? 'download') as 'download' | 'upload';
   const initialValue = Number(searchParams.get('value') ?? '0');
@@ -43,19 +41,12 @@ export function TorrentNumericDialogScreen() {
   const isSingle = hashes.length === 1;
 
   async function handleSubmit() {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      if (type === 'download') {
-        await BridgeAdapter.torrents.setDownloadLimit(hashes, inputValue);
-      } else {
-        await BridgeAdapter.torrents.setUploadLimit(hashes, inputValue);
-      }
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
+      const setLimit = type === 'download' ? setDownloadLimit : setUploadLimit;
+      await setLimit.mutateAsync({ hashes, limit: inputValue });
       await dismissDialogWindow();
     } catch (err) {
       setError(formatError(err, 'torrent-action'));

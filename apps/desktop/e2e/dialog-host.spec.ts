@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
+  emitMockTauriEvent,
   gotoDesktop,
+  readEmittedTauriEvents,
   readMockWindowLabel,
   readMockWindowVisibility,
   readRecordedCalls,
@@ -78,7 +80,7 @@ test.describe('desktop dialog host flows', () => {
     await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   });
 
-  test('creates and assigns a new category from create dialog', async ({ page }) => {
+  test('retries failed assignment without creating the category twice', async ({ page }) => {
     await gotoDesktop(page, {
       path: '/dialog-host-window?dialog=create&openId=1',
       appScenario: 'connected',
@@ -92,17 +94,46 @@ test.describe('desktop dialog host flows', () => {
     const input = page.getByRole('textbox').first();
     await input.fill('movies');
 
+    await failNextMutation(page, 'torrents.setCategory', 'Assignment failed');
+    await submitPrimary(page, 'Create & Assign');
+    await expect(page.getByText('Torrent action failed. Try again.')).toBeVisible();
+    await expect(input).toHaveValue('movies');
+    expect(await readMockWindowVisibility(page)).toBe(true);
+
     await submitPrimary(page, 'Create & Assign');
 
     await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
 
     const calls = await readRecordedCalls(page);
-    expect(calls).toEqual(
-      expect.arrayContaining([
-        { name: 'categories.createCategory', args: ['movies', ''] },
-        { name: 'torrents.setCategory', args: [['hash-1', 'hash-2'], 'movies'] },
-      ]),
-    );
+    const writes = calls.filter(({ name }) => name === 'categories.createCategory' || name === 'torrents.setCategory');
+    expect(writes).toEqual([
+      { name: 'categories.createCategory', args: ['movies', ''] },
+      { name: 'torrents.setCategory', args: [['hash-1', 'hash-2'], 'movies'] },
+      { name: 'torrents.setCategory', args: [['hash-1', 'hash-2'], 'movies'] },
+    ]);
+    const events = await readEmittedTauriEvents(page);
+    expect(events.some(({ event }) => event === 'resource-invalidated')).toBe(false);
+  });
+
+  test('reusing torrent delete resets delete-files and cancel makes no mutation', async ({ page }) => {
+    const payload = { dialog: 'torrent-delete', hashes: TORRENT_1_HASH, count: '1' };
+    await gotoDesktop(page, {
+      path: '/dialog-host-window',
+      appScenario: 'connected',
+      scenario: 'small-100',
+      searchParams: { ...payload, openId: '1' },
+    });
+
+    const deleteFiles = page.getByRole('checkbox', { name: 'Also delete files' });
+    await deleteFiles.check();
+    await emitMockTauriEvent(page, 'dialog-host:navigate', {
+      route: '/dialog-host-window',
+      payload: { ...payload, openId: '2' },
+    });
+    await expect(deleteFiles).not.toBeChecked();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+    expect((await readRecordedCalls(page)).some(({ name }) => name === 'torrents.delete')).toBe(false);
   });
 
   test('submits torrent delete with delete-files enabled', async ({ page }) => {
@@ -181,6 +212,10 @@ test.describe('desktop dialog host flows', () => {
     await submitPrimary(page, 'Add Tags');
 
     await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+    const events = await readEmittedTauriEvents(page);
+    expect(events.filter(({ event }) => event === 'resource-invalidated')).toMatchObject([
+      { payload: { resource: 'torrents', server_id: 'mock-server-id', session_generation: 1 } },
+    ]);
 
     const calls = await readRecordedCalls(page);
     expect(calls).toEqual(
@@ -264,6 +299,12 @@ test.describe('desktop dialog host flows', () => {
     await expect(page.getByText('Rename Torrent', { exact: true })).toBeVisible();
     await expect(page.getByText('Torrent action failed. Try again.')).toBeVisible();
     await expect(input).toHaveValue('Still Here');
+    expect(await readMockWindowVisibility(page)).toBe(true);
+
+    await submitPrimary(page, 'Rename');
+    await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
+    const calls = await readRecordedCalls(page);
+    expect(calls.filter(({ name }) => name === 'torrents.setName')).toHaveLength(2);
   });
 
 
@@ -539,13 +580,15 @@ test.describe('desktop dialog host flows', () => {
     // Dialog stays open
     await expect(page.getByText('Save path', { exact: true })).toBeVisible();
     await expect(page.getByText('Could not save settings. Try again.')).toBeVisible();
+    expect(await readMockWindowVisibility(page)).toBe(true);
 
+    await submitPrimary(page, 'Save');
+    await expect.poll(() => readMockWindowVisibility(page)).toBe(false);
     const calls = await readRecordedCalls(page);
-    expect(calls).toEqual(
-      expect.arrayContaining([
-        { name: 'categories.editCategory', args: ['videos', '/data/movies'] },
-      ]),
-    );
+    expect(calls.filter(({ name }) => name === 'categories.editCategory')).toEqual([
+      { name: 'categories.editCategory', args: ['videos', '/data/movies'] },
+      { name: 'categories.editCategory', args: ['videos', '/data/movies'] },
+    ]);
   });
 
   // ─── transfer-limit ────────────────────────────────────────────────────────
