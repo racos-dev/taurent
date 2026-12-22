@@ -1,3 +1,5 @@
+import { makeEvent } from '@taurent/bridge/testing/fixtures/torrent';
+import type { AutomationControl } from '@taurent/bridge/testing/mockBridgeContract';
 import { expect, test } from '@playwright/test';
 import {
   clearRecordedCalls,
@@ -6,6 +8,7 @@ import {
   readLatestRecordedCall,
   readPendingMutationFailure,
   readPreferences,
+  readRecordedCalls,
 } from './helpers/mobile';
 
 // Tab labels rendered by MobileShell's bottom tab bar. The tab bar must
@@ -59,6 +62,35 @@ async function expectToggleThumbInsideTrack(locator: import('@playwright/test').
 }
 
 test.describe('mobile settings screen in shell', () => {
+  test('updates tracker announces and request latency from live statistics', async ({ page }) => {
+    await gotoMobile(page, { path: '/settings', language: 'ro' });
+    await page.getByRole('button', { name: 'Vezi statisticile' }).click();
+    const queued = page.getByText('Anunțuri către trackere în coadă').locator('..').locator('span').last();
+    const latency = page.getByText('Latența cererilor').locator('..').locator('span').last();
+    const emit = (event: ReturnType<typeof makeEvent>) => page.evaluate((update) => {
+      (window.__TAURENT_AUTOMATION__ as AutomationControl).emitMaindataSyncChanged(update);
+    }, event);
+
+    await expect(queued).toHaveText('Indisponibil');
+    await expect(latency).toHaveText('Indisponibil');
+    await clearRecordedCalls(page);
+    await emit(makeEvent(2, { queued_tracker_announces: 0, request_latency: 0 }));
+    await expect(queued).toHaveText('0');
+    await expect(latency).toHaveText('0 µs');
+    await emit(makeEvent(3, { queued_tracker_announces: 5, request_latency: 1234 }));
+    await expect(queued).toHaveText('5');
+    await expect(latency).toHaveText('1.234 µs');
+    const calls = await readRecordedCalls(page);
+    expect(calls.filter(call => /syncMaindata|getMaindataSnapshot/.test(call.name))).toEqual([]);
+  });
+
+  test('hides new statistics on older servers', async ({ page }) => {
+    await gotoMobile(page, { path: '/statistics?mockLegacyStatistics=1' });
+    await expect(page.getByText('Average time in queue')).toBeVisible();
+    await expect(page.getByText('Queued tracker announces')).toHaveCount(0);
+    await expect(page.getByText('Request latency')).toHaveCount(0);
+  });
+
   test('loads Romanian before render and localizes shell navigation', async ({ page }) => {
     await gotoMobile(page, {
       path: '/settings',

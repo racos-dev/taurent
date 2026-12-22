@@ -8,6 +8,7 @@ export const StatisticsScreenBody = React.memo<StatisticsScreenBodyProps>(({
   statistics,
   isLoading,
   isConnected,
+  supportsLatencyStatistics,
   contentClassName,
 }) => {
   const { t } = useTaurentTranslation('statistics');
@@ -94,6 +95,16 @@ export const StatisticsScreenBody = React.memo<StatisticsScreenBodyProps>(({
               ? t('seconds', { value: format.formatNumber(statistics.averageTimeQueue, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
               : tCommon('values.notAvailable')} />
             <MetadataRow label={t('totalQueuedSize')} value={format.formatBytes(statistics.totalQueuedSize)} />
+            {supportsLatencyStatistics && (
+              <>
+                <MetadataRow label={t('queuedTrackerAnnounces')} value={statistics.queuedTrackerAnnounces === null
+                  ? tCommon('values.notAvailable')
+                  : format.formatCount(statistics.queuedTrackerAnnounces)} />
+                <MetadataRow label={t('requestLatency')} value={statistics.requestLatencyUs === null
+                  ? tCommon('values.notAvailable')
+                  : t('microseconds', { value: format.formatCount(statistics.requestLatencyUs) })} />
+              </>
+            )}
           </MetadataList>
         </div>
       </section>

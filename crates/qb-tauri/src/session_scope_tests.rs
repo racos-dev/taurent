@@ -198,6 +198,25 @@ async fn failed_delete_emits_nothing() {
 }
 
 #[tokio::test]
+async fn raw_maindata_delta_omits_invalid_latency_statistics() {
+    let (url, _) = record(
+        200,
+        r#"{"rid":2,"server_state":{"queued_tracker_announces":false,"request_latency":1.5,"dl_info_speed":42}}"#,
+        || {},
+    );
+    let state = create_session_state();
+    connect(&state, "a", &url);
+    let request = capture_request_context(&state).unwrap();
+    let (_, delta) = qb_sync_maindata_with_request(&request, &state, Some(1))
+        .await
+        .unwrap();
+    assert_eq!(
+        delta["server_state"],
+        serde_json::json!({"dl_info_speed":42})
+    );
+}
+
+#[tokio::test]
 async fn stale_403_neither_logs_in_nor_fails_the_new_session() {
     let s = sessions(403, "");
     let request = capture_request_context(&s.state).unwrap();

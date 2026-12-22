@@ -8,5 +8,6 @@ export const englishStatistics = {
   cache: 'Cache statistics', readCacheHits: 'Read cache hits', totalBufferSize: 'Total buffer size',
   performance: 'Performance statistics', writeCacheOverload: 'Write cache overload',
   readCacheOverload: 'Read cache overload', queuedIoJobs: 'Queued I/O jobs',
+  queuedTrackerAnnounces: 'Queued tracker announces', requestLatency: 'Request latency', microseconds: '{{value}} µs',
   averageQueueTime: 'Average time in queue', totalQueuedSize: 'Total queued size', seconds: '{{value}}s',
 } as const;

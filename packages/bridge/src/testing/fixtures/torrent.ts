@@ -1,6 +1,7 @@
 // Deterministic torrent/maindata fixture factory for tests.
 // All fields required by the Torrent type are populated.
 
+import type { MaindataSyncChangedEvent } from '../../types';
 import type {
   Torrent,
   SyncMainData,
@@ -199,4 +200,22 @@ export function createDeltaMaindata(
   };
 
   return delta;
+}
+
+export function makeEvent(revision: number, serverState?: Partial<SyncServerState>): MaindataSyncChangedEvent {
+  return {
+    server_id: 'mock-server-id',
+    session_generation: 1,
+    revision,
+    rid: revision,
+    health: {
+      state: 'healthy',
+      consecutive_errors: 0,
+      last_success_ts: Math.floor(Date.now() / 1000),
+      last_error_ts: null,
+      last_error_message: null,
+    },
+    changed_resources: serverState ? ['server_state'] : ['torrents'],
+    delta: serverState ? { server_state: serverState } : null,
+  };
 }

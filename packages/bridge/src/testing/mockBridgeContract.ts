@@ -1,6 +1,7 @@
 // Test-only suite for assertions that desktop and mobile mock bridges must satisfy identically.
 // Imported by each app's mock bridge test; never by production code.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeEvent } from './fixtures/torrent';
 import type { MobileBridge } from '../contracts';
 import type { MaindataSyncChangedEvent, WorkspaceView, WorkspaceViewRequest } from '../types';
 
@@ -22,24 +23,6 @@ export function getAutomation<T extends AutomationControl = AutomationControl>()
   const control = (globalThis as { __TAURENT_AUTOMATION__?: T }).__TAURENT_AUTOMATION__;
   if (!control) throw new Error('Expected the mock bridge to register a window automation control');
   return control;
-}
-
-export function makeEvent(revision: number): MaindataSyncChangedEvent {
-  return {
-    server_id: 'mock-server-id',
-    session_generation: 1,
-    revision,
-    rid: revision,
-    health: {
-      state: 'healthy',
-      consecutive_errors: 0,
-      last_success_ts: Math.floor(Date.now() / 1000),
-      last_error_ts: null,
-      last_error_message: null,
-    },
-    changed_resources: ['torrents'],
-    delta: null,
-  };
 }
 
 export function makeRequest(overrides: Partial<WorkspaceViewRequest> = {}): WorkspaceViewRequest {
@@ -139,6 +122,7 @@ export function describeMockBridgeContract(bridge: ContractBridge): void {
         supports_file_download: true,
         supports_file_renaming: true,
         supports_folder_renaming: true,
+        supports_latency_statistics: true,
         supports_metadata_api: true,
         supports_pause_resume: true,
         supports_piece_availability: true,

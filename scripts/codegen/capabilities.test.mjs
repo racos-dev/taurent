@@ -38,6 +38,7 @@ const EXPECTED_CAPABILITY_NAMES = [
   'supports_file_download',
   'supports_file_renaming',
   'supports_folder_renaming',
+  'supports_latency_statistics',
   'supports_metadata_api',
   'supports_pause_resume',
   'supports_piece_availability',
@@ -129,7 +130,7 @@ test('parseToml returns corrected shape with safe defaults', () => {
   assert.equal(tomlData.corrections['2.7.0'], '2.8.0');
 });
 
-test('collectCapabilities returns all 21 names alphabetically sorted', () => {
+test('collectCapabilities returns all names alphabetically sorted', () => {
   const tomlData = parseToml(realTomlPath);
   const caps = collectCapabilities(tomlData);
   assert.equal(caps.length, EXPECTED_CAPABILITY_NAMES.length);
@@ -375,10 +376,10 @@ test('buildAddedInMap marks unreleased caps as "unreleased"', () => {
   const tomlData = parseToml(realTomlPath);
   const map = buildAddedInMap(tomlData);
 
-  // Three caps marked app_version = "unreleased" in [versions].
   assert.equal(map.supports_rss_clone, 'unreleased');
   assert.equal(map.supports_speed_limits_api, 'unreleased');
   assert.equal(map.supports_file_download, 'unreleased');
+  assert.equal(map.supports_latency_statistics, 'unreleased');
 });
 
 test('buildAddedInMap picks earliest semver occurrence regardless of TOML key order', () => {

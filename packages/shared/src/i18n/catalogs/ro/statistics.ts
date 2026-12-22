@@ -12,5 +12,6 @@ export const romanianStatistics = {
   readCacheHits: 'Regăsiri reușite în cache-ul de citire', totalBufferSize: 'Dimensiunea totală a memoriei tampon',
   performance: 'Statistici de performanță', writeCacheOverload: 'Supraîncărcarea cache-ului de scriere',
   readCacheOverload: 'Supraîncărcarea cache-ului de citire', queuedIoJobs: 'Operațiuni I/O în coadă',
+  queuedTrackerAnnounces: 'Anunțuri către trackere în coadă', requestLatency: 'Latența cererilor', microseconds: '{{value}} µs',
   averageQueueTime: 'Timp mediu în coadă', totalQueuedSize: 'Dimensiunea totală din coadă', seconds: '{{value}} s',
 } satisfies CatalogShape<EnglishCatalogs['statistics']>;

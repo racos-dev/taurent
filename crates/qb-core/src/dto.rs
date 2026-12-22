@@ -767,6 +767,11 @@ pub struct MaindataServerState {
     pub global_ratio: Option<String>,
     #[serde(default)]
     pub queued_io_jobs: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_tracker_announces: Option<u64>,
+    /// Peer request latency in microseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_latency: Option<u64>,
     #[serde(default)]
     pub read_cache_hits: Option<f64>,
     #[serde(default, deserialize_with = "deserialize_option_string_or_number")]
@@ -783,6 +788,17 @@ pub struct MaindataServerState {
     pub write_cache_overload: Option<String>,
     #[serde(flatten)]
     pub unknown: BTreeMap<String, serde_json::Value>,
+}
+
+/// Keep malformed statistics out of both raw sync events and typed snapshots.
+pub(crate) fn normalize_latency_statistics(state: &mut serde_json::Value) {
+    if let Some(fields) = state.as_object_mut() {
+        for key in ["queued_tracker_announces", "request_latency"] {
+            if fields.get(key).is_some_and(|v| !v.is_u64()) {
+                fields.remove(key);
+            }
+        }
+    }
 }
 
 // ============================================================================

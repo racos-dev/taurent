@@ -225,8 +225,7 @@ mod tests {
 
     #[test]
     fn test_resolve_v216_all_webapi_caps() {
-        // v2.16.0 unlocks every webapi-version-keyed capability, including
-        // speed_limits_api and file_download.
+        assert!(!QbResolver::resolve("2.15.4", "").supports_latency_statistics);
         let caps = QbResolver::resolve("2.16.0", "");
         assert!(caps.supports_api_key_auth);
         assert!(caps.supports_basic_auth);
@@ -234,6 +233,7 @@ mod tests {
         assert!(caps.supports_file_download);
         assert!(caps.supports_file_renaming);
         assert!(caps.supports_folder_renaming);
+        assert!(caps.supports_latency_statistics);
         assert!(caps.supports_metadata_api);
         assert!(caps.supports_piece_availability);
         assert!(caps.supports_process_info);
@@ -327,6 +327,7 @@ mod tests {
                 "supports_file_download" => caps.supports_file_download,
                 "supports_file_renaming" => caps.supports_file_renaming,
                 "supports_folder_renaming" => caps.supports_folder_renaming,
+                "supports_latency_statistics" => caps.supports_latency_statistics,
                 "supports_metadata_api" => caps.supports_metadata_api,
                 "supports_pause_resume" => caps.supports_pause_resume,
                 "supports_piece_availability" => caps.supports_piece_availability,
@@ -373,6 +374,7 @@ mod tests {
                     "supports_file_download" => caps.supports_file_download,
                     "supports_file_renaming" => caps.supports_file_renaming,
                     "supports_folder_renaming" => caps.supports_folder_renaming,
+                    "supports_latency_statistics" => caps.supports_latency_statistics,
                     "supports_metadata_api" => caps.supports_metadata_api,
                     "supports_pause_resume" => caps.supports_pause_resume,
                     "supports_piece_availability" => caps.supports_piece_availability,

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppUpdateInfo } from '@taurent/bridge/contracts';
+import { makeEvent } from '@taurent/bridge/testing/fixtures/torrent';
 import type { WorkspaceView } from '@taurent/bridge/types';
 import {
   describeMockBridgeContract,
   getAutomation,
-  makeEvent,
   makeRequest,
   type AutomationControl,
 } from '@taurent/bridge/testing/mockBridgeContract';
