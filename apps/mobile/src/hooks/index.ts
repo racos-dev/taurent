@@ -55,5 +55,3 @@ export { useFiltersFormState } from '@taurent/web-core/hooks';
 // Screen-model hooks — compose useQBClient + BridgeAdapter + web-core model
 export { useSearchScreen } from './useSearchScreen';
 export { useRssScreen } from './useRssScreen';
-export { useTorrentDetailMutations } from './useTorrentDetailMutations';
-export type { UseTorrentDetailMutationsOptions } from './useTorrentDetailMutations';

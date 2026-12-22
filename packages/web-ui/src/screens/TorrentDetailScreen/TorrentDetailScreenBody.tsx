@@ -30,14 +30,6 @@ const FILE_PREVIEW_LIMIT = 50;
 
 const TAB_IDS = ['overview', 'trackers', 'peers', 'files', 'httpSources'] as const satisfies readonly DetailTab[];
 
-function normalizeHttpSourceUrls(value: string): string {
-  return value
-    .split(/[\n,]+/)
-    .map((url) => url.trim())
-    .filter(Boolean)
-    .join('|');
-}
-
 export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(({
   torrent,
   properties,
@@ -143,10 +135,8 @@ export const TorrentDetailScreenBody = React.memo<TorrentDetailScreenBodyProps>(
     && Boolean(handleAddHttpSources && handleEditHttpSource && handleRemoveHttpSource);
 
   const submitHttpSources = React.useCallback(() => {
-    if (!handleAddHttpSources) return;
-    const urls = normalizeHttpSourceUrls(newHttpSourceUrls);
-    if (!urls) return;
-    void handleAddHttpSources(urls)
+    if (!handleAddHttpSources || !/[^\s,]/.test(newHttpSourceUrls)) return;
+    void handleAddHttpSources(newHttpSourceUrls)
       .then(() => {
         setNewHttpSourceUrls('');
         setShowAddHttpSources(false);

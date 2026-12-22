@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  failNextMutation,
   getFirstVisibleTorrentRow,
   getTorrentRowLocator,
   getVisibleTorrentRow,
   gotoDesktop,
+  readPendingMutationFailure,
   readRecordedCalls,
   readTorrentRowHash,
   submitPrimary,
@@ -435,4 +437,50 @@ test.describe('desktop torrent commands', () => {
     call = await expectRecordedCall(page, 'torrents.setShareLimits');
     expect(call.args).toEqual([[expectedHash], -1, -1]);
   });
+});
+
+test('HTTP sources and trackers retain failed input and close after retry', async ({ page }) => {
+  await loadMainWindow(page);
+  const row = getFirstVisibleTorrentRow(page);
+  const hash = await readRequiredTorrentRowHash(row);
+  await row.click();
+  await page.getByRole('tab', { name: 'HTTP Sources' }).click();
+  await page.getByText('URL', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Add HTTP sources/ }).click();
+  const input = page.getByPlaceholder(/example.com\/file,/);
+  const urls = 'https://a.example/file, https://b.example/file';
+  await input.fill(', ,');
+  await input.press('Enter');
+  await expect(input).toHaveValue(', ,');
+  await input.fill(urls);
+  await failNextMutation(page, 'torrents.addWebSeeds', 'Source rejected');
+  await input.press('Enter');
+  // The app retries mutations once before reporting failure.
+  await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
+  await failNextMutation(page, 'torrents.addWebSeeds', 'Source rejected');
+  await expect(page.getByText('Torrent action failed. Try again.')).toBeVisible();
+  await expect(input).toHaveValue(urls);
+  await input.press('Enter');
+  await expect(input).toBeHidden();
+  const calls = (await readRecordedCalls(page)).filter((call) => call.name === 'torrents.addWebSeeds');
+  expect(calls).toHaveLength(3);
+  expect(calls[2].args).toEqual([hash, 'https://a.example/file|https://b.example/file']);
+
+  await page.getByRole('tab', { name: 'Trackers' }).click();
+  await page.getByText('URL', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Add trackers/ }).click();
+  const tracker = page.getByPlaceholder('https://tracker.example.com/announce');
+  const trackerUrl = 'https://tracker.example/announce';
+  await tracker.fill(trackerUrl);
+  await failNextMutation(page, 'torrents.addTrackers', 'Network error');
+  await tracker.press('Enter');
+  await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
+  await failNextMutation(page, 'torrents.addTrackers', 'Network error');
+  await expect(page.getByText('Cannot reach the server. Check the address and your network connection.')).toBeVisible();
+  await expect(tracker).toHaveValue(trackerUrl);
+  await tracker.press('Enter');
+  await expect(tracker).toBeHidden();
+  const trackerCalls = (await readRecordedCalls(page)).filter((call) => call.name === 'torrents.addTrackers');
+  expect(trackerCalls).toHaveLength(3);
+  expect(trackerCalls[2].args).toEqual([hash, trackerUrl]);
 });

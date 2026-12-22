@@ -8,9 +8,10 @@ import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shar
 import { useTorrentProperties, useTorrentTrackers, useTorrentFiles, useTorrentPeers, useTorrentWebSeeds } from '../../hooks/torrents/useTorrentDetails';
 import { useLiveTorrentByHash } from '../../hooks/torrents/useLiveTorrentByHash';
 import { useTorrentActions } from '../../hooks/torrents/useTorrentActions';
-import { useMutation } from '@tanstack/react-query';
+import { invalidateTorrentTrackers } from '@taurent/web-core/query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { useBanPeersWithPeerInvalidation, useAddPeersWithPeerInvalidation } from '@taurent/web-core/hooks';
+import { useTorrentDetailMutations, useAddPeersWithPeerInvalidation } from '@taurent/web-core/hooks';
 import { useSelectedTorrentDetailSync } from '@taurent/web-core/sync';
 import { useQBClient, useMaindataState } from '../../connection';
 import {
@@ -24,7 +25,7 @@ import {
 import { DesktopTorrentDetailsFilesSection } from '../TorrentDetail/DesktopTorrentDetailsFilesSection';
 import { useTorrentDetailController, type DetailTab } from '@taurent/web-core/screens';
 import type { PeerRow } from '@taurent/web-core/hooks';
-import type { Tracker, TorrentFile, WebSeed } from '@taurent/shared/types/qbittorrent';
+import type { Tracker, WebSeed } from '@taurent/shared/types/qbittorrent';
 import { openTorrentTextDialogWindow } from '../../windows/dialogs/torrentTextDialogWindow';
 import { openTorrentNumericDialogWindow } from '../../windows/dialogs/torrentNumericDialogWindow';
 import { openTorrentDeleteDialogWindow } from '../../windows/dialogs/torrentDeleteDialogWindow';
@@ -61,14 +62,6 @@ function PeersTabCoordinator({ paneOpen, activeTab, peersRefetch, selectedTorren
 
 function clampHeight(height: number): number {
   return Math.min(MAX_PANEL_HEIGHT, Math.max(MIN_PANEL_HEIGHT, height));
-}
-
-function normalizeHttpSourceUrls(value: string): string {
-  return value
-    .split(/[\n,]+/)
-    .map((url) => url.trim())
-    .filter(Boolean)
-    .join('|');
 }
 
 export function DetailPanel() {
@@ -221,68 +214,42 @@ export function DetailPanel() {
   const supportsWebseedManagement = capabilities.supportsWebseedManagement;
   const supportsFileRenaming = capabilities.supportsFileRenaming;
 
-  // ─── Add trackers mutation ────────────────────────────────────────────────
-  const addTrackerMutation = useMutation({
-    mutationFn: (vars: { hash: string; urls: string }) =>
-      BridgeAdapter.torrents.addTrackers(vars.hash, vars.urls),
-    onSuccess: () => {
-      // Refetch trackers so the desktop surface updates promptly
-      void trackersRefetch();
-    },
-  });
-
-  // ─── Ban peers mutation ────────────────────────────────────────────────────
-  const banPeersMutation = useBanPeersWithPeerInvalidation({
-    scope: { serverId, sessionGeneration, isConnected },
-    mutationFn: (peers) => BridgeAdapter.transfer.banPeers(peers),
-    hash: panelTorrentHash ?? '',
+  const scope = { serverId, sessionGeneration, isConnected };
+  const {
+    addTrackerMutation,
+    banPeersMutation,
+    addHttpSourcesMutation,
+    editHttpSourceMutation,
+    removeHttpSourceMutation,
+  } = useTorrentDetailMutations(scope, panelTorrentHash ?? '', BridgeAdapter, (err) => {
+    toast.error(formatError(err, 'torrent-action'));
   });
 
   // ─── Add peers mutation ─────────────────────────────────────────────────────
   const addPeersMutation = useAddPeersWithPeerInvalidation({
-    scope: { serverId, sessionGeneration, isConnected },
+    scope,
     mutationFn: (peers) => BridgeAdapter.torrents.addPeers([panelTorrentHash ?? ''], peers),
     hash: panelTorrentHash ?? '',
   });
 
-  // ─── Edit tracker mutation ────────────────────────────────────────────────
+  const queryClient = useQueryClient();
+  const trackerOptions = {
+    onMutate: () => scope,
+    onSuccess: (_data: unknown, { hash }: { hash: string }, submittedScope: typeof scope) => {
+      invalidateTorrentTrackers(queryClient, submittedScope, hash);
+    },
+  };
   const editTrackerMutation = useMutation({
     mutationFn: (vars: { hash: string; origUrl: string; newUrl: string }) =>
       BridgeAdapter.torrents.editTracker(vars.hash, vars.origUrl, vars.newUrl),
-    onSuccess: () => { void trackersRefetch(); },
+    ...trackerOptions,
   });
 
   // ─── Remove tracker mutation ──────────────────────────────────────────────
   const removeTrackerMutation = useMutation({
     mutationFn: (vars: { hash: string; urls: string }) =>
       BridgeAdapter.torrents.removeTrackers(vars.hash, vars.urls),
-    onSuccess: () => { void trackersRefetch(); },
-  });
-
-  // ─── HTTP source mutations ───────────────────────────────────────────────
-  const addHttpSourcesMutation = useMutation({
-    mutationFn: (vars: { hash: string; urls: string }) =>
-      BridgeAdapter.torrents.addWebSeeds(vars.hash, vars.urls),
-    onSuccess: () => { void webSeedsRefetch(); },
-  });
-
-  const editHttpSourceMutation = useMutation({
-    mutationFn: (vars: { hash: string; origUrl: string; newUrl: string }) =>
-      BridgeAdapter.torrents.editWebSeed(vars.hash, vars.origUrl, vars.newUrl),
-    onSuccess: () => { void webSeedsRefetch(); },
-  });
-
-  const removeHttpSourceMutation = useMutation({
-    mutationFn: (vars: { hash: string; urls: string }) =>
-      BridgeAdapter.torrents.removeWebSeeds(vars.hash, vars.urls),
-    onSuccess: () => { void webSeedsRefetch(); },
-  });
-
-  // ─── Set file priority mutation ───────────────────────────────────────────
-  const setFilePriorityMutation = useMutation({
-    mutationFn: (vars: { hash: string; ids: number[]; priority: number }) =>
-      BridgeAdapter.torrents.setFilePriority(vars.hash, vars.ids, vars.priority),
-    onSuccess: () => { void filesRefetch(); },
+    ...trackerOptions,
   });
 
   // ─── Tracker context menu handlers ────────────────────────────────────────
@@ -300,10 +267,11 @@ export function DetailPanel() {
       hash: panelTorrentHash,
       origUrl: editingTracker.url,
       newUrl: editTrackerUrl.trim(),
-    });
-    setEditingTracker(null);
-    setEditTrackerUrl('');
-  }, [editingTracker, panelTorrentHash, editTrackerUrl, editTrackerMutation]);
+    }).then(() => {
+      setEditingTracker(null);
+      setEditTrackerUrl('');
+    }).catch((err) => { toast.error(formatError(err, 'torrent-action')); });
+  }, [formatError, editingTracker, panelTorrentHash, editTrackerUrl, editTrackerMutation]);
 
   const handleRemoveTracker = useCallback((tracker: Tracker) => {
     if (!panelTorrentHash) return;
@@ -343,11 +311,10 @@ export function DetailPanel() {
   }, []);
 
   const handleAddHttpSourcesSubmit = useCallback(() => {
-    const urls = normalizeHttpSourceUrls(newHttpSourceUrls);
-    if (!panelTorrentHash || !urls) return;
+    if (!panelTorrentHash || !/[^\s,]/.test(newHttpSourceUrls)) return;
     void addHttpSourcesMutation.mutateAsync({
       hash: panelTorrentHash,
-      urls,
+      urls: newHttpSourceUrls,
     }).then(() => {
       closeAddHttpSources();
     }).catch((err) => {
@@ -392,37 +359,15 @@ export function DetailPanel() {
   }, [formatError, panelTorrentHash, removeHttpSourceMutation]);
 
   // ─── File toggle/priority handlers ────────────────────────────────────────
-  const handleFileToggle = useCallback((fileIndex: number, enabled: boolean) => {
+  const { setFilePriority } = desktopActions;
+  const changeFilePriority = useCallback((fileIds: number[], priority: number) => {
     if (!panelTorrentHash) return;
-    void setFilePriorityMutation.mutateAsync({
-      hash: panelTorrentHash,
-      ids: [fileIndex],
-      priority: enabled ? 1 : 0,
-    }).catch((err) => {
+    void setFilePriority.mutateAsync({ hash: panelTorrentHash, fileIds, priority }).catch((err) => {
       toast.error(formatError(err, 'torrent-action'), {
         dedupeKey: 'desktop-detail-panel:file-priority',
       });
     });
-  }, [formatError, panelTorrentHash, setFilePriorityMutation]);
-
-  const handleToggleAllFiles = useCallback((enabled: boolean) => {
-    if (!panelTorrentHash || !files) return;
-    const ids = files.map((f) => f.index);
-    void setFilePriorityMutation.mutateAsync({
-      hash: panelTorrentHash,
-      ids,
-      priority: enabled ? 1 : 0,
-    });
-  }, [panelTorrentHash, files, setFilePriorityMutation]);
-
-  const handleFilePriorityChange = useCallback((file: TorrentFile) => {
-    if (!panelTorrentHash) return;
-    void setFilePriorityMutation.mutateAsync({
-      hash: panelTorrentHash,
-      ids: [file.index],
-      priority: file.priority,
-    });
-  }, [panelTorrentHash, setFilePriorityMutation]);
+  }, [formatError, panelTorrentHash, setFilePriority]);
 
   // ─── Build controller ─────────────────────────────────────────────────────
   // Derive displayStatus from torrent state
@@ -452,17 +397,14 @@ export function DetailPanel() {
       setForceStart: desktopActions.forceStart,
       setDownloadLimit: desktopActions.setDownloadLimit,
       setUploadLimit: desktopActions.setUploadLimit,
-      setFilePriority: desktopActions.setFilePriority,
+      setFilePriority,
       rename: supportsFileRenaming ? desktopActions.setName : undefined,
       relocate: desktopActions.setLocation,
       increasePriority: desktopActions.increasePriority,
       decreasePriority: desktopActions.decreasePriority,
     },
     addTrackerMutation,
-    banPeersMutation: {
-      isPending: banPeersMutation.isPending,
-      mutateAsync: banPeersMutation.mutateAsync,
-    },
+    banPeersMutation,
     addPeersMutation: {
       isPending: addPeersMutation.isPending,
       mutateAsync: addPeersMutation.mutateAsync,
@@ -841,9 +783,9 @@ export function DetailPanel() {
                 isLoading={filesLoading}
                 error={filesError}
                 onRetry={filesRefetch}
-                onFilePriority={handleFilePriorityChange}
-                onFileToggle={handleFileToggle}
-                onToggleAll={handleToggleAllFiles}
+                onFilePriority={(file) => changeFilePriority([file.index], file.priority)}
+                onFileToggle={(index, enabled) => changeFilePriority([index], enabled ? 1 : 0)}
+                onToggleAll={(enabled) => files && changeFilePriority(files.map((file) => file.index), enabled ? 1 : 0)}
                 contentPath={torrent.content_path}
                 totalFileCount={files?.length ?? 0}
               />

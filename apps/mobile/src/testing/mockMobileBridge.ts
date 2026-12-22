@@ -727,6 +727,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       addTrackers(hash: string, urls: string) {
         recordCall('torrents.addTrackers', [hash, urls]);
+        const error = maybeFail('torrents.addTrackers');
+        if (error) return Promise.reject(error);
         return Promise.resolve(OK());
       },
 
@@ -747,6 +749,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       addWebSeeds(_hash: string, _urls: string) {
         recordCall('torrents.addWebSeeds', [_hash, _urls]);
+        const error = maybeFail('torrents.addWebSeeds');
+        if (error) return Promise.reject(error);
         return Promise.resolve(OK());
       },
 

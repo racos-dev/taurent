@@ -663,7 +663,12 @@ function createMockBridge(): DesktopBridge {
         }
         return Promise.resolve(OK());
       },
-      addTrackers() { return Promise.resolve(OK()); },
+      addTrackers(hash: string, urls: string) {
+        recordCall('torrents.addTrackers', [hash, urls]);
+        const error = maybeFail('torrents.addTrackers');
+        if (error) return Promise.reject(error);
+        return Promise.resolve(OK());
+      },
       editTracker() { return Promise.resolve(OK()); },
       removeTrackers() { return Promise.resolve(OK()); },
       getWebSeeds() { return Promise.resolve({ webseeds: [], session_generation: GEN, server_id: null }); },
