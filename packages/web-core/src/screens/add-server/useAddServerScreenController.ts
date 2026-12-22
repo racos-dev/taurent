@@ -15,7 +15,7 @@
 //   });
 
 import { useState, useCallback, useMemo } from 'react';
-import { formatUserMessageForContext } from '@taurent/shared/utils/error';
+import { formatUserMessageForContext, getErrorMessage } from '@taurent/shared/utils/error';
 import { validateUrl } from './normalizeUrl';
 
 export type AddServerValidationError =
@@ -38,7 +38,7 @@ export interface AddServerScreenControllerOptions {
     apiKey?: string,
     allowInvalidCerts?: boolean,
   ) => Promise<{ id: string }>;
-  /** When provided, the added server is removed again if `onSuccess` fails. */
+  /** Roll back a failed first connection unless a newer operation superseded it. */
   removeServer?: (serverId: string) => Promise<void>;
   /** Called after successful server addition with the new server id */
   onSuccess: (serverId: string) => void | Promise<void>;
@@ -222,6 +222,8 @@ export function useAddServerScreenController({
       try {
         await onSuccess(newServer.id);
       } catch (error) {
+        if (getErrorMessage(error) === 'stale_session_generation') throw error;
+
         // A failed first connection should not leave a saved server behind: it
         // would be duplicated on retry. Preserve the original error.
         try {

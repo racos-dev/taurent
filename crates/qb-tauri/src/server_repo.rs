@@ -62,7 +62,10 @@ pub struct ServerRecordMeta {
 pub type ServerRepoStateHandle = Mutex<ServerRepositoryState>;
 
 /// Initialize the server repository from the given store file.
-pub fn init_repository(app: &AppHandle, store_file: &str) -> Result<ServerRepositoryState, String> {
+pub fn init_repository<R: Runtime>(
+    app: &AppHandle<R>,
+    store_file: &str,
+) -> Result<ServerRepositoryState, String> {
     let store = app
         .store(store_file)
         .map_err(|e| format!("Failed to open store '{}': {}", store_file, e))?;

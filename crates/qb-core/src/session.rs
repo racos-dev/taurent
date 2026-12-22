@@ -133,16 +133,26 @@ pub struct SessionManager {
     server_identity: Option<ServerIdentity>,
     http_client: Option<Client>,
     session_cookie: Option<String>,
+    // Atomic switches compete even while the public generation stays unchanged.
+    attempt: u64,
 }
 
 impl SessionManager {
     pub fn new() -> Self {
-        Self {
-            state: SessionState::new(),
-            server_identity: None,
-            http_client: None,
-            session_cookie: None,
-        }
+        Self::default()
+    }
+
+    pub fn begin_attempt(&mut self) -> u64 {
+        self.attempt += 1;
+        self.attempt
+    }
+
+    pub fn current_attempt(&self) -> u64 {
+        self.attempt
+    }
+
+    pub fn is_current_attempt(&self, attempt: u64) -> bool {
+        self.attempt == attempt
     }
 
     pub fn get_state(&self) -> &SessionState {
@@ -179,7 +189,7 @@ impl SessionManager {
         self.state.supports_pause_resume = supports_pause_resume;
         self.http_client = Some(client);
         log::info!("Session connected to server: {}", server.id);
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     /// Store the resolved webapi version string and capability set on the
@@ -222,7 +232,7 @@ impl SessionManager {
         self.state.status = SessionStatus::Connecting;
         self.state.last_error = None;
         log::info!("Session connecting to server: {}", server_id);
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     /// Disconnect and clear session (including cookie).
@@ -236,12 +246,13 @@ impl SessionManager {
         self.http_client = None;
         self.clear_resolved_capabilities();
         log::info!("Session disconnected (identity preserved for reconnect)");
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     /// Reconnect using the previously stored server identity and credentials.
     /// Returns `Err` if no server was previously set.
     pub fn reconnect(&mut self) -> Result<u64, &'static str> {
+        self.begin_attempt();
         let Some(server_identity) = self.server_identity.as_ref() else {
             return Err("Cannot reconnect: no server currently connected");
         };
@@ -252,7 +263,7 @@ impl SessionManager {
         self.state.status = SessionStatus::Connecting;
         self.state.last_error = None;
         log::info!("Session reconnecting to server: {}", server_identity.id);
-        Ok(self.increment_generation_internal())
+        Ok(self.state.increment_generation())
     }
 
     /// Returns the session cookie for authenticated requests.
@@ -273,14 +284,15 @@ impl SessionManager {
             "Session switched from server {:?} to new server",
             old_server_id
         );
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     pub fn set_error(&mut self, error: String) -> u64 {
         self.state.status = SessionStatus::Error;
         self.state.last_error = Some(error.clone());
         log::error!("Session error: {}", error);
-        self.increment_generation_internal()
+        // A failed probe of the active server must not cancel an atomic switch.
+        self.state.increment_generation()
     }
 
     /// Full teardown: disconnect and also clear the stored server identity.
@@ -294,7 +306,7 @@ impl SessionManager {
         self.session_cookie = None;
         self.http_client = None;
         self.clear_resolved_capabilities();
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     /// Clear error and transition to Disconnected.
@@ -303,7 +315,7 @@ impl SessionManager {
         self.state.status = SessionStatus::Disconnected;
         self.state.last_error = None;
         log::info!("Session error cleared");
-        self.increment_generation_internal()
+        self.advance_session()
     }
 
     /// Refresh the session after a server restart by updating the HTTP client
@@ -317,7 +329,8 @@ impl SessionManager {
         log::info!("Session refreshed (client and cookie updated, generation unchanged)");
     }
 
-    fn increment_generation_internal(&mut self) -> u64 {
+    fn advance_session(&mut self) -> u64 {
+        self.begin_attempt();
         self.state.increment_generation()
     }
 }
