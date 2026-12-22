@@ -84,7 +84,7 @@ export function buildMockSnapshot(
       supports_share_limit_action: !params.has('mockLegacyShareLimits'),
       supports_share_limits_mode: !params.has('mockLegacyShareLimits'),
       supports_search: true,
-      supports_speed_limits_api: true,
+      supports_speed_limits_api: !params.has('mockLegacySpeedLimits'),
       supports_tags: true,
       supports_torrent_comments: true,
       supports_tracker_editing: true,
@@ -346,7 +346,23 @@ export function createMockSession() {
     return Promise.resolve({ session_generation: 1, server_id: state.activeServerId, success: true });
   }
 
-  return { state, api, reset, recordCall, maybeFail, emitSession, getFreeSpaceAtPath, setSessionPaused };
+  // Distinct, non-round values so tests can tell every field apart and catch rounding.
+  function getSpeedLimits() {
+    recordCall('transfer.getSpeedLimits', []);
+    const error = maybeFail('transfer.getSpeedLimits');
+    if (error) return Promise.reject(error);
+    const limits = { dl_limit: 50 * 1024, up_limit: 1500, alt_dl_limit: 10 * 1024, alt_up_limit: 0 };
+    return Promise.resolve({ session_generation: 1, server_id: state.activeServerId, limits });
+  }
+
+  function setSpeedLimits(limits: unknown, sessionGeneration: number) {
+    recordCall('transfer.setSpeedLimits', [limits, sessionGeneration]);
+    const error = maybeFail('transfer.setSpeedLimits');
+    if (error) return Promise.reject(error);
+    return Promise.resolve({ session_generation: sessionGeneration, server_id: state.activeServerId, success: true });
+  }
+
+  return { state, api, reset, getSpeedLimits, setSpeedLimits, recordCall, maybeFail, emitSession, getFreeSpaceAtPath, setSessionPaused };
 }
 
 /** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */

@@ -376,6 +376,14 @@ export interface Category {
   savePath: string;
 }
 
+/** Both sets of global limits in bytes per second (0 = unlimited). */
+export interface SpeedLimits {
+  up_limit: number;
+  dl_limit: number;
+  alt_up_limit: number;
+  alt_dl_limit: number;
+}
+
 // Transfer info — standalone contract for GET /api/v2/transfer/info.
 //
 // Core fields are required. `free_space_on_disk` is optional — qBittorrent

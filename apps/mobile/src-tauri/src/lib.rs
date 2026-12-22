@@ -168,6 +168,8 @@ pub fn run() {
             transfer::get_speed_limits_mode,
             transfer::toggle_speed_limits_mode,
             transfer::set_session_paused,
+            transfer::get_speed_limits,
+            transfer::set_speed_limits,
             transfer::ban_peers,
             qb_torrents::start_search,
             qb_torrents::stop_search,

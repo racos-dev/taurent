@@ -1598,6 +1598,8 @@ describe('bridge contract coverage', () => {
     await bridge.application.setPreferences({ save_path: '/downloads' });
     await bridge.application.getFreeSpaceAtPath('/downloads');
     await bridge.transfer.setSessionPaused(true);
+    await bridge.transfer.getSpeedLimits();
+    await bridge.transfer.setSpeedLimits({ up_limit: 1, dl_limit: 2, alt_up_limit: 3, alt_dl_limit: 0 }, 7);
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
@@ -1609,6 +1611,8 @@ describe('bridge contract coverage', () => {
       ['set_preferences', { prefs: { save_path: '/downloads' } }],
       ['get_free_space_at_path', { path: '/downloads' }],
       ['set_session_paused', { paused: true }],
+      ['get_speed_limits'],
+      ['set_speed_limits', { limits: { up_limit: 1, dl_limit: 2, alt_up_limit: 3, alt_dl_limit: 0 }, sessionGeneration: 7 }],
     ]);
   });
 });

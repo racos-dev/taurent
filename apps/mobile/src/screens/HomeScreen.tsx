@@ -19,6 +19,7 @@ import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
 import { Icon } from '../ui/Icon';
 import { RetryButton, StateCard, Button } from '@taurent/web-ui';
 import { HomeScreenBody, SpeedLimitsModal } from '@taurent/web-ui';
+import { AllSpeedLimitsDialog } from '../components/AllSpeedLimitsDialog';
 import { mobileCenteredStateClassName } from '../ui/mobileScreenLayout';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
@@ -38,7 +39,7 @@ export function HomeScreen() {
   ], [torrentT]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { isConnected, isConnecting, isHydrated, serverName, error, disconnect, retry, capabilities } = useQBClient();
+  const { isConnected, isConnecting, isHydrated, serverName, error, disconnect, retry, capabilities, serverId, sessionGeneration } = useQBClient();
   const { servers } = useServerManager();
 
   // ── URL filter params ────────────────────────────────────────────────────────
@@ -375,7 +376,14 @@ export function HomeScreen() {
       onToggleSessionPaused={handleToggleSessionPaused}
       isTogglingSessionPaused={session.isPending}
     />
-      {showSpeedLimitsModal && (
+      {showSpeedLimitsModal && capabilities.supportsSpeedLimitsApi && (
+        <AllSpeedLimitsDialog
+          key={sessionGeneration}
+          scope={{ serverId, sessionGeneration, isConnected }}
+          onClose={() => setShowSpeedLimitsModal(false)}
+        />
+      )}
+      {showSpeedLimitsModal && !capabilities.supportsSpeedLimitsApi && (
         <SpeedLimitsModal
           downloadLimit={currentDlLimitBytes}
           uploadLimit={currentUlLimitBytes}

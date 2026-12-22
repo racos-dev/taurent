@@ -748,6 +748,8 @@ function createMockBridge(): DesktopBridge {
       },
       getSpeedLimitsMode() { return Promise.resolve({ mode: false, session_generation: GEN, server_id: null } as never); },
       setSessionPaused: session.setSessionPaused,
+      getSpeedLimits: session.getSpeedLimits,
+      setSpeedLimits: session.setSpeedLimits,
       toggleSpeedLimitsMode() { return Promise.resolve(OK()); },
       getDownloadLimit() { return Promise.resolve({ limit: 0, session_generation: GEN, server_id: null } as never); },
       setDownloadLimit(limit: number) {

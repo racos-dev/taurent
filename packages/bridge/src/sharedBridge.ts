@@ -1,4 +1,5 @@
 import type { Preferences } from '@taurent/shared/types/qbittorrent';
+import type { SpeedLimits } from '@taurent/shared';
 import type { Transport } from './transport';
 import type {
   OperationResponse,
@@ -14,6 +15,7 @@ import type {
   SyncTorrentPeers,
   TransferInfoResponse,
   SpeedLimitsModeResponse,
+  SpeedLimitsResponse,
   DownloadLimitResponse,
   UploadLimitResponse,
   CategoriesResponse,
@@ -199,6 +201,12 @@ export function createCommonCommandHelpers(t: Transport) {
       },
       async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
         return t.invoke('get_speed_limits_mode');
+      },
+      async getSpeedLimits(): Promise<SpeedLimitsResponse> {
+        return t.invoke('get_speed_limits');
+      },
+      async setSpeedLimits(limits: SpeedLimits, sessionGeneration: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_speed_limits', { limits, sessionGeneration });
       },
       async setSessionPaused(paused: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_session_paused', { paused });

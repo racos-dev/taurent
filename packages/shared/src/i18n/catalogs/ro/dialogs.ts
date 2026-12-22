@@ -21,6 +21,8 @@ export const romanianDialogs = {
     title: 'Instalează extensia de căutare', description: 'Introdu adresa URL sau calea sursei extensiei',
   },
   speedLimits: {
+    loadFailed: 'Limitele de viteză nu au putut fi încărcate. Închide și încearcă din nou.',
+    normal: 'Limite normale', alternative: 'Limite alternative',
     title: 'Limite de viteză', download: 'Descărcare', upload: 'Încărcare',
     unlimitedHint: 'Folosește 0 pentru nelimitat',
   },

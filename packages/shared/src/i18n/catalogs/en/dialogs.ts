@@ -17,6 +17,8 @@ export const englishDialogs = {
     title: 'Install Search Plugin', description: 'Enter a plugin source URL or path',
   },
   speedLimits: {
+    loadFailed: 'Could not load speed limits. Close and try again.',
+    normal: 'Normal limits', alternative: 'Alternative limits',
     title: 'Speed Limits', download: 'Download', upload: 'Upload', unlimitedHint: 'Use 0 for unlimited',
   },
   desktop: {

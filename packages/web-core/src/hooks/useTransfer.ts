@@ -9,9 +9,13 @@
 //     mutationFn: () => BridgeAdapter.transfer.toggleSpeedLimitsMode(),
 //   });
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TransferBridge } from '@taurent/bridge';
+import type { SpeedLimits } from '@taurent/shared';
 import type { QueryScope } from '../query/scope';
 import { invalidateTorrentPeers } from '../query/invalidation';
+import { RESOURCE } from '../query/keys';
 
 // ---------------------------------------------------------------------------
 // Global speed limits
@@ -51,6 +55,42 @@ export async function setSpeedLimitsViaTransfer(
     limits.download === undefined ? undefined : api.setDownloadLimit(limits.download),
     limits.upload === undefined ? undefined : api.setUploadLimit(limits.upload),
   ]);
+}
+
+/**
+ * Editable copy of both sets of limits, for servers with `supportsSpeedLimitsApi`.
+ * Untouched fields keep the server's exact value. `limits` stays undefined, and
+ * nothing can be saved, until a read succeeds. Remount on session change to drop edits.
+ */
+export function useSpeedLimits(
+  bridge: Pick<TransferBridge, 'getSpeedLimits' | 'setSpeedLimits'>,
+  { serverId, sessionGeneration, isConnected }: QueryScope,
+) {
+  const [edits, setEdits] = useState<Partial<SpeedLimits>>({});
+  const query = useQuery({
+    queryKey: [RESOURCE.TRANSFER, serverId, sessionGeneration, 'speed-limits'],
+    queryFn: () => bridge.getSpeedLimits().then((response) => response.limits),
+    enabled: isConnected,
+    retry: false,
+    gcTime: 0,
+  });
+  const limits = query.data && { ...query.data, ...edits };
+  const mutation = useMutation({
+    mutationFn: (next: SpeedLimits) => bridge.setSpeedLimits(next, sessionGeneration),
+    // Send once, now or never: no replay after coming back online.
+    retry: false,
+    networkMode: 'always',
+  });
+
+  return {
+    limits,
+    loadError: limits ? null : query.error,
+    setLimit: (key: keyof SpeedLimits, value: number) => setEdits((prev) => ({ ...prev, [key]: value })),
+    isSaving: mutation.isPending,
+    save: async () => {
+      if (limits) await mutation.mutateAsync(limits);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

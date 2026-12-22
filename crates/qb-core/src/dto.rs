@@ -561,6 +561,39 @@ pub fn parse_transfer_info(raw: &serde_json::Value) -> Result<TransferInfoDto, B
         .map_err(|_| BackendError::invalid_response("transfer info has missing or invalid fields"))
 }
 
+/// Both sets of global speed limits in bytes per second (0 = unlimited), as used
+/// by `transfer/getSpeedLimits` and `transfer/setSpeedLimits` (Web API 2.16.0+).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpeedLimitsDto {
+    pub up_limit: u64,
+    pub dl_limit: u64,
+    pub alt_up_limit: u64,
+    pub alt_dl_limit: u64,
+}
+
+impl SpeedLimitsDto {
+    /// qBittorrent reads each limit as a 32-bit int and treats overflow as 0 (unlimited).
+    pub fn is_in_range(&self) -> bool {
+        [
+            self.up_limit,
+            self.dl_limit,
+            self.alt_up_limit,
+            self.alt_dl_limit,
+        ]
+        .iter()
+        .all(|&limit| limit <= i32::MAX as u64)
+    }
+}
+
+pub fn parse_speed_limits(raw: &serde_json::Value) -> Result<SpeedLimitsDto, BackendError> {
+    raw.is_object()
+        .then(|| SpeedLimitsDto::deserialize(raw).ok())
+        .flatten()
+        .ok_or_else(|| {
+            BackendError::invalid_response("speed limits have missing or invalid fields")
+        })
+}
+
 // ============================================================================
 // Build info DTOs
 // ============================================================================

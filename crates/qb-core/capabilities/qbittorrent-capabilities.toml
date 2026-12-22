@@ -129,7 +129,7 @@ adds = [
 ]
 
 [versions."2.16.0"]
-app_version = "unreleased"
+app_version = "v5.3.0"
 adds = [
   { name = "supports_speed_limits_api", description = "Speed limits get/set API (getSpeedLimits/setSpeedLimits)" },
   { name = "supports_file_download", description = "Torrent file download endpoint (downloadFile)" },
