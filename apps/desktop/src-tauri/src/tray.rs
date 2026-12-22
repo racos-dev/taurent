@@ -218,13 +218,6 @@ fn visibility_label(window_visible: bool, labels: &NativeUiLabels) -> &str {
     }
 }
 
-/// Whether to show the Pause Session item (vs Resume Session).
-/// NO LONGER USED — session pause/resume items removed per T84.
-#[allow(dead_code)]
-fn show_pause_item(_state: &TrayMenuState) -> bool {
-    false
-}
-
 struct TrayMenuHandles {
     menu: Menu<tauri::Wry>,
     show_hide: MenuItem<tauri::Wry>,
@@ -418,28 +411,6 @@ fn open_global_speed_limits_dialog(app_handle: &AppHandle) {
     }
 }
 
-/// Rebuild the tray menu from current state and apply it to the existing tray icon.
-/// ONLY used as a documented fallback when in-place updates are unavailable
-/// (e.g. if the menu handle is lost). Should NOT be called during tray event
-/// handling — use in-place updates instead.
-#[allow(dead_code)]
-fn rebuild_tray_menu(app_handle: &AppHandle) {
-    let Some(tray) = app_handle.tray_by_id("main-tray") else {
-        return;
-    };
-    let state_handle = app_handle.state::<TrayStateHandle>();
-    let state = state_handle.get_state();
-    let labels = app_handle.state::<NativeUiLabelsState>().get();
-    match build_tray_menu(app_handle, &state, &labels) {
-        Ok(handles) => {
-            let _ = tray.set_menu(Some(handles.menu));
-        }
-        Err(err) => {
-            log::error!("failed to rebuild tray menu: {err}");
-        }
-    }
-}
-
 /// Update tray state and refresh stored item handles in-place.
 /// Does NOT rebuild the tray menu — safe to call during tray event handling.
 pub fn update_tray_state(app_handle: &AppHandle, state: TrayMenuState, from_renderer: bool) {
@@ -447,28 +418,6 @@ pub fn update_tray_state(app_handle: &AppHandle, state: TrayMenuState, from_rend
     state_handle.set_state(state.clone(), from_renderer);
     // Update both dynamic items in-place (show/hide label + alt-speed checked state)
     state_handle.update_stored_item_states(&state);
-}
-
-/// Refresh the tray menu label after a visibility change.
-/// Uses in-place `set_text` on the Show/Hide item. This is the safe path
-/// for visibility changes that occur during tray event handling — it does NOT
-/// rebuild the tray menu or call `tray.set_menu`.
-#[allow(dead_code)]
-pub fn refresh_tray_visibility(app_handle: &AppHandle) {
-    let state_handle = app_handle.state::<TrayStateHandle>();
-
-    // Determine current visibility from the main window's presence.
-    let window_visible = app_handle
-        .get_webview_window("main")
-        .is_some_and(|w| w.is_visible().unwrap_or(false));
-
-    // Update state optimistically (from_renderer = false)
-    let mut state = state_handle.get_state();
-    state.window_visible = window_visible;
-    state_handle.set_state(state, false);
-
-    // Update the Show/Hide label in-place (no menu rebuild).
-    state_handle.update_show_hide_label(window_visible);
 }
 
 /// Explicitly set the tray window visibility and update the Show/Hide label
