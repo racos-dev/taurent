@@ -5,7 +5,8 @@
 // tracker-add flow, and all presentational body.
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback } from 'react';
-import { useTorrentDetailMutations } from '../hooks';
+import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
+import { useTorrentDetailMutations } from '@taurent/web-core/hooks';
 import { useTorrentActions } from '../hooks/useTorrentActions';
 import {
   useTorrentFiles,
@@ -33,11 +34,11 @@ import {
 export function TorrentDetailScreen() {
   const { t } = useTaurentTranslation('torrents');
   const formatError = useLocalizedErrorFormatter();
-  const { hash } = useParams<{ hash: string }>();
+  const { hash = '' } = useParams<{ hash: string }>();
   const navigate = useNavigate();
   const { torrents, isLoading: torrentsLoading } = useTorrents();
   const { maindataState } = useMaindataState();
-  const { capabilities } = useQBClient();
+  const { capabilities, serverId, sessionGeneration, isConnected } = useQBClient();
   const getTorrentState = useCallback(
     (h: string) => maindataState?.torrents?.[h]?.state,
     [maindataState],
@@ -57,28 +58,21 @@ export function TorrentDetailScreen() {
     increasePriority,
     decreasePriority,
   } = useTorrentActions();
-  const { properties, isLoading: propertiesLoading, error: propertiesError, refetch: refetchProperties } = useTorrentProperties(hash || '', { getTorrentState });
-  const { trackers, isLoading: trackersLoading, error: trackersError, refetch: refetchTrackers } = useTorrentTrackers(hash || '', { getTorrentState });
-  const { files, isLoading: filesLoading, error: filesError, refetch: refetchFiles } = useTorrentFiles(hash || '', { getTorrentState });
-  const { webSeeds, isLoading: webSeedsLoading, error: webSeedsError, refetch: refetchWebSeeds } = useTorrentWebSeeds(hash || '', {
+  const { properties, isLoading: propertiesLoading, error: propertiesError, refetch: refetchProperties } = useTorrentProperties(hash, { getTorrentState });
+  const { trackers, isLoading: trackersLoading, error: trackersError, refetch: refetchTrackers } = useTorrentTrackers(hash, { getTorrentState });
+  const { files, isLoading: filesLoading, error: filesError, refetch: refetchFiles } = useTorrentFiles(hash, { getTorrentState });
+  const { webSeeds, isLoading: webSeedsLoading, error: webSeedsError, refetch: refetchWebSeeds } = useTorrentWebSeeds(hash, {
     enabled: Boolean(hash),
   });
 
-  // QBClient is consumed inside useTorrentDetailMutations and useTorrentActions.
   const {
     addTrackerMutation,
     banPeersMutation,
     addHttpSourcesMutation,
     editHttpSourceMutation,
     removeHttpSourceMutation,
-  } = useTorrentDetailMutations({
-    hash: hash ?? '',
-    onRefetchTrackers: () => {
-      void refetchTrackers();
-    },
-    onRefetchWebSeeds: () => {
-      void refetchWebSeeds();
-    },
+  } = useTorrentDetailMutations({ serverId, sessionGeneration, isConnected }, hash, BridgeAdapter, (err) => {
+    toast.error(formatError(err, 'torrent-action'));
   });
 
   const torrent = torrents.find((item) => item.hash === hash) ?? null;
@@ -89,39 +83,39 @@ export function TorrentDetailScreen() {
 
   const handleAddHttpSources = useCallback(async (urls: string) => {
     try {
-      await addHttpSourcesMutation.mutateAsync(urls);
+      await addHttpSourcesMutation.mutateAsync({ hash, urls });
     } catch (err) {
       toast.error(formatError(err, 'torrent-action'), {
         dedupeKey: 'mobile-detail:add-http-sources',
       });
       throw err;
     }
-  }, [addHttpSourcesMutation, formatError]);
+  }, [addHttpSourcesMutation, formatError, hash]);
 
   const handleEditHttpSource = useCallback(async (seed: WebSeed, newUrl: string) => {
     try {
-      await editHttpSourceMutation.mutateAsync({ seed, newUrl });
+      await editHttpSourceMutation.mutateAsync({ hash, origUrl: seed.url, newUrl });
     } catch (err) {
       toast.error(formatError(err, 'torrent-action'), {
         dedupeKey: 'mobile-detail:edit-http-source',
       });
       throw err;
     }
-  }, [editHttpSourceMutation, formatError]);
+  }, [editHttpSourceMutation, formatError, hash]);
 
   const handleRemoveHttpSource = useCallback(async (seed: WebSeed) => {
     try {
-      await removeHttpSourceMutation.mutateAsync(seed);
+      await removeHttpSourceMutation.mutateAsync({ hash, urls: seed.url });
     } catch (err) {
       toast.error(formatError(err, 'torrent-action'), {
         dedupeKey: 'mobile-detail:remove-http-source',
       });
       throw err;
     }
-  }, [formatError, removeHttpSourceMutation]);
+  }, [formatError, hash, removeHttpSourceMutation]);
 
   const controller = useTorrentDetailController({
-    hash: hash ?? '',
+    hash,
     torrent,
     files: files ?? null,
     displayStatus,
@@ -141,14 +135,11 @@ export function TorrentDetailScreen() {
       decreasePriority,
     },
     addTrackerMutation,
-    banPeersMutation: {
-      isPending: banPeersMutation.isPending,
-      mutateAsync: banPeersMutation.mutateAsync as (peers: string[]) => Promise<void>,
-    },
+    banPeersMutation,
     onNavigateBack: () => navigate('/', { replace: true }),
   });
 
-  const { peers, isLoading: peersLoading, error: peersError, refetch: refetchPeers } = useTorrentPeers(hash || '', { enabled: controller.activeTab === 'peers' });
+  const { peers, isLoading: peersLoading, error: peersError, refetch: refetchPeers } = useTorrentPeers(hash, { enabled: controller.activeTab === 'peers' });
 
   if (!hash) {
     return (

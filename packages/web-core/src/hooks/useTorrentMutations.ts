@@ -14,6 +14,8 @@
 // into their local useTorrentActions() wrappers without duplicating logic.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { TorrentBridgeBase, TransferBridge } from '@taurent/bridge/contracts';
+import { useBanPeersWithPeerInvalidation } from './useTransfer';
 import type { QueryScope } from '../query/scope';
 import {
   invalidateTorrents,
@@ -293,16 +295,61 @@ export function useAddTrackers({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<AddTrackersVariables>) {
+  onError,
+}: UseTorrentMutationOptions<AddTrackersVariables> & { onError?: (error: Error) => void }) {
   const queryClient = useQueryClient();
 
-  return useMutation<unknown, Error, AddTrackersVariables>({
-    mutationFn: (variables: AddTrackersVariables) => {
-      return mutationFn(variables);
-    },
-    onSuccess: (_data, variables) => {
-      invalidateTorrentTrackers(queryClient, scope, variables.hash);
+  return useMutation({
+    mutationFn,
+    onMutate: () => scope,
+    onSuccess: (_data, { hash }, submittedScope) => {
+      invalidateTorrentTrackers(queryClient, submittedScope, hash);
       onSuccess?.();
     },
+    onError,
   });
+}
+
+function normalizeHttpSourceUrls(value: string): string {
+  return value
+    .split(/[\n,]+/)
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .join('|');
+}
+
+export function useTorrentDetailMutations(
+  scope: QueryScope,
+  hash: string,
+  { torrents, transfer }: {
+    torrents: Pick<TorrentBridgeBase, 'addTrackers' | 'addWebSeeds' | 'editWebSeed' | 'removeWebSeeds'>;
+    transfer: Pick<TransferBridge, 'banPeers'>;
+  },
+  onTrackerError: (error: Error) => void,
+) {
+  const addTrackerMutation = useAddTrackers({
+    scope,
+    mutationFn: ({ hash, urls }) => torrents.addTrackers(hash, urls),
+    onError: onTrackerError,
+  });
+  const banPeersMutation = useBanPeersWithPeerInvalidation({
+    scope,
+    hash,
+    mutationFn: (peers) => transfer.banPeers(peers),
+  });
+
+  // Rust emits torrent-webseeds:<hash> for the submitting session on success.
+  const addHttpSourcesMutation = useMutation({
+    mutationFn: ({ hash, urls }: { hash: string; urls: string }) =>
+      torrents.addWebSeeds(hash, normalizeHttpSourceUrls(urls)),
+  });
+  const editHttpSourceMutation = useMutation({
+    mutationFn: ({ hash, origUrl, newUrl }: { hash: string; origUrl: string; newUrl: string }) =>
+      torrents.editWebSeed(hash, origUrl, newUrl),
+  });
+  const removeHttpSourceMutation = useMutation({
+    mutationFn: ({ hash, urls }: { hash: string; urls: string }) => torrents.removeWebSeeds(hash, urls),
+  });
+
+  return { addTrackerMutation, banPeersMutation, addHttpSourcesMutation, editHttpSourceMutation, removeHttpSourceMutation };
 }

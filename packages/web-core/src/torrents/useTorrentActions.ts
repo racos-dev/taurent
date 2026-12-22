@@ -114,8 +114,9 @@ function useSetFilePriority(scope: QueryScope, mutationFn: (vars: { hash: string
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { hash: string; fileIds: number[]; priority: number }) => mutationFn(vars),
-    onSuccess: (_data, { hash }) => {
-      invalidateTorrentFiles(queryClient, scope, hash);
+    onMutate: () => scope,
+    onSuccess: (_data, { hash }, submittedScope) => {
+      invalidateTorrentFiles(queryClient, submittedScope, hash);
     },
   });
 }
