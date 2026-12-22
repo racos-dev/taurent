@@ -127,6 +127,12 @@ export interface HomeScreenProps {
   onLongPressAltSpeedButton?: () => void;
   altSpeedActive?: boolean;
   isTogglingAltSpeed?: boolean;
+
+  // ── Session pause (mobile header toggle) ─────────────────────────────────
+  /** Undefined hides the control: unsupported server or unknown state. */
+  sessionPaused?: boolean;
+  onToggleSessionPaused?: () => void;
+  isTogglingSessionPaused?: boolean;
 }
 
 // ─── TorrentItem props ─────────────────────────────────────────────────────────

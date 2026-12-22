@@ -769,6 +769,9 @@ pub struct MaindataServerState {
     pub refresh_interval: Option<i64>,
     #[serde(default)]
     pub free_space_on_disk: Option<i64>,
+    /// `true` while the whole session is paused. Absent on older servers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_state: Option<bool>,
     #[serde(default)]
     pub alltime_dl: Option<i64>,
     #[serde(default)]
@@ -802,13 +805,17 @@ pub struct MaindataServerState {
     pub unknown: BTreeMap<String, serde_json::Value>,
 }
 
-/// Keep malformed statistics out of both raw sync events and typed snapshots.
-pub(crate) fn normalize_latency_statistics(state: &mut serde_json::Value) {
+/// Keep malformed optional fields out of both raw sync events and typed snapshots,
+/// so one bad value does not cost the rest of `server_state`.
+pub(crate) fn normalize_server_state(state: &mut serde_json::Value) {
     if let Some(fields) = state.as_object_mut() {
         for key in ["queued_tracker_announces", "request_latency"] {
             if fields.get(key).is_some_and(|v| !v.is_u64()) {
                 fields.remove(key);
             }
+        }
+        if fields.get("session_state").is_some_and(|v| !v.is_boolean()) {
+            fields.remove("session_state");
         }
     }
 }

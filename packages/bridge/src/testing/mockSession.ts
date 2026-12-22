@@ -70,6 +70,7 @@ export function buildMockSnapshot(
       supports_inactive_seeding_time_limit: !params.has('mockLegacyShareLimits'),
       supports_folder_renaming: true,
       supports_free_space_at_path: !params.has('mockLegacyFreeSpace'),
+      supports_session_pause: !params.has('mockLegacySessionPause'),
       supports_latency_statistics: !params.has('mockLegacyStatistics'),
       supports_metadata_api: true,
       supports_pause_resume: true,
@@ -337,7 +338,15 @@ export function createMockSession() {
     return Promise.resolve({ session_generation: 1, server_id: state.activeServerId, free_space });
   }
 
-  return { state, api, reset, recordCall, maybeFail, emitSession, getFreeSpaceAtPath };
+  // Records only: like the real app, the new state arrives through sync.
+  function setSessionPaused(paused: boolean) {
+    recordCall('transfer.setSessionPaused', [paused]);
+    const error = maybeFail('transfer.setSessionPaused');
+    if (error) return Promise.reject(error);
+    return Promise.resolve({ session_generation: 1, server_id: state.activeServerId, success: true });
+  }
+
+  return { state, api, reset, recordCall, maybeFail, emitSession, getFreeSpaceAtPath, setSessionPaused };
 }
 
 /** RSS rule methods backed by an in-memory store, so renderer tests can edit what they created. */

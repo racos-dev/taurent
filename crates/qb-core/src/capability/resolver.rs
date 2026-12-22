@@ -301,6 +301,12 @@ mod tests {
     }
 
     #[test]
+    fn session_pause_starts_at_webapi_2_16_2() {
+        assert!(!QbResolver::resolve("2.16.1", "v5.3.0").supports_session_pause);
+        assert!(QbResolver::resolve("2.16.2", "v5.3.0").supports_session_pause);
+    }
+
+    #[test]
     fn free_space_at_path_starts_at_webapi_2_15_2() {
         assert!(!QbResolver::resolve("2.15.1", "v5.2.0").supports_free_space_at_path);
         assert!(QbResolver::resolve("2.15.2", "v5.3.0").supports_free_space_at_path);
@@ -334,6 +340,7 @@ mod tests {
                 "supports_file_renaming" => caps.supports_file_renaming,
                 "supports_inactive_seeding_time_limit" => caps.supports_inactive_seeding_time_limit,
                 "supports_free_space_at_path" => caps.supports_free_space_at_path,
+                "supports_session_pause" => caps.supports_session_pause,
                 "supports_folder_renaming" => caps.supports_folder_renaming,
                 "supports_latency_statistics" => caps.supports_latency_statistics,
                 "supports_metadata_api" => caps.supports_metadata_api,
@@ -387,6 +394,7 @@ mod tests {
                         caps.supports_inactive_seeding_time_limit
                     }
                     "supports_free_space_at_path" => caps.supports_free_space_at_path,
+                    "supports_session_pause" => caps.supports_session_pause,
                     "supports_folder_renaming" => caps.supports_folder_renaming,
                     "supports_latency_statistics" => caps.supports_latency_statistics,
                     "supports_metadata_api" => caps.supports_metadata_api,

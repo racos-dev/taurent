@@ -747,6 +747,7 @@ function createMockBridge(): DesktopBridge {
         });
       },
       getSpeedLimitsMode() { return Promise.resolve({ mode: false, session_generation: GEN, server_id: null } as never); },
+      setSessionPaused: session.setSessionPaused,
       toggleSpeedLimitsMode() { return Promise.resolve(OK()); },
       getDownloadLimit() { return Promise.resolve({ limit: 0, session_generation: GEN, server_id: null } as never); },
       setDownloadLimit(limit: number) {
@@ -896,6 +897,7 @@ function createMockBridge(): DesktopBridge {
               queueing: true,
               use_alt_speed_limits: false,
               refresh_interval: 1500,
+              session_state: new URLSearchParams(window.location.search).has('mockUnknownSessionState') ? undefined : false,
             },
           },
         });

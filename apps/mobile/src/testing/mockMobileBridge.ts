@@ -863,6 +863,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
             queueing: false,
             use_alt_speed_limits: _preferences.use_alt_speed_limits,
             refresh_interval: 1500,
+            session_state: new URLSearchParams(window.location.search).has('mockUnknownSessionState') ? undefined : false,
           },
         });
       },
@@ -871,6 +872,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         recordCall('transfer.getSpeedLimitsMode', []);
         return Promise.resolve({ session_generation: GEN, server_id: null, mode: _preferences.use_alt_speed_limits });
       },
+
+      setSessionPaused: session.setSessionPaused,
 
       toggleSpeedLimitsMode() {
         recordCall('transfer.toggleSpeedLimitsMode', []);
@@ -1065,6 +1068,7 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
               queueing: true,
               use_alt_speed_limits: _preferences.use_alt_speed_limits,
               refresh_interval: 1500,
+              session_state: new URLSearchParams(window.location.search).has('mockUnknownSessionState') ? undefined : false,
             },
           },
         });

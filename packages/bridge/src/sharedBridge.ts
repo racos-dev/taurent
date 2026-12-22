@@ -200,6 +200,9 @@ export function createCommonCommandHelpers(t: Transport) {
       async getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse> {
         return t.invoke('get_speed_limits_mode');
       },
+      async setSessionPaused(paused: boolean): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_session_paused', { paused });
+      },
       async toggleSpeedLimitsMode(): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('toggle_speed_limits_mode');
       },

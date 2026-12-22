@@ -129,6 +129,7 @@ export interface TransferBridge {
   getInfo(): Promise<TransferInfoResponse>;
   getSpeedLimitsMode(): Promise<SpeedLimitsModeResponse>;
   toggleSpeedLimitsMode(): Promise<OperationResponse>;
+  setSessionPaused(paused: boolean): Promise<OperationResponse>;
   getDownloadLimit(): Promise<DownloadLimitResponse>;
   setDownloadLimit(limit: number): Promise<OperationResponse>;
   getUploadLimit(): Promise<UploadLimitResponse>;

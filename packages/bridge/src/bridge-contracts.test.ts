@@ -1597,6 +1597,7 @@ describe('bridge contract coverage', () => {
     await bridge.tags.createTags(['tag-a', 'tag-b']);
     await bridge.application.setPreferences({ save_path: '/downloads' });
     await bridge.application.getFreeSpaceAtPath('/downloads');
+    await bridge.transfer.setSessionPaused(true);
 
     expect(invoke.mock.calls).toEqual([
       ['toggle_speed_limits_mode'],
@@ -1607,6 +1608,7 @@ describe('bridge contract coverage', () => {
       ['create_tags', { tags: ['tag-a', 'tag-b'] }],
       ['set_preferences', { prefs: { save_path: '/downloads' } }],
       ['get_free_space_at_path', { path: '/downloads' }],
+      ['set_session_paused', { paused: true }],
     ]);
   });
 });

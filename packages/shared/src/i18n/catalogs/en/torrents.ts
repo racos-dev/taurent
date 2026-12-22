@@ -134,6 +134,8 @@ export const englishTorrents = {
       alternativeLimitsEnabled: 'Alternative speed limits enabled',
       alternativeLimitsDisabled: 'Alternative speed limits disabled', longPressToEditLimits: 'Long press to edit limits',
       speedLimitsUpdated: 'Speed limits updated',
+      pauseSession: 'Pause session', resumeSession: 'Resume session',
+      pauseSessionFailed: 'Could not pause the session', resumeSessionFailed: 'Could not resume the session',
     },
     contextMenu: {
       start: 'Start', pause: 'Pause', forceStart: 'Force Start', remove: 'Remove', setLocation: 'Set Location…',

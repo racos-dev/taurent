@@ -463,6 +463,8 @@ export interface SyncServerState {
   use_alt_speed_limits: boolean;
   refresh_interval: number;
   free_space_on_disk?: number;
+  /** true while the whole session is paused; absent on older servers */
+  session_state?: boolean;
   // All-time and session-cached statistics (from qBittorrent extended sync/maindata)
   alltime_dl?: number;
   alltime_ul?: number;

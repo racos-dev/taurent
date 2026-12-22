@@ -500,10 +500,10 @@ async fn failed_delete_emits_nothing() {
 }
 
 #[tokio::test]
-async fn raw_maindata_delta_omits_invalid_latency_statistics() {
+async fn raw_maindata_delta_omits_invalid_server_state_fields() {
     let (url, _) = record(
         200,
-        r#"{"rid":2,"server_state":{"queued_tracker_announces":false,"request_latency":1.5,"dl_info_speed":42}}"#,
+        r#"{"rid":2,"server_state":{"queued_tracker_announces":false,"request_latency":1.5,"session_state":"paused","dl_info_speed":42}}"#,
         || {},
     );
     let state = create_session_state();
@@ -893,5 +893,45 @@ async fn free_space_parses_the_wire_response_on_the_captured_session() {
             ["GET /api/v2/app/getFreeSpaceAtPath?path=%2Fdata%2FA+%26+B%2BC HTTP/1.1"]
         );
         assert!(s.b.lock().unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn session_pause_skips_unsupported_servers() {
+    let s = sessions(200, "");
+    resolve(&s.state, "2.16.1");
+    let result =
+        crate::commands::transfer::set_session_paused(s.app.state(), s.app.handle().clone(), true)
+            .await;
+    assert!(result.unwrap_err().contains("does not support"));
+    assert!(s.a.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn session_pause_posts_once_and_reports_failures() {
+    for (paused, endpoint) in [(true, "pauseSession"), (false, "resumeSession")] {
+        for status in [200, 500] {
+            let s = sessions(status, "");
+            resolve(&s.state, "2.16.2");
+            let result = crate::commands::transfer::set_session_paused(
+                s.app.state(),
+                s.app.handle().clone(),
+                paused,
+            )
+            .await;
+            match result {
+                Ok(response) => {
+                    assert_eq!(status, 200);
+                    assert_eq!(response.server_id.as_deref(), Some("a"));
+                    assert_eq!(response.session_generation, 1);
+                }
+                Err(message) => assert!(status == 500 && message.contains("HTTP 500"), "{message}"),
+            }
+            assert_eq!(
+                *s.a.lock().unwrap(),
+                [format!("POST /api/v2/transfer/{endpoint} HTTP/1.1")]
+            );
+            assert!(s.b.lock().unwrap().is_empty());
+        }
     }
 }
