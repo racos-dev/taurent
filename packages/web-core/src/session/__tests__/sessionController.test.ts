@@ -12,6 +12,8 @@ import { cleanup, renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import type { SessionStatus } from '@taurent/bridge/types';
+import { reportOperationFailure } from '../../hooks/operationFailureReporter';
 import type { SessionBridge, SessionEventListener, QueryInvalidator } from '../sessionController';
 import { useSessionController } from '../sessionController';
 
@@ -21,7 +23,7 @@ vi.mock('@taurent/shared/utils/perfAudit', () => ({
   mark: vi.fn(),
 }));
 
-vi.mock('../hooks/operationFailureReporter', () => ({
+vi.mock('../../hooks/operationFailureReporter', () => ({
   reportOperationFailure: vi.fn(),
 }));
 
@@ -69,20 +71,21 @@ function createFakeInvalidator(): QueryInvalidator {
 
 const BASE_RETRY_CONFIG = {
   maxAttempts: 3,
-  baseDelayMs: 0,
-  performRetry: vi.fn().mockResolvedValue(undefined),
+  delayMs: (attempt: number) => 100 * 2 ** (attempt - 1),
+  performRetry: vi.fn().mockResolvedValue(1),
 };
 
 const STABLE_SERVER = { id: 'server-d21a01f90aa246fb86cbcf810a9575e0' };
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
-describe('sessionController — command rejection', () => {
-  afterEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-  });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
+describe('sessionController — command rejection', () => {
   it('rejects the connect promise when sessionConnectById rejects', async () => {
     const bridge = createFakeBridge({
       sessionConnectById: vi.fn().mockRejectedValue(new Error('Connection refused')),
@@ -269,5 +272,135 @@ describe('sessionController — command rejection', () => {
     // Safe non-null access: the act block above always assigns connectPromise.
     if (!connectPromise) throw new Error('connectPromise was not assigned');
     await expect(connectPromise).rejects.toThrow('Connection refused');
+  });
+});
+
+describe('sessionController — cancellable retries', () => {
+  async function setup(maxAttempts = 3) {
+    const listeners = createFakeListeners();
+    const options = {
+      listeners,
+      bridge: createFakeBridge(),
+      invalidator: createFakeInvalidator(),
+      queryClient: makeQueryClient(),
+      retryConfig: { ...BASE_RETRY_CONFIG, maxAttempts },
+    };
+    const { result, unmount } = renderHook(() => useSessionController(options));
+    await waitFor(() => expect(result.current.isHydrated).toBe(true));
+    vi.useFakeTimers();
+
+    const [onSession] = vi.mocked(listeners.createSessionEventListener).mock.calls[0];
+    const emit = (status: SessionStatus, server_id = 'a') => act(() => {
+      onSession({ status, server_id, session_generation: result.current.sessionGeneration + 1, last_error: null });
+    });
+    emit('error');
+    return { result, unmount, emit, performRetry: options.retryConfig.performRetry };
+  }
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it('cancels exponential backoff on disconnect and starts a fresh retry only once', async () => {
+    const { result, emit, performRetry } = await setup();
+    await act(result.current.retry);
+    await advance(100);
+    await act(result.current.retry);
+    await advance(150);
+    expect(performRetry).toHaveBeenCalledTimes(1);
+
+    await act(result.current.disconnect);
+    await advance(50);
+    expect(performRetry).toHaveBeenCalledTimes(1);
+    expect(result.current.retryState).toMatchObject({ isRetrying: false, attemptCount: 0 });
+    emit('error', 'b');
+    await act(result.current.retry);
+    await act(result.current.retry);
+    await advance(99);
+    expect(performRetry).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(performRetry).toHaveBeenCalledTimes(2);
+    expect(performRetry).toHaveBeenLastCalledWith('b');
+  });
+
+  it('drops the old target when another window changes servers during backoff', async () => {
+    const { result, emit, performRetry } = await setup();
+    await act(result.current.retry);
+    emit('connecting', 'b');
+    await advance(100);
+    expect(performRetry).not.toHaveBeenCalled();
+    emit('error', 'b');
+    await act(result.current.retry);
+    await advance(100);
+    expect(performRetry).toHaveBeenCalledExactlyOnceWith('b');
+  });
+
+  it('cancels immediately on replacement connect, before its first event', async () => {
+    const { result, emit, performRetry } = await setup();
+    await act(result.current.retry);
+    await act(async () => {
+      const connecting = result.current.connect('b');
+      await vi.advanceTimersByTimeAsync(100);
+      emit('connected', 'b');
+      await connecting;
+    });
+    expect(performRetry).not.toHaveBeenCalled();
+  });
+
+  it('cancels pending work on unmount', async () => {
+    const { result, unmount, performRetry } = await setup();
+    await act(result.current.retry);
+    unmount();
+    await advance(100);
+    expect(performRetry).not.toHaveBeenCalled();
+  });
+
+  it.each(['resolve', 'reject'])('ignores a superseded reconnect that finishes late (%s)', async (outcome) => {
+    const { result, emit, performRetry } = await setup();
+    let finish!: () => void;
+    performRetry.mockReturnValueOnce(new Promise<number>((resolve, reject) => {
+      finish = () => outcome === 'resolve' ? resolve(1) : reject(new Error('stale'));
+    }));
+    await act(result.current.retry);
+    await advance(100);
+    emit('connecting');
+    emit('error');
+    expect(result.current.retryState.isRetrying).toBe(true);
+
+    emit('connected');
+    emit('error');
+    await act(result.current.retry);
+    await act(async () => finish());
+    expect(result.current.retryState.isRetrying).toBe(true);
+    await act(result.current.retry);
+    await advance(500);
+    expect(performRetry).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares the retry guard and delay with 30s recovery and stops on success', async () => {
+    const { result, emit, performRetry } = await setup(1);
+    await act(result.current.retry);
+    await advance(100);
+    await act(result.current.retry);
+    expect(result.current.retryState.maxAttemptsReached).toBe(true);
+
+    const error = new Error('offline');
+    performRetry.mockRejectedValueOnce(error);
+    await advance(30_000);
+    await act(result.current.retry);
+    await advance(99);
+    expect(performRetry).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(performRetry).toHaveBeenCalledTimes(2);
+    expect(reportOperationFailure).toHaveBeenCalledExactlyOnceWith({ operation: 'session-retry:background', error });
+
+    await advance(29_900);
+    expect(result.current.retryState.isRetrying).toBe(true);
+    emit('connected');
+    await advance(60_000);
+    expect(performRetry).toHaveBeenCalledTimes(2);
+    expect(result.current.retryState).toMatchObject({ isRetrying: false, maxAttemptsReached: false });
   });
 });

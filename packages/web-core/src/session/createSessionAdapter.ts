@@ -17,8 +17,8 @@ import { createDefaultInvalidator } from './resourceInvalidation';
 
 export interface RetryConfig {
   maxAttempts: number;
-  baseDelayMs: number;
-  performRetry: (serverId: string, attemptNumber: number) => Promise<void>;
+  delayMs: (attempt: number) => number;
+  performRetry: (serverId: string) => Promise<number>;
 }
 
 export interface CreateSessionAdapterOptions {

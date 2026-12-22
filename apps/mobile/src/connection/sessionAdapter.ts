@@ -11,11 +11,8 @@ const { bridge, listeners, useSessionOptions } = createSessionAdapter({
   listenerFactories: { createSessionEventListener, createResourceInvalidatedListener },
   retryConfig: {
     maxAttempts: MAX_RETRY_ATTEMPTS,
-    baseDelayMs: RETRY_DELAY_MS,
-    // Mobile retry: simple fixed-delay retry (no exponential backoff)
-    performRetry: async (serverId: string) => {
-      await BridgeAdapter.sessionConnectById(serverId);
-    },
+    delayMs: () => RETRY_DELAY_MS,
+    performRetry: (serverId) => BridgeAdapter.sessionConnectById(serverId),
   },
 });
 

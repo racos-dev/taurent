@@ -32,6 +32,7 @@ import type { SessionSnapshot, SessionStatus, RetryState } from '@taurent/bridge
 import type { SessionChangedEvent, ResourceInvalidatedEvent } from '@taurent/bridge/events';
 import type { UnlistenFn } from '@taurent/bridge/transport';
 import { mark } from '@taurent/shared/utils/perfAudit';
+import type { RetryConfig } from './createSessionAdapter';
 import { reportOperationFailure } from '../hooks/operationFailureReporter';
 
 // ---------------------------------------------------------------------------
@@ -119,23 +120,7 @@ export interface UseSessionControllerOptions {
   queryClient: QueryClient;
   /** Query invalidation helpers (web-core) */
   invalidator: QueryInvalidator;
-  /**
-   * Retry configuration.
-   * Mobile: simple retry (fixed delay, no backoff) — controller handles delay via setTimeout.
-   * Desktop: exponential backoff — performRetry implements its own delay strategy;
-   *          controller setTimeout delay is skipped (baseDelayMs = 0).
-   */
-  retryConfig: {
-    maxAttempts: number;
-    baseDelayMs: number;
-    /**
-     * Platform-specific retry implementation.
-     * Called by the shared retry() method when retry is triggered.
-     * Mobile: single fixed-delay retry (controller adds setTimeout delay).
-     * Desktop: exponential backoff with own setTimeout inside performRetry.
-     */
-    performRetry: (serverId: string, attemptNumber: number) => Promise<void>;
-  };
+  retryConfig: RetryConfig;
   /**
    * Connection timeout in ms before rejecting the connect promise.
    * Default: 30000 (30s).
@@ -143,14 +128,7 @@ export interface UseSessionControllerOptions {
   connectTimeoutMs?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Internal helper types
-// ---------------------------------------------------------------------------
-
-interface ConnectionConfig {
-  serverId: string;
-}
-
+const BACKGROUND_RETRY_INTERVAL_MS = 30_000;
 const DEFAULT_CONNECT_TIMEOUT_MS = 30_000;
 
 // ---------------------------------------------------------------------------
@@ -201,7 +179,7 @@ export function useSessionController({
   retryConfig,
   connectTimeoutMs = DEFAULT_CONNECT_TIMEOUT_MS,
 }: UseSessionControllerOptions): SessionController {
-  const { maxAttempts, baseDelayMs, performRetry } = retryConfig;
+  const { maxAttempts, delayMs, performRetry } = retryConfig;
 
   // Connection state
   const [isConnected, setIsConnected] = useState(false);
@@ -218,11 +196,13 @@ export function useSessionController({
   });
 
   // Mutable refs for async callbacks — always current in closures
-  const connectionConfigRef = useRef<ConnectionConfig | null>(null);
+  const retryServerIdRef = useRef<string | null>(null);
   const pendingConnectResolveRef = useRef<((value: void) => void) | null>(null);
   const pendingConnectRejectRef = useRef<((err: Error) => void) | null>(null);
   const connectTimeoutRef = useRef<number | null>(null);
-  const retryTimeoutRef = useRef<number | null>(null);
+  // The pending object guards both the delay and the asynchronous reconnect.
+  const activeRetryRef = useRef<{ timer: number } | null>(null);
+  const backgroundRetryIntervalRef = useRef<number | null>(null);
   const unlistenFnsRef = useRef<(() => void)[]>([]);
   const isListenersActiveRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -235,13 +215,8 @@ export function useSessionController({
   // Updated synchronously when retry() is called so callbacks see current value.
   const attemptCountRef = useRef(0);
 
-  // Guard to prevent overlapping retries
-  const isRetryingRef = useRef(false);
-
   // Ref to track connected state in visibilitychange/interval callbacks (avoids stale closures)
   const isConnectedRef = useRef(false);
-  // Ref to track retry state in event callbacks (avoids stale closures)
-  const retryStateRef = useRef<RetryState>({ isRetrying: false, attemptCount: 0, maxAttempts, maxAttemptsReached: false });
 
   // -------------------------------------------------------------------------
   // Cleanup helpers
@@ -254,22 +229,18 @@ export function useSessionController({
     }
   }, []);
 
-  const clearRetryTimeout = useCallback(() => {
-    if (retryTimeoutRef.current !== null) {
-      window.clearTimeout(retryTimeoutRef.current);
-      retryTimeoutRef.current = null;
+  const cancelRetry = useCallback(() => {
+    if (activeRetryRef.current) {
+      window.clearTimeout(activeRetryRef.current.timer);
+      activeRetryRef.current = null;
     }
-  }, []);
-
-  const backgroundRetryIntervalRef = useRef<number | null>(null);
-  const BACKGROUND_RETRY_INTERVAL_MS = 30_000;
-
-  const clearBackgroundRetry = useCallback(() => {
     if (backgroundRetryIntervalRef.current !== null) {
       window.clearInterval(backgroundRetryIntervalRef.current);
       backgroundRetryIntervalRef.current = null;
     }
-  }, []);
+    attemptCountRef.current = 0;
+    setRetryState({ isRetrying: false, attemptCount: 0, maxAttempts, maxAttemptsReached: false });
+  }, [maxAttempts]);
 
   const clearPendingConnect = useCallback(
     (rejectWith?: Error) => {
@@ -290,21 +261,23 @@ export function useSessionController({
   // -------------------------------------------------------------------------
 
   const reconcile = useCallback(
-    (status: SessionStatus, lastError?: string | null) => {
-      reconcileSessionState(status, lastError, setIsConnected, setIsConnecting, setError);
+    ({ status, server_id, session_generation, last_error }: SessionChangedEvent) => {
+      // A retry can emit connecting and error with new generations for the same server.
+      if (status === 'connected' || status === 'disconnected' || server_id !== retryServerIdRef.current) {
+        cancelRetry();
+      }
+      retryServerIdRef.current = server_id;
+      setSessionGeneration(session_generation);
+      setServerId(server_id);
+      reconcileSessionState(status, last_error, setIsConnected, setIsConnecting, setError);
       isConnectedRef.current = status === 'connected';
     },
-    []
+    [cancelRetry]
   );
 
-// Keep retryStateRef current — used in event callbacks to avoid stale closures
-useEffect(() => {
-  retryStateRef.current = retryState;
-}, [retryState]);
-
-// -------------------------------------------------------------------------
-// Snapshot hydration + event listener setup
-// -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Snapshot hydration + event listener setup
+  // -------------------------------------------------------------------------
 
   useEffect(() => {
     let isMounted = true;
@@ -345,9 +318,7 @@ useEffect(() => {
               const isManualConnectFailure = pendingConnectRejectRef.current !== null;
 
               latestDuringInit.event = event;
-              setSessionGeneration(event.session_generation);
-              setServerId(event.server_id);
-              reconcile(event.status, event.last_error);
+              reconcile(event);
 
               // Report unexpected connected-session drops into the notification lane.
               // Suppress foreground/manual connect failures because login/add-server
@@ -366,11 +337,6 @@ useEffect(() => {
                 }
               }
 
-              // Issue 4 fix: preserve retry target whenever server_id is known
-              if (event.server_id) {
-                connectionConfigRef.current = { serverId: event.server_id };
-              }
-
               // Always invalidate on connect — passive windows such as the settings
               // window are observers that never call connect() themselves, so
               // pendingConnectResolveRef is null in those windows. Moving this outside
@@ -387,12 +353,6 @@ useEffect(() => {
                 clearConnectTimeout();
                 pendingConnectResolveRef.current();
                 clearPendingConnect();
-                setRetryState((prev) => ({
-                  ...prev,
-                  isRetrying: false,
-                  attemptCount: 0,
-                  maxAttemptsReached: false,
-                }));
               } else if (event.status === 'error' && pendingConnectRejectRef.current) {
                 clearConnectTimeout();
                 pendingConnectRejectRef.current(new Error(event.last_error || 'Connection failed'));
@@ -447,20 +407,11 @@ useEffect(() => {
         // is a simple integer check that TypeScript handles without narrowing issues.
         const latestGen = latestDuringInit.event?.session_generation ?? -1;
         if (snapshot.session_generation >= latestGen) {
-          setSessionGeneration(snapshot.session_generation);
-          setServerId(snapshot.server_id);
-          reconcile(snapshot.status, snapshot.last_error);
+          reconcile(snapshot);
 
-          // Issue 4 fix: preserve retry target whenever server_id is known, not only when connected
-          if (snapshot.server_id) {
-            connectionConfigRef.current = { serverId: snapshot.server_id };
-
-            // T163.3: Invalidate queries when re-hydrating from an already-connected
-            // session (e.g. tray resume). Without this, React Query caches for
-            // non-maindata resources stay stale because no session-changed event fires.
-            if (snapshot.status === 'connected') {
-              invalidator.invalidateOnConnect(snapshot.server_id, snapshot.session_generation);
-            }
+          // A restored session (e.g. tray resume) has no session-changed event.
+          if (snapshot.status === 'connected' && snapshot.server_id) {
+            invalidator.invalidateOnConnect(snapshot.server_id, snapshot.session_generation);
           }
         }
         // If latestDuringInit has a higher session_generation the event handler already
@@ -518,7 +469,7 @@ useEffect(() => {
         unlistenFnsRef.current = [];
         isListenersActiveRef.current = false;
       }
-      clearBackgroundRetry();
+      cancelRetry();
     };
   }, [
     bridge,
@@ -526,7 +477,7 @@ useEffect(() => {
     reconcile,
     clearConnectTimeout,
     clearPendingConnect,
-    clearBackgroundRetry,
+    cancelRetry,
     invalidator,
   ]);
 
@@ -549,28 +500,6 @@ useEffect(() => {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [bridge]);
 
-  // Background retry: after max attempts are exhausted, keep trying every 30s
-  // until the server comes back. Self-cancels when connection is restored.
-  useEffect(() => {
-    if (!retryState.maxAttemptsReached) {
-      clearBackgroundRetry();
-      return;
-    }
-
-    backgroundRetryIntervalRef.current = window.setInterval(() => {
-      if (!isMountedRef.current || !connectionConfigRef.current) return;
-      // Reset attempt counter so exponential backoff gets a fresh run
-      attemptCountRef.current = 0;
-      setRetryState({ isRetrying: false, attemptCount: 0, maxAttempts, maxAttemptsReached: false });
-      const sid = connectionConfigRef.current.serverId;
-      performRetry(sid, 1).catch((err) => {
-        reportOperationFailure({ operation: 'session-retry:background', error: err });
-      });
-    }, BACKGROUND_RETRY_INTERVAL_MS);
-
-    return clearBackgroundRetry;
-  }, [retryState.maxAttemptsReached, maxAttempts, performRetry, clearBackgroundRetry]);
-
   // -------------------------------------------------------------------------
   // connect
   // -------------------------------------------------------------------------
@@ -581,6 +510,8 @@ useEffect(() => {
       if (!isInitCompleteRef.current) {
         throw new Error('Session controller is not yet initialized');
       }
+
+      cancelRetry();
 
       // Deduplicate: if an in-flight connect for the same server already exists
       // (survives StrictMode unmount/remount), reattach this mount's refs to it
@@ -597,10 +528,9 @@ useEffect(() => {
         _inflightConnect = null;
       }
 
-      connectionConfigRef.current = { serverId: sid };
+      retryServerIdRef.current = sid;
       setIsConnecting(true);
       setError(null);
-      clearRetryTimeout();
       clearConnectTimeout();
 
       // Capture resolve/reject from the Promise executor (runs synchronously) so we can
@@ -653,7 +583,7 @@ useEffect(() => {
       _inflightConnect = entry;
       return entry.promise;
     },
-    [bridge, clearRetryTimeout, clearConnectTimeout, clearPendingConnect, connectTimeoutMs]
+    [bridge, cancelRetry, clearConnectTimeout, clearPendingConnect, connectTimeoutMs]
   );
 
   // -------------------------------------------------------------------------
@@ -661,7 +591,7 @@ useEffect(() => {
   // -------------------------------------------------------------------------
 
   const disconnect = useCallback(async (): Promise<void> => {
-    clearRetryTimeout();
+    cancelRetry();
     // Issue 3 fix: reject any pending connect promise on disconnect
     clearPendingConnect(new Error('Disconnected'));
 
@@ -676,73 +606,65 @@ useEffect(() => {
     setIsConnecting(false);
     setServerId(null);
     setError(null);
-    setRetryState({ isRetrying: false, attemptCount: 0, maxAttempts, maxAttemptsReached: false });
-    connectionConfigRef.current = null;
-  }, [bridge, clearRetryTimeout, clearPendingConnect, maxAttempts]);
+    retryServerIdRef.current = null;
+  }, [bridge, cancelRetry, clearPendingConnect]);
 
   // -------------------------------------------------------------------------
   // retry
   // -------------------------------------------------------------------------
 
-  const retry = useCallback(async (): Promise<void> => {
-    if (!connectionConfigRef.current) {
-      throw new Error('No server to retry');
-    }
+  const scheduleRetry = useCallback((sid: string, background: boolean) => {
+    if (activeRetryRef.current || _inflightConnect) return;
 
-    // Prevent overlapping retries
-    if (isRetryingRef.current) {
+    // A background probe uses the first delay and restores the manual retry budget.
+    const attemptCount = background ? 0 : attemptCountRef.current + 1;
+    if (attemptCount > maxAttempts) {
+      setRetryState((prev) => ({ ...prev, maxAttemptsReached: true }));
       return;
     }
 
-    // Don't trigger retry while an initial connect is in progress
-    if (_inflightConnect !== null) {
-      return;
-    }
+    attemptCountRef.current = attemptCount;
+    setRetryState({ isRetrying: true, attemptCount, maxAttempts, maxAttemptsReached: background });
 
-    const { serverId: sid } = connectionConfigRef.current;
-    const currentAttempt = attemptCountRef.current + 1;
+    const pending = { timer: window.setTimeout(runRetry, delayMs(background ? 1 : attemptCount)) };
+    activeRetryRef.current = pending;
 
-    // Enforce maxAttempts
-    if (currentAttempt > maxAttempts) {
-      setRetryState((prev) => ({
-        ...prev,
-        isRetrying: false,
-        maxAttemptsReached: true,
-      }));
-      return;
-    }
-
-    // Update attempt count synchronously so async callbacks see the current value
-    attemptCountRef.current = currentAttempt;
-    isRetryingRef.current = true;
-
-    setRetryState((prev) => ({
-      ...prev,
-      isRetrying: true,
-      attemptCount: currentAttempt,
-      maxAttemptsReached: false,
-    }));
-
-    // Schedule retry via platform-specific performRetry.
-    // Desktop performRetry handles its own exponential backoff delay internally.
-    // Mobile performRetry is called after controller's baseDelayMs timeout.
-    retryTimeoutRef.current = window.setTimeout(async () => {
+    async function runRetry() {
       try {
-        await performRetry(sid, currentAttempt);
+        await performRetry(sid);
       } catch (err) {
-        console.error('[SessionController] Retry failed:', err);
-        // Issue 5 fix: reset retry state on retry failure so caller can evaluate terminal state
-        setRetryState((prev) => ({
-          ...prev,
-          isRetrying: false,
-        }));
-      } finally {
-        // Reset retry guard after performRetry completes (success or failure).
-        // On failure, caller can call retry() again up to maxAttempts.
-        isRetryingRef.current = false;
+        if (activeRetryRef.current !== pending) return;
+        if (background) {
+          reportOperationFailure({ operation: 'session-retry:background', error: err });
+        } else {
+          console.error('[SessionController] Retry failed:', err);
+        }
       }
-    }, baseDelayMs);
-  }, [maxAttempts, performRetry, baseDelayMs]);
+      // Only a connected event confirms recovery. The command can resolve on error.
+      if (activeRetryRef.current !== pending) return;
+      activeRetryRef.current = null;
+      setRetryState((prev) => ({ ...prev, isRetrying: false }));
+    }
+  }, [maxAttempts, delayMs, performRetry]);
+
+  const retry = useCallback(async (): Promise<void> => {
+    if (!retryServerIdRef.current) throw new Error('No server to retry');
+    scheduleRetry(retryServerIdRef.current, false);
+  }, [scheduleRetry]);
+
+  // Keep probing every 30s until recovery, cancellation or a fresh manual retry.
+  useEffect(() => {
+    if (!retryState.maxAttemptsReached) return;
+
+    const interval = window.setInterval(() => {
+      if (retryServerIdRef.current) scheduleRetry(retryServerIdRef.current, true);
+    }, BACKGROUND_RETRY_INTERVAL_MS);
+    backgroundRetryIntervalRef.current = interval;
+    return () => {
+      window.clearInterval(interval);
+      backgroundRetryIntervalRef.current = null;
+    };
+  }, [retryState.maxAttemptsReached, scheduleRetry]);
 
   // -------------------------------------------------------------------------
   // Return controller interface
