@@ -15,44 +15,49 @@ pub struct SessionRequestContext {
     pub supports_pause_resume: bool,
 }
 
-fn summarize_cookie(cookie: &str) -> String {
-    let suffix: String = cookie
-        .chars()
-        .rev()
-        .take(4)
-        .collect::<String>()
-        .chars()
-        .rev()
-        .collect();
-    format!("<redacted:{} chars..{}>", cookie.chars().count(), suffix)
+fn log_request_failure(
+    request: &SessionRequestContext,
+    method: &str,
+    route: &str,
+    error: &BackendError,
+) {
+    log::error!(
+        "QB {method} {route} failed: server_id={}, generation={}, error={error}",
+        request.server_id.as_deref().unwrap_or("<none>"),
+        request.session_generation,
+    );
 }
 
-fn describe_backend_error(path: &str, err: &BackendError) -> String {
-    match err {
-        BackendError::Http {
-            status: 403,
-            body_snippet,
-        } => format!(
-            "Protected request {} was rejected with HTTP 403 Forbidden after login; qBittorrent refused the session cookie or auth headers{}",
-            path,
-            body_snippet
-                .as_deref()
-                .map(|snippet| format!(" (body: {:?})", snippet))
-                .unwrap_or_default()
+// RSS commands return BackendError's quoted HTTP reason for renderer conflict handling.
+fn rss_failure(
+    request: &SessionRequestContext,
+    method: &str,
+    route: &'static str,
+    error: BackendError,
+) -> String {
+    log_request_failure(request, method, route, &error);
+    error.to_string()
+}
+
+fn request_failure(
+    request: &SessionRequestContext,
+    method: &'static str,
+    path: &str,
+    error: BackendError,
+) -> String {
+    // Commands use fixed API routes. Only the query contains request data.
+    let route = path
+        .split(['?', '#'])
+        .next()
+        .filter(|route| route.starts_with("/api/v2/"))
+        .unwrap_or("qBittorrent request");
+    log_request_failure(request, method, route, &error);
+    match error {
+        BackendError::Http { status: 403 } => format!(
+            "Protected request {route} was rejected with HTTP 403 Forbidden after login; qBittorrent refused the session cookie or auth headers"
         ),
-        BackendError::Http {
-            status,
-            body_snippet,
-        } => format!(
-            "Request {} failed with HTTP {}{}",
-            path,
-            status,
-            body_snippet
-                .as_deref()
-                .map(|snippet| format!(" (body: {:?})", snippet))
-                .unwrap_or_default()
-        ),
-        _ => format!("Request {} failed: {}", path, err),
+        BackendError::Http { status } => format!("Request {route} failed with HTTP {status}"),
+        _ => format!("Request {route} failed: {error}"),
     }
 }
 
@@ -102,25 +107,6 @@ mod tests {
     }
 }
 
-fn log_request_failure(
-    method: &str,
-    request: &SessionRequestContext,
-    path: &str,
-    final_url: &str,
-    err: &BackendError,
-) {
-    log::error!(
-        "QB {} failed: server_id={}, generation={}, url={}, path={}, cookie={}, error={}",
-        method,
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        final_url,
-        path,
-        summarize_cookie(&request.session_cookie),
-        describe_backend_error(path, err)
-    );
-}
-
 /// Capture request context for a command or background task. Commands pass `&State`,
 /// which derefs to the shared handle.
 pub fn capture_request_context(
@@ -138,31 +124,13 @@ pub fn capture_request_context(
         .as_ref()
         .ok_or_else(|| "No server configured".to_string())?;
 
-    let raw_base_url = server.url.clone();
     let server_id: Option<String> = Some(server.id.clone());
-    let normalized_base_url = normalize_server_url(&raw_base_url, "https://");
+    let normalized_base_url = normalize_server_url(&server.url, "https://");
 
     let session_cookie = session
         .get_session_cookie()
         .cloned()
         .ok_or_else(|| "No session cookie - login may have failed".to_string())?;
-
-    #[cfg(debug_assertions)]
-    log::trace!(
-        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}",
-        server_id.as_deref().unwrap_or("<none>"),
-        session.get_state().session_generation,
-        raw_base_url,
-        normalized_base_url,
-    );
-    #[cfg(not(debug_assertions))]
-    log::info!(
-        "Request context: server_id={}, generation={}, raw_url={}, normalized_url={}",
-        server_id.as_deref().unwrap_or("<none>"),
-        session.get_state().session_generation,
-        raw_base_url,
-        normalized_base_url,
-    );
 
     let client = session
         .get_http_client()
@@ -183,15 +151,6 @@ pub async fn qb_get(
     request: &SessionRequestContext,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
-    log::info!(
-        "QB GET: server_id={}, generation={}, url={}, path={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        request.base_url,
-        path
-    );
-
     qb_client::qb_get(
         &request.client,
         &request.base_url,
@@ -199,10 +158,7 @@ pub async fn qb_get(
         path,
     )
     .await
-    .map_err(|err| {
-        log_request_failure("GET", request, path, &final_url, &err);
-        describe_backend_error(path, &err)
-    })
+    .map_err(|err| request_failure(request, "GET", path, err))
 }
 
 pub async fn qb_post(
@@ -210,15 +166,6 @@ pub async fn qb_post(
     path: &str,
     params: &[(&str, &str)],
 ) -> Result<serde_json::Value, String> {
-    let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
-    log::info!(
-        "QB POST: server_id={}, generation={}, url={}, path={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        request.base_url,
-        path
-    );
-
     qb_client::qb_post_form(
         &request.client,
         &request.base_url,
@@ -227,10 +174,7 @@ pub async fn qb_post(
         params,
     )
     .await
-    .map_err(|err| {
-        log_request_failure("POST", request, path, &final_url, &err);
-        describe_backend_error(path, &err)
-    })
+    .map_err(|err| request_failure(request, "POST", path, err))
 }
 
 pub async fn qb_post_multipart(
@@ -238,15 +182,6 @@ pub async fn qb_post_multipart(
     path: &str,
     form: reqwest::multipart::Form,
 ) -> Result<serde_json::Value, String> {
-    let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
-    log::info!(
-        "QB POST multipart: server_id={}, generation={}, url={}, path={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        request.base_url,
-        path
-    );
-
     qb_client::qb_post_multipart(
         &request.client,
         &request.base_url,
@@ -255,10 +190,7 @@ pub async fn qb_post_multipart(
         form,
     )
     .await
-    .map_err(|err| {
-        log_request_failure("POST multipart", request, path, &final_url, &err);
-        describe_backend_error(path, &err)
-    })
+    .map_err(|err| request_failure(request, "POST multipart", path, err))
 }
 
 /// Core sync maindata HTTP logic, accepting an already-captured request context.
@@ -277,25 +209,6 @@ pub async fn qb_sync_maindata_with_request(
     rid: Option<u64>,
 ) -> Result<(u64, serde_json::Value), String> {
     let path = "/api/v2/sync/maindata";
-
-    let final_url = format!("{}{}", request.base_url.trim_end_matches('/'), path);
-
-    #[cfg(debug_assertions)]
-    log::trace!(
-        "QB SYNC MAIN DATA (with request): server_id={}, generation={}, url={}, rid={:?}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        request.base_url,
-        rid
-    );
-    #[cfg(not(debug_assertions))]
-    log::debug!(
-        "QB SYNC MAIN DATA (with request): server_id={}, generation={}, url={}, rid={:?}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.session_generation,
-        request.base_url,
-        rid
-    );
 
     match qb_client::qb_sync_maindata(
         &request.client,
@@ -382,40 +295,12 @@ pub async fn qb_sync_maindata_with_request(
                 identity.id
             );
 
-            // Retry with rid=None to get a full snapshot on the fresh session.
-            // Use the newly obtained client (new_client), not the pre-refresh
-            // request.client, so the retry carries the fresh SID.
-            let cookie_for_retry = new_cookie.clone();
-            match qb_client::qb_sync_maindata(
-                &new_client,
-                &request.base_url,
-                &cookie_for_retry,
-                None,
-            )
-            .await
-            {
-                Ok(result) => Ok(result),
-                Err(retry_err) => {
-                    log::error!(
-                        "sync maindata retry after refresh also failed: server_id={}, error={}",
-                        request.server_id.as_deref().unwrap_or("<none>"),
-                        retry_err
-                    );
-                    log_request_failure(
-                        "SYNC MAIN DATA (retry after refresh)",
-                        request,
-                        path,
-                        &final_url,
-                        &retry_err,
-                    );
-                    Err(describe_backend_error(path, &retry_err))
-                }
-            }
+            // Request a full snapshot on the refreshed session.
+            qb_client::qb_sync_maindata(&new_client, &request.base_url, &new_cookie, None)
+                .await
+                .map_err(|err| request_failure(request, "GET (retry after refresh)", path, err))
         }
-        Err(err) => {
-            log_request_failure("SYNC MAIN DATA", request, path, &final_url, &err);
-            Err(describe_backend_error(path, &err))
-        }
+        Err(err) => Err(request_failure(request, "GET", path, err)),
     }
 }
 
@@ -428,32 +313,10 @@ pub async fn qb_sync_maindata_with_request(
 /// so the calling Tauri command can return them to the renderer instead of
 /// shipping raw, malformed JSON.
 pub async fn qb_get_rss_items(request: &SessionRequestContext) -> Result<Vec<RssItemDto>, String> {
-    log::info!(
-        "QB GET RSS ITEMS: server_id={}, url={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.base_url
-    );
-
-    let raw =
-        qb_client::qb_get_rss_items(&request.client, &request.base_url, &request.session_cookie)
-            .await
-            .map_err(|err| {
-                log::error!(
-                    "QB GET RSS ITEMS failed: server_id={}, error={}",
-                    request.server_id.as_deref().unwrap_or("<none>"),
-                    err
-                );
-                err.to_string()
-            })?;
-
-    parse_rss_items(&raw).map_err(|err| {
-        log::error!(
-            "QB GET RSS ITEMS parse failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    qb_client::qb_get_rss_items(&request.client, &request.base_url, &request.session_cookie)
+        .await
+        .and_then(|raw| parse_rss_items(&raw))
+        .map_err(|err| rss_failure(request, "GET", "/api/v2/rss/items", err))
 }
 
 /// Fetch RSS rules from the qBittorrent RSS rules endpoint.
@@ -465,32 +328,10 @@ pub async fn qb_get_rss_items(request: &SessionRequestContext) -> Result<Vec<Rss
 /// so the calling Tauri command can return them to the renderer instead of
 /// shipping raw, malformed JSON.
 pub async fn qb_get_rss_rules(request: &SessionRequestContext) -> Result<Vec<RssRuleDto>, String> {
-    log::info!(
-        "QB GET RSS RULES: server_id={}, url={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        request.base_url
-    );
-
-    let raw =
-        qb_client::qb_get_rss_rules(&request.client, &request.base_url, &request.session_cookie)
-            .await
-            .map_err(|err| {
-                log::error!(
-                    "QB GET RSS RULES failed: server_id={}, error={}",
-                    request.server_id.as_deref().unwrap_or("<none>"),
-                    err
-                );
-                err.to_string()
-            })?;
-
-    parse_rss_rules(&raw).map_err(|err| {
-        log::error!(
-            "QB GET RSS RULES parse failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    qb_client::qb_get_rss_rules(&request.client, &request.base_url, &request.session_cookie)
+        .await
+        .and_then(|raw| parse_rss_rules(&raw))
+        .map_err(|err| rss_failure(request, "GET", "/api/v2/rss/rules", err))
 }
 
 /// Add an RSS feed.
@@ -499,12 +340,6 @@ pub async fn qb_add_rss_feed(
     url: &str,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB ADD RSS FEED: server_id={}, url={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        url
-    );
-
     qb_client::qb_add_rss_feed(
         &request.client,
         &request.base_url,
@@ -513,14 +348,7 @@ pub async fn qb_add_rss_feed(
         path,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB ADD RSS FEED failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/addFeed", err))
 }
 
 /// Change the URL of an existing RSS feed.
@@ -529,12 +357,6 @@ pub async fn qb_set_rss_feed_url(
     path: &str,
     url: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB SET RSS FEED URL: server_id={}, path={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        path
-    );
-
     qb_client::qb_set_rss_feed_url(
         &request.client,
         &request.base_url,
@@ -543,14 +365,7 @@ pub async fn qb_set_rss_feed_url(
         url,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB SET RSS FEED URL failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/setFeedURL", err))
 }
 
 /// Remove an RSS item (feed or folder) identified by path.
@@ -558,12 +373,6 @@ pub async fn qb_remove_rss_item(
     request: &SessionRequestContext,
     path: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB REMOVE RSS ITEM: server_id={}, path={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        path
-    );
-
     qb_client::qb_remove_rss_item(
         &request.client,
         &request.base_url,
@@ -571,14 +380,7 @@ pub async fn qb_remove_rss_item(
         path,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB REMOVE RSS ITEM failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/removeItem", err))
 }
 
 /// Create or update an RSS auto-download rule. `rule_def` must be a JSON string.
@@ -587,12 +389,6 @@ pub async fn qb_set_rss_rule(
     rule_name: &str,
     rule_def: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB SET RSS RULE: server_id={}, rule_name={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        rule_name
-    );
-
     qb_client::qb_set_rss_rule(
         &request.client,
         &request.base_url,
@@ -601,14 +397,7 @@ pub async fn qb_set_rss_rule(
         rule_def,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB SET RSS RULE failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/setRule", err))
 }
 
 /// Rename an RSS auto-download rule.
@@ -617,12 +406,6 @@ pub async fn qb_rename_rss_rule(
     rule_name: &str,
     new_rule_name: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB RENAME RSS RULE: server_id={}, rule_name={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        rule_name
-    );
-
     qb_client::qb_rename_rss_rule(
         &request.client,
         &request.base_url,
@@ -631,14 +414,7 @@ pub async fn qb_rename_rss_rule(
         new_rule_name,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB RENAME RSS RULE failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/renameRule", err))
 }
 
 /// Remove an RSS auto-download rule.
@@ -646,12 +422,6 @@ pub async fn qb_remove_rss_rule(
     request: &SessionRequestContext,
     rule_name: &str,
 ) -> Result<serde_json::Value, String> {
-    log::info!(
-        "QB REMOVE RSS RULE: server_id={}, rule_name={}",
-        request.server_id.as_deref().unwrap_or("<none>"),
-        rule_name
-    );
-
     qb_client::qb_remove_rss_rule(
         &request.client,
         &request.base_url,
@@ -659,12 +429,5 @@ pub async fn qb_remove_rss_rule(
         rule_name,
     )
     .await
-    .map_err(|err| {
-        log::error!(
-            "QB REMOVE RSS RULE failed: server_id={}, error={}",
-            request.server_id.as_deref().unwrap_or("<none>"),
-            err
-        );
-        err.to_string()
-    })
+    .map_err(|err| rss_failure(request, "POST", "/api/v2/rss/removeRule", err))
 }

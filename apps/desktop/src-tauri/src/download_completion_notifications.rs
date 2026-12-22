@@ -309,7 +309,7 @@ pub async fn get_download_completion_notifications_enabled(
 ) -> Result<bool, String> {
     let store = app
         .store(SETTINGS_STORE_FILE)
-        .map_err(|e| format!("failed to open settings store: {e}"))?;
+        .map_err(|_| "Failed to open settings store")?;
 
     let stored_value = store.get(SETTINGS_KEY);
     let stored_disabled = stored_value
@@ -334,13 +334,11 @@ pub async fn set_download_completion_notifications_enabled(
 ) -> Result<(), String> {
     let store = app
         .store(SETTINGS_STORE_FILE)
-        .map_err(|e| format!("failed to open settings store: {e}"))?;
+        .map_err(|_| "Failed to open settings store")?;
 
     let value = serde_json::to_value(enabled.to_string()).map_err(|e| e.to_string())?;
     store.set(SETTINGS_KEY, value);
-    store
-        .save()
-        .map_err(|e| format!("failed to save settings store: {e}"))?;
+    store.save().map_err(|_| "Failed to save settings store")?;
 
     monitor_state.set_enabled(enabled);
     log::info!(

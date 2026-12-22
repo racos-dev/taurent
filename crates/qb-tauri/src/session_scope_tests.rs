@@ -24,9 +24,10 @@ type Requests = Arc<Mutex<Vec<String>>>;
 /// runs `on_request` before answering the first request.
 fn record(
     status: u16,
-    body: &'static str,
+    body: impl Into<String>,
     on_request: impl FnOnce() + Send + 'static,
 ) -> (String, Requests) {
+    let body = body.into();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let requests = Requests::default();
@@ -56,7 +57,7 @@ fn record(
             let body = if request_line.starts_with("POST /api/v2/auth/login ") {
                 "Ok."
             } else {
-                body
+                body.as_str()
             };
             write!(
                 reader.get_mut(),
@@ -378,4 +379,140 @@ async fn failed_switch_supersedes_older_attempts_even_in_the_same_generation() {
         url
     );
     std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn request_diagnostics_exclude_private_data() {
+    use qb_core::{client, BackendError};
+
+    struct Capture(Mutex<Vec<String>>);
+    impl log::Log for Capture {
+        fn enabled(&self, metadata: &log::Metadata) -> bool {
+            crate::app_builder::allow_log_record(metadata)
+        }
+        fn log(&self, record: &log::Record) {
+            if self.enabled(record.metadata()) {
+                self.0.lock().unwrap().push(record.args().to_string());
+            }
+        }
+        fn flush(&self) {}
+    }
+    static LOG: Capture = Capture(Mutex::new(Vec::new()));
+    log::set_logger(&LOG).unwrap();
+    log::set_max_level(log::LevelFilter::Trace);
+
+    let token = uuid::Uuid::new_v4().simple().to_string();
+    let suffix = format!("Z{}Z", &token[..2]);
+    let secret = format!("{token}{suffix}");
+    let cookie = format!("SID={secret}");
+    let body = format!("magnet:?xt={secret}&tr=https://{secret}.invalid/announce");
+    let (url, _) = record(409, body.clone(), || {});
+    let state = create_session_state();
+    connect(&state, "test", &format!("{url}/{secret}"));
+    let mut request = capture_request_context(&state).unwrap();
+    request.session_cookie = cookie.clone();
+    let path = format!("/api/v2/torrents/files?hash={secret}");
+    let http = client::qb_get(&request.client, &request.base_url, &cookie, &path)
+        .await
+        .unwrap_err();
+    assert!(matches!(http, BackendError::Http { status: 409 }));
+    assert_eq!(http.to_string(), r#"HTTP error 409 "Conflict""#);
+    let ipc = crate::client::qb_get(&request, &path).await.unwrap_err();
+    assert_eq!(ipc, "Request /api/v2/torrents/files failed with HTTP 409");
+
+    let rss = crate::client::qb_add_rss_feed(&request, &body, &secret)
+        .await
+        .unwrap_err();
+    assert_eq!(rss, http.to_string());
+
+    request.base_url = record(403, body.clone(), || {}).0;
+    let forbidden = crate::client::qb_post(&request, &path, &[])
+        .await
+        .unwrap_err();
+    assert_eq!(
+        forbidden,
+        "Protected request /api/v2/torrents/files was rejected with HTTP 403 Forbidden after login; qBittorrent refused the session cookie or auth headers"
+    );
+
+    let (login_url, _) = record(200, body.clone(), || {});
+    let mut login = url::Url::parse(&format!("{login_url}/{secret}/")).unwrap();
+    login.set_username(&secret).unwrap();
+    login.set_password(Some(&secret)).unwrap();
+    let auth = client::qbittorrent_login(&login, false, None, &secret, &secret, false)
+        .await
+        .unwrap_err();
+    assert!(auth.is_auth() && auth.message().contains("login") && auth.message().contains("200"));
+    let parse = client::qb_sync_maindata(&request.client, &login_url, &cookie, None)
+        .await
+        .unwrap_err();
+    assert!(parse.is_parse() && parse.message().contains("JSON"));
+    request.base_url = login_url.clone();
+    let parse_ipc = qb_sync_maindata_with_request(&request, &state, Some(1))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        parse_ipc,
+        format!("Request /api/v2/sync/maindata failed: {parse}")
+    );
+
+    let app = tauri::test::mock_app();
+    connect(&state, "test", login.as_str());
+    app.manage(state.clone());
+    let events = listen(&app);
+    let auth_ipc = session_reconnect(app.state(), app.handle().clone())
+        .await
+        .unwrap_err();
+    assert!(auth_ipc.contains("auth error") && auth_ipc.contains("login"));
+    assert_eq!(
+        get_session_snapshot(app.state()).last_error.as_deref(),
+        Some(auth_ipc.as_str())
+    );
+
+    let invalid =
+        qb_core::parse_categories(&serde_json::json!({ (secret.clone()): { "name": 1 } }))
+            .unwrap_err();
+    let quoted =
+        BackendError::from(serde_json::from_value::<u64>(serde_json::json!(body)).unwrap_err());
+
+    // Reject the URL locally, without DNS or a race for a free port.
+    request.client = reqwest::Client::builder().https_only(true).build().unwrap();
+    let transport = client::qb_get(&request.client, &request.base_url, &cookie, &path)
+        .await
+        .unwrap_err();
+    assert!(transport.is_network_error());
+    let failure = crate::client::qb_get(&request, &path).await.unwrap_err();
+    assert_eq!(
+        failure,
+        format!("Request /api/v2/torrents/files failed: {transport}")
+    );
+
+    for target in ["webview", "webview:app.ts", "webview:app::module"] {
+        assert!(crate::app_builder::allow_log_record(
+            &log::Metadata::builder().target(target).build()
+        ));
+    }
+    log::debug!(target: "reqwest::connect", "destination {secret}");
+    log::set_max_level(log::LevelFilter::Off);
+    let logs = LOG.0.lock().unwrap().join("\n");
+    for operation in ["GET /api/v2/torrents/files", "POST /api/v2/rss/addFeed"] {
+        let expected = format!("QB {operation} failed: server_id=test, generation=1, error={http}");
+        assert_eq!(logs.matches(&expected).count(), 1);
+    }
+    assert!(logs.contains("Login response status"));
+    let check = |text: &str| {
+        for marker in [&token, &suffix, &url, &login_url] {
+            assert!(
+                !text.contains(marker),
+                "private request data in diagnostics"
+            );
+        }
+        assert!(!text.contains("magnet:") && !text.contains("?hash="));
+    };
+    check(&logs);
+    check(&serde_json::to_string(&[ipc, failure, rss, parse_ipc, auth_ipc]).unwrap());
+    check(&events.lock().unwrap().join("\n"));
+    for error in [http, auth, parse, invalid, quoted, transport] {
+        check(&format!("{error} {error:?} {}", error.message()));
+        check(&serde_json::to_string(&error).unwrap());
+    }
 }

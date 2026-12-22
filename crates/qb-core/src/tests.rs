@@ -286,7 +286,7 @@ fn backend_error_network() {
 
 #[test]
 fn backend_error_http() {
-    let e = BackendError::http(401, Some("Unauthorized".into()));
+    let e = BackendError::http(401);
     assert!(!e.is_network());
     assert!(e.is_http());
     assert!(!e.is_auth());
@@ -296,7 +296,7 @@ fn backend_error_http() {
 
 #[test]
 fn backend_error_auth() {
-    let e = BackendError::auth("bad credentials", Some("Fails".into()));
+    let e = BackendError::auth("bad credentials");
     assert!(!e.is_network());
     assert!(!e.is_http());
     assert!(e.is_auth());
@@ -304,7 +304,7 @@ fn backend_error_auth() {
 
 #[test]
 fn backend_error_parse() {
-    let e = BackendError::parse("not json", Some("not { valid".into()));
+    let e = BackendError::parse("not json");
     assert!(!e.is_network());
     assert!(!e.is_http());
     assert!(!e.is_auth());
@@ -328,7 +328,7 @@ fn backend_error_other() {
 
 #[test]
 fn backend_error_ser_deser() {
-    let e = BackendError::http(403, Some("Forbidden".into()));
+    let e = BackendError::http(403);
     let json = serde_json::to_string(&e).unwrap();
     let round: BackendError = serde_json::from_str(&json).unwrap();
     assert!(round.is_http());
@@ -705,7 +705,7 @@ fn backend_error_is_network_error_for_network_variant() {
 
 #[test]
 fn backend_error_is_network_error_for_http_status_0() {
-    let e = BackendError::http(0, Some("connection timed out".into()));
+    let e = BackendError::http(0);
     assert!(e.is_network_error());
 }
 
@@ -717,20 +717,20 @@ fn backend_error_is_network_error_for_other_with_network_keywords() {
 
 #[test]
 fn backend_error_is_network_error_returns_false_for_normal_http_error() {
-    let e = BackendError::http(404, Some("Not Found".into()));
+    let e = BackendError::http(404);
     assert!(!e.is_network_error());
 }
 
 #[test]
 fn backend_error_is_network_error_returns_false_for_auth_errors() {
-    let e = BackendError::auth("bad credentials", None);
+    let e = BackendError::auth("bad credentials");
     assert!(!e.is_network_error());
 }
 
 #[test]
 fn backend_error_is_network_error_detects_auth_with_network_message() {
     // Auth variant with network keywords in the message should be detected
-    let e = BackendError::auth("connection refused during login", None);
+    let e = BackendError::auth("connection refused during login");
     assert!(e.is_network_error());
 }
 

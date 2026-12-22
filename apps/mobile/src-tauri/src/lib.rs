@@ -35,6 +35,7 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
+                        .filter(qb_tauri::app_builder::allow_log_record)
                         .level(log::LevelFilter::Debug)
                         .target(tauri_plugin_log::Target::new(
                             tauri_plugin_log::TargetKind::Webview,

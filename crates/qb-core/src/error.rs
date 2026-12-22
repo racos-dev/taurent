@@ -3,7 +3,7 @@ use std::fmt::{Display, Formatter};
 use serde::{Deserialize, Serialize};
 
 /// Structured error categories for qBittorrent backend operations.
-/// Each variant carries context (status code, body snippet) where available.
+/// Only store safe diagnostics here. Display, Debug and IPC all expose these fields.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BackendError {
@@ -11,25 +11,13 @@ pub enum BackendError {
     Network { message: String },
 
     /// HTTP response received but status was non-success.
-    Http {
-        status: u16,
-        /// Truncated body snippet (up to 200 chars), if body was text-decodable.
-        body_snippet: Option<String>,
-    },
+    Http { status: u16 },
 
     /// Authentication failed (qBittorrent returned non-Ok login response).
-    Auth {
-        message: String,
-        /// Body snippet from the auth endpoint response.
-        body_snippet: Option<String>,
-    },
+    Auth { message: String },
 
     /// Response body failed to parse as expected JSON / UTF-8.
-    Parse {
-        message: String,
-        /// Truncated body snippet if body was available but malformed.
-        body_snippet: Option<String>,
-    },
+    Parse { message: String },
 
     /// Response was structurally valid JSON but missing an expected field
     /// or contained invalid data (e.g. missing 'rid' in sync maindata).
@@ -52,24 +40,19 @@ impl BackendError {
         }
     }
 
-    pub fn http(status: u16, body_snippet: Option<String>) -> Self {
-        Self::Http {
-            status,
-            body_snippet,
-        }
+    pub fn http(status: u16) -> Self {
+        Self::Http { status }
     }
 
-    pub fn auth(message: impl Into<String>, body_snippet: Option<String>) -> Self {
+    pub fn auth(message: impl Into<String>) -> Self {
         Self::Auth {
             message: message.into(),
-            body_snippet,
         }
     }
 
-    pub fn parse(message: impl Into<String>, body_snippet: Option<String>) -> Self {
+    pub fn parse(message: impl Into<String>) -> Self {
         Self::Parse {
             message: message.into(),
-            body_snippet,
         }
     }
 
@@ -82,17 +65,12 @@ impl BackendError {
     /// Returns the error message for display/logging.
     pub fn message(&self) -> String {
         match self {
-            Self::Network { message } => message.clone(),
-            Self::Http {
-                status,
-                body_snippet,
-            } => {
-                format!("HTTP {} {:?}", status, body_snippet)
-            }
-            Self::Auth { message, .. } => message.clone(),
-            Self::Parse { message, .. } => message.clone(),
-            Self::InvalidResponse { message } => message.clone(),
-            Self::Other { message } => message.clone(),
+            Self::Http { status } => format!("HTTP {status}"),
+            Self::Network { message }
+            | Self::Auth { message }
+            | Self::Parse { message }
+            | Self::InvalidResponse { message }
+            | Self::Other { message } => message.clone(),
         }
     }
 
@@ -129,7 +107,7 @@ impl BackendError {
 
     /// Returns true for HTTP 403 Forbidden responses.
     pub fn is_http_403(&self) -> bool {
-        matches!(self, Self::Http { status: 403, .. })
+        matches!(self, Self::Http { status: 403 })
     }
 
     /// Returns true if this error represents a network-level failure.
@@ -138,18 +116,10 @@ impl BackendError {
     pub fn is_network_error(&self) -> bool {
         match self {
             Self::Network { .. } => true,
-            Self::Http {
-                status,
-                body_snippet,
-            } => {
-                *status == 0
-                    || body_snippet
-                        .as_deref()
-                        .is_some_and(is_network_error_message)
-            }
+            Self::Http { status } => *status == 0,
             Self::Other { message }
-            | Self::Auth { message, .. }
-            | Self::Parse { message, .. }
+            | Self::Auth { message }
+            | Self::Parse { message }
             | Self::InvalidResponse { message } => is_network_error_message(message),
         }
     }
@@ -172,24 +142,16 @@ impl Display for BackendError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Network { message } => write!(f, "network error: {}", message),
-            Self::Http {
-                status,
-                body_snippet,
-            } => {
-                write!(f, "HTTP error {} {:?}", status, body_snippet)
+            Self::Http { status } => {
+                // The renderer parses a quoted reason for conflict handling.
+                let reason = reqwest::StatusCode::from_u16(*status)
+                    .ok()
+                    .and_then(|code| code.canonical_reason())
+                    .unwrap_or("Request failed");
+                write!(f, "HTTP error {status} \"{reason}\"")
             }
-            Self::Auth {
-                message,
-                body_snippet,
-            } => {
-                write!(f, "auth error: {} {:?}", message, body_snippet)
-            }
-            Self::Parse {
-                message,
-                body_snippet,
-            } => {
-                write!(f, "parse error: {} {:?}", message, body_snippet)
-            }
+            Self::Auth { message } => write!(f, "auth error: {message}"),
+            Self::Parse { message } => write!(f, "parse error: {message}"),
             Self::InvalidResponse { message } => write!(f, "invalid response: {}", message),
             Self::Other { message } => write!(f, "{}", message),
         }
@@ -198,36 +160,44 @@ impl Display for BackendError {
 
 impl std::error::Error for BackendError {}
 
-/// Join an error with its `source()` chain; reqwest's own message omits the cause.
-fn error_chain(error: &dyn std::error::Error) -> String {
-    std::iter::successors(Some(error), |e| e.source())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
+// Only inspect causes for the TLS marker needed to prevent plaintext fallback.
+// Even a URL-free reqwest error can have sensitive data in its sources.
+fn certificate_rejected(error: &dyn std::error::Error) -> bool {
+    std::iter::successors(Some(error), |e| e.source()).any(|e| {
+        e.to_string()
+            .to_lowercase()
+            .contains("invalid peer certificate")
+    })
 }
 
 impl From<reqwest::Error> for BackendError {
     fn from(value: reqwest::Error) -> Self {
-        let chain = error_chain(&value);
-        if value.is_timeout() {
-            return Self::network(format!("request timed out: {}", chain));
-        }
-        if value.is_connect() {
-            return Self::network(format!("connection failed: {}", chain));
-        }
-        Self::network(chain)
+        let value = value.without_url();
+        Self::network(if certificate_rejected(&value) {
+            "connection failed: invalid peer certificate"
+        } else if value.is_timeout() {
+            "request timed out"
+        } else if value.is_connect() {
+            "connection failed"
+        } else {
+            "error sending request"
+        })
     }
 }
 
 impl From<serde_json::Error> for BackendError {
     fn from(value: serde_json::Error) -> Self {
-        Self::parse(format!("JSON error: {}", value), None)
+        Self::parse(format!(
+            "JSON error at line {}, column {}",
+            value.line(),
+            value.column()
+        ))
     }
 }
 
 impl From<std::io::Error> for BackendError {
     fn from(value: std::io::Error) -> Self {
-        Self::network(format!("I/O error: {}", value))
+        Self::network(format!("I/O error: {}", value.kind()))
     }
 }
 
@@ -238,12 +208,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn error_chain_includes_every_source() {
+    fn certificate_rejection_is_recognised_in_nested_causes() {
         let cause = std::io::Error::other("invalid peer certificate: UnknownIssuer");
-        assert_eq!(
-            error_chain(&Wrapper(cause)),
-            "wrapper: invalid peer certificate: UnknownIssuer"
-        );
+        assert!(certificate_rejected(&Wrapper(cause)));
     }
 
     #[test]

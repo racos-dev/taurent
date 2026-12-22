@@ -10,6 +10,15 @@ pub const DESKTOP_SERVER_STORE_FILE: &str = ".servers.dat";
 /// Server store filename for the mobile target.
 pub const MOBILE_SERVER_STORE_FILE: &str = ".mobile-settings.dat";
 
+/// Only forward application diagnostics. Dependencies can log raw request URLs,
+/// deep links and file paths independently of our error handling.
+pub fn allow_log_record(metadata: &log::Metadata<'_>) -> bool {
+    matches!(
+        metadata.target().split("::").next(),
+        Some("qb_core" | "qb_tauri" | "app_lib" | "mobile_lib" | "webview")
+    ) || metadata.target().starts_with("webview:")
+}
+
 /// Add plugins shared by all platforms (store, notification, deep-link).
 pub fn add_shared_plugins<R: tauri::Runtime>(builder: Builder<R>) -> Builder<R> {
     builder

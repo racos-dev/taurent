@@ -58,8 +58,8 @@ pub fn is_network_error(error: &str) -> bool {
 
 fn qb_server_origin(base_url: &str) -> BackendResult<String> {
     let normalized = normalize_server_url(base_url, "https://");
-    let parsed = Url::parse(&normalized)
-        .map_err(|err| BackendError::new(format!("Invalid qBittorrent server URL: {}", err)))?;
+    let parsed =
+        Url::parse(&normalized).map_err(|_| BackendError::new("Invalid qBittorrent server URL"))?;
     let host = parsed
         .host_str()
         .ok_or_else(|| BackendError::new("qBittorrent server URL is missing a host"))?;
@@ -77,13 +77,16 @@ pub(crate) fn qb_auth_headers(base_url: &str, cookie: &str) -> BackendResult<Hea
     let referer = format!("{}/", origin);
     let mut headers = HeaderMap::new();
 
-    let cookie_value = HeaderValue::from_str(cookie)
-        .map_err(|err| BackendError::new(format!("Invalid qBittorrent cookie header: {}", err)))?;
-    let origin_value = HeaderValue::from_str(&origin)
-        .map_err(|err| BackendError::new(format!("Invalid qBittorrent origin header: {}", err)))?;
-    let referer_value = HeaderValue::from_str(&referer)
-        .map_err(|err| BackendError::new(format!("Invalid qBittorrent referer header: {}", err)))?;
+    let mut cookie_value = HeaderValue::from_str(cookie)
+        .map_err(|_| BackendError::new("Invalid qBittorrent cookie header"))?;
+    let mut origin_value = HeaderValue::from_str(&origin)
+        .map_err(|_| BackendError::new("Invalid qBittorrent origin header"))?;
+    let mut referer_value = HeaderValue::from_str(&referer)
+        .map_err(|_| BackendError::new("Invalid qBittorrent referer header"))?;
 
+    cookie_value.set_sensitive(true);
+    origin_value.set_sensitive(true);
+    referer_value.set_sensitive(true);
     headers.insert(COOKIE, cookie_value);
     headers.insert(ORIGIN, origin_value);
     headers.insert(REFERER, referer_value);
@@ -101,17 +104,6 @@ fn qb_authenticated_request(
     Ok(client
         .request(method, url)
         .headers(qb_auth_headers(base_url, cookie)?))
-}
-
-/// Truncate a byte slice to a UTF-8-safe string snippet for error reporting.
-fn body_snippet(bytes: &[u8]) -> Option<String> {
-    const MAX: usize = 200;
-    let trimmed = if bytes.len() > MAX {
-        &bytes[..MAX]
-    } else {
-        bytes
-    };
-    String::from_utf8_lossy(trimmed).trim().to_string().into()
 }
 
 /// Every client that talks to qBittorrent must start here so login and later
@@ -164,10 +156,7 @@ pub async fn qbittorrent_login(
 
     // API key path: no login POST, just build a bearer-auth client.
     if let Some(key) = api_key.map(str::trim).filter(|key| !key.is_empty()) {
-        log::info!(
-            "Using API key authentication for {}",
-            redact_credentials_in_url(url)
-        );
+        log::info!("Using API key authentication");
         let (client, base_url, used_http_fallback) = if allow_http_fallback {
             match build_api_key_client_for_scheme(
                 url,
@@ -180,10 +169,7 @@ pub async fn qbittorrent_login(
             {
                 Ok((client, base_url)) => (client, base_url, false),
                 Err(err) if err.is_network_error() && !err.is_certificate_error() => {
-                    log::warn!(
-                        "HTTPS API-key probe failed for {}, falling back to HTTP",
-                        redact_credentials_in_url(url)
-                    );
+                    log::warn!("HTTPS API-key probe failed, falling back to HTTP");
                     let (client, base_url) = build_api_key_client_for_scheme(
                         url,
                         "http",
@@ -209,10 +195,7 @@ pub async fn qbittorrent_login(
             (client, base_url, scheme.eq_ignore_ascii_case("http"))
         };
         if used_http_fallback {
-            log::warn!(
-                "API-key authenticated session established over plaintext HTTP for {}",
-                redact_credentials_in_url(url)
-            );
+            log::warn!("API-key authenticated session established over plaintext HTTP");
         }
         return Ok((client, String::new(), base_url));
     }
@@ -234,8 +217,7 @@ pub async fn qbittorrent_login(
             Err(err) if err.is_network_error() && !err.is_certificate_error() => {
                 // Fall back to http
                 log::warn!(
-                    "HTTPS login failed for {}, falling back to HTTP (credentials will be sent in plaintext)",
-                    redact_credentials_in_url(url)
+                    "HTTPS login failed, falling back to HTTP (credentials will be sent in plaintext)"
                 );
                 let http_attempt = attempt_login(
                     url,
@@ -265,10 +247,7 @@ pub async fn qbittorrent_login(
     };
 
     if used_http_fallback {
-        log::warn!(
-            "Authenticated session established over plaintext HTTP for {}",
-            redact_credentials_in_url(url)
-        );
+        log::warn!("Authenticated session established over plaintext HTTP");
     }
 
     // Build the steady-state authenticated client. If the login outcome
@@ -278,12 +257,9 @@ pub async fn qbittorrent_login(
     if let Some(extra) = login_outcome.default_headers {
         builder = builder.default_headers(extra);
     }
-    let client = builder.build().map_err(|err| {
-        BackendError::new(format!(
-            "Failed to create authenticated HTTP client: {}",
-            err
-        ))
-    })?;
+    let client = builder
+        .build()
+        .map_err(|_| BackendError::new("Failed to create authenticated HTTP client"))?;
 
     Ok((client, login_outcome.cookie, login_outcome.base_url))
 }
@@ -335,7 +311,7 @@ async fn build_api_key_client_for_scheme(
     let mut resolved = base.clone();
     resolved
         .set_scheme(scheme)
-        .map_err(|err| BackendError::new(format!("Invalid URL scheme: {:?}", err)))?;
+        .map_err(|_| BackendError::new("Invalid URL scheme"))?;
     if resolved.path().is_empty() {
         resolved.set_path("/");
     }
@@ -343,16 +319,15 @@ async fn build_api_key_client_for_scheme(
 
     let mut headers = HeaderMap::new();
     let auth_value = format!("Bearer {}", key);
-    let header_value = HeaderValue::from_str(&auth_value)
-        .map_err(|err| BackendError::new(format!("Invalid API key header value: {}", err)))?;
+    let mut header_value = HeaderValue::from_str(&auth_value)
+        .map_err(|_| BackendError::new("Invalid API key header value"))?;
+    header_value.set_sensitive(true);
     headers.insert(AUTHORIZATION, header_value);
     let client = client_builder(allow_invalid_certs)
         .timeout(request_timeout)
         .default_headers(headers)
         .build()
-        .map_err(|err| {
-            BackendError::new(format!("Failed to create API-key HTTP client: {}", err))
-        })?;
+        .map_err(|_| BackendError::new("Failed to create API-key HTTP client"))?;
 
     let probe_url = format!("{}api/v2/app/version", resolved);
     client.get(probe_url).send().await?;
@@ -376,7 +351,7 @@ async fn attempt_login(
     let mut resolved = base.clone();
     resolved
         .set_scheme(scheme)
-        .map_err(|err| BackendError::new(format!("Invalid URL scheme: {:?}", err)))?;
+        .map_err(|_| BackendError::new("Invalid URL scheme"))?;
     // Ensure path is at least root
     if resolved.path().is_empty() {
         resolved.set_path("/");
@@ -384,12 +359,12 @@ async fn attempt_login(
     let base_url = canonical_base_url(&resolved);
 
     let login_url = format!("{}api/v2/auth/login", resolved);
-    log::info!("Attempting login to: {}", login_url);
+    log::info!("Attempting qBittorrent login");
 
     let login_client = client_builder(allow_invalid_certs)
         .timeout(login_timeout)
         .build()
-        .map_err(|err| BackendError::new(format!("Failed to create login HTTP client: {}", err)))?;
+        .map_err(|_| BackendError::new("Failed to create login HTTP client"))?;
 
     let response = login_client
         .post(&login_url)
@@ -407,10 +382,10 @@ async fn attempt_login(
         let bytes = response
             .bytes()
             .await
-            .map_err(|err| BackendError::new(format!("Failed to read login response: {}", err)))?;
+            .map_err(|_| BackendError::new("Failed to read login response"))?;
 
         let body_text = String::from_utf8_lossy(&bytes);
-        log::info!("Login response status: {}, body: {}", status, body_text);
+        log::info!("Login response status: {status}");
 
         match session_cookie {
             Some(cookie) => {
@@ -423,19 +398,16 @@ async fn attempt_login(
             }
             _ => {
                 if !is_successful_cookie_less_login(status, &body_text) {
-                    return Err(BackendError::auth(
-                        format!("unexpected response '{}'", body_text.trim()),
-                        Some(body_text.trim().to_string()),
-                    ));
+                    return Err(BackendError::auth(format!(
+                        "Unauthorized login (HTTP {}). Check your credentials.",
+                        status.as_u16()
+                    )));
                 }
                 // qBittorrent may omit a cookie when WebUI authentication is bypassed for the
                 // caller's address. Older versions return 200 + "Ok." while newer versions
                 // can return 204 with an empty body. Subsequent requests are authorized by
                 // the same bypass rule, so an empty cookie is expected in both cases.
-                log::warn!(
-                    "Login succeeded with no session cookie for {}; continuing without a session cookie",
-                    login_url
-                );
+                log::warn!("Login succeeded without a session cookie");
                 Ok(LoginOutcome {
                     cookie: String::new(),
                     default_headers: None,
@@ -446,11 +418,7 @@ async fn attempt_login(
     } else {
         // Non-2xx: try Basic-auth probe against app/version in case a reverse proxy
         // is in front of qBittorrent.
-        log::warn!(
-            "Login POST returned non-success status {} for {}; probing Basic auth",
-            status,
-            login_url
-        );
+        log::warn!("Login POST returned {status}; probing Basic auth");
         try_basic_auth_probe(
             &resolved,
             username,
@@ -478,28 +446,23 @@ async fn try_basic_auth_probe(
         base64::engine::general_purpose::STANDARD
             .encode(format!("{}:{}", username, password).as_bytes())
     );
-    let header_value = HeaderValue::from_str(&basic)
-        .map_err(|err| BackendError::new(format!("Invalid Basic auth header: {}", err)))?;
+    let mut header_value = HeaderValue::from_str(&basic)
+        .map_err(|_| BackendError::new("Invalid Basic auth header"))?;
     let mut headers = HeaderMap::new();
+    header_value.set_sensitive(true);
     headers.insert(AUTHORIZATION, header_value);
 
     let client = client_builder(allow_invalid_certs)
         .timeout(login_timeout)
         .default_headers(headers.clone())
         .build()
-        .map_err(|err| {
-            BackendError::new(format!("Failed to build Basic-auth probe client: {}", err))
-        })?;
+        .map_err(|_| BackendError::new("Failed to build Basic-auth probe client"))?;
 
     let response = client.get(&version_url).send().await?;
     let status = response.status();
 
     if !status.is_success() {
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|err| BackendError::new(format!("Failed to read probe response: {}", err)))?;
-        return Err(BackendError::http(status.as_u16(), body_snippet(&bytes)));
+        return Err(BackendError::http(status.as_u16()));
     }
 
     // 2xx: did the proxy or qBittorrent also issue cookies?
@@ -521,18 +484,6 @@ async fn try_basic_auth_probe(
     }
 }
 
-/// Redact credentials-bearing portions of a URL for logging.
-fn redact_credentials_in_url(url: &Url) -> String {
-    if url.password().is_some() || url.username() != "" {
-        let mut clone = url.clone();
-        let _ = clone.set_password(None);
-        let _ = clone.set_username("");
-        clone.to_string()
-    } else {
-        url.to_string()
-    }
-}
-
 pub async fn qb_get(
     client: &Client,
     base_url: &str,
@@ -544,17 +495,7 @@ pub async fn qb_get(
         .send()
         .await?;
 
-    let status = response.status();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
-
-    if !status.is_success() {
-        return Err(BackendError::http(status.as_u16(), body_snippet(&bytes)));
-    }
-
-    parse_response_bytes(bytes.to_vec())
+    parse_response(response).await
 }
 
 pub async fn qb_post_form(
@@ -570,17 +511,7 @@ pub async fn qb_post_form(
         .send()
         .await?;
 
-    let status = response.status();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
-
-    if !status.is_success() {
-        return Err(BackendError::http(status.as_u16(), body_snippet(&bytes)));
-    }
-
-    parse_response_bytes(bytes.to_vec())
+    parse_response(response).await
 }
 
 pub async fn qb_post_multipart(
@@ -596,20 +527,18 @@ pub async fn qb_post_multipart(
         .send()
         .await?;
 
+    parse_response(response).await
+}
+
+async fn parse_response(response: reqwest::Response) -> BackendResult<serde_json::Value> {
     let status = response.status();
+    if !status.is_success() {
+        return Err(BackendError::http(status.as_u16()));
+    }
     let bytes = response
         .bytes()
         .await
-        .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
-
-    if !status.is_success() {
-        return Err(BackendError::http(status.as_u16(), body_snippet(&bytes)));
-    }
-
-    parse_response_bytes(bytes.to_vec())
-}
-
-fn parse_response_bytes(bytes: Vec<u8>) -> BackendResult<serde_json::Value> {
+        .map_err(|_| BackendError::new("Failed to read response"))?;
     if bytes.is_empty() {
         return Ok(serde_json::Value::Null);
     }
@@ -629,7 +558,7 @@ pub struct ProbeResponse {
     pub data: serde_json::Value,
 }
 
-/// Send a GET request and return the status code along with response data.
+/// Return the status code and, for successful probes only, the response data.
 /// Does NOT error on non-2xx responses - callers inspect status_code to determine outcome.
 pub async fn qb_probe(
     client: &Client,
@@ -643,19 +572,10 @@ pub async fn qb_probe(
         .await?;
 
     let status_code = response.status().as_u16();
-
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
-
-    let data = if bytes.is_empty() {
-        serde_json::Value::Null
+    let data = if response.status().is_success() {
+        parse_response(response).await?
     } else {
-        match serde_json::from_slice(&bytes) {
-            Ok(value) => value,
-            Err(_) => serde_json::Value::String(String::from_utf8_lossy(&bytes).trim().to_string()),
-        }
+        serde_json::Value::Null
     };
 
     Ok(ProbeResponse { status_code, data })
@@ -684,17 +604,13 @@ pub async fn qb_sync_maindata(
 
     let status = response.status();
     if !status.is_success() {
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
-        return Err(BackendError::http(status.as_u16(), body_snippet(&bytes)));
+        return Err(BackendError::http(status.as_u16()));
     }
 
     let bytes = response
         .bytes()
         .await
-        .map_err(|err| BackendError::new(format!("Failed to read response: {}", err)))?;
+        .map_err(|_| BackendError::new("Failed to read response"))?;
 
     if bytes.is_empty() {
         return Err(BackendError::invalid_response(
@@ -702,8 +618,7 @@ pub async fn qb_sync_maindata(
         ));
     }
 
-    let data = serde_json::from_slice::<serde_json::Value>(&bytes)
-        .map_err(|err| BackendError::parse(format!("JSON error: {}", err), body_snippet(&bytes)))?;
+    let data = serde_json::from_slice::<serde_json::Value>(&bytes)?;
 
     let new_rid = data.get("rid").and_then(|v| v.as_u64()).ok_or_else(|| {
         BackendError::invalid_response("missing 'rid' field in sync maindata response")
