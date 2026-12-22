@@ -1048,6 +1048,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
 
       setPreferences(prefs: Partial<Preferences>) {
         recordCall('application.setPreferences', [prefs]);
+        const error = maybeFail('application.setPreferences');
+        if (error) return Promise.reject(error);
         _preferences = {
           ..._preferences,
           ...prefs,

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Preferences } from '@taurent/shared';
 import {
   type RemoteSettingsSectionKey,
   REMOTE_SETTINGS_SECTIONS,
   getDirtyFieldKeys,
-  isSectionDirty,
 } from '@taurent/shared/settings';
 
 export type RemoteSettingsSnapshots = Partial<Record<RemoteSettingsSectionKey, Record<string, unknown>>>;
@@ -12,158 +11,132 @@ export type RemoteSettingsSnapshots = Partial<Record<RemoteSettingsSectionKey, R
 interface UseRemoteSettingsDraftOptions {
   preferences: Preferences | null;
   serverId: string | null;
+  sessionGeneration: number;
   sectionKeys: readonly RemoteSettingsSectionKey[];
+  setPreferences: (updates: Record<string, unknown>) => Promise<unknown>;
 }
 
-export function buildRemoteSettingsSectionSnapshot(
-  sectionKey: RemoteSettingsSectionKey,
-  prefs: Record<string, unknown> | null,
-): Record<string, unknown> {
-  const snapshot: Record<string, unknown> = {};
-
-  for (const field of REMOTE_SETTINGS_SECTIONS[sectionKey].desktopFields) {
-    snapshot[field.key] = (prefs ?? {})[field.key];
-  }
-
-  return snapshot;
-}
-
-export function buildRemoteSettingsSnapshots(
-  prefs: Preferences | null,
+function buildRemoteSettingsSnapshots(
+  preferences: Preferences,
   sectionKeys: readonly RemoteSettingsSectionKey[],
 ): RemoteSettingsSnapshots {
-  const source = prefs as unknown as Record<string, unknown> | null;
   const snapshots: RemoteSettingsSnapshots = {};
-
   for (const section of sectionKeys) {
-    snapshots[section] = buildRemoteSettingsSectionSnapshot(section, source);
+    const snapshot: Record<string, unknown> = {};
+    for (const field of REMOTE_SETTINGS_SECTIONS[section].desktopFields) {
+      snapshot[field.key] = preferences[field.key];
+    }
+    snapshots[section] = snapshot;
   }
-
   return snapshots;
-}
-
-export function buildRemoteSettingsUpdatePayload(
-  stagedValues: RemoteSettingsSnapshots,
-  baselineValues: RemoteSettingsSnapshots,
-  sectionKeys: readonly RemoteSettingsSectionKey[],
-): Record<string, unknown> {
-  const updates: Record<string, unknown> = {};
-
-  for (const section of sectionKeys) {
-    const staged = stagedValues[section];
-    const base = baselineValues[section];
-    if (!staged || !base) continue;
-
-    for (const key of getDirtyFieldKeys(staged, base)) {
-      updates[key] = staged[key];
-    }
-  }
-
-  return updates;
-}
-
-export function findRemoteSettingsSectionForField(
-  key: string,
-  sectionKeys: readonly RemoteSettingsSectionKey[],
-): RemoteSettingsSectionKey | null {
-  for (const section of sectionKeys) {
-    if (REMOTE_SETTINGS_SECTIONS[section].desktopFields.some((field) => field.key === key)) {
-      return section;
-    }
-  }
-
-  return null;
 }
 
 export function useRemoteSettingsDraft({
   preferences,
   serverId,
+  sessionGeneration,
   sectionKeys,
+  setPreferences,
 }: UseRemoteSettingsDraftOptions) {
-  const [baselineValues, setBaselineValues] = useState<RemoteSettingsSnapshots>({});
-  const [stagedValues, setStagedValues] = useState<RemoteSettingsSnapshots>({});
-  const lastLoadedServerIdRef = useRef<string | null | undefined>(undefined);
+  const [{ baselineValues, stagedValues }, setDraft] = useState<{
+    baselineValues: RemoteSettingsSnapshots;
+    stagedValues: RemoteSettingsSnapshots;
+  }>({ baselineValues: {}, stagedValues: {} });
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const pending = useRef<{ edited: boolean } | null>(null);
 
-  useEffect(() => {
-    lastLoadedServerIdRef.current = undefined;
-  }, [serverId]);
+  useLayoutEffect(() => {
+    setDraft({ baselineValues: {}, stagedValues: {} });
+    setSaveError(null);
+    setIsSaving(false);
+    return () => { pending.current = null; };
+  }, [serverId, sessionGeneration]);
 
-  useEffect(() => {
-    if (!preferences) return;
+  useLayoutEffect(() => {
+    // The mutation writes optimistic preferences before the server accepts them.
+    if (!preferences || pending.current) return;
 
     const snapshots = buildRemoteSettingsSnapshots(preferences, sectionKeys);
-    const isServerSwitch = lastLoadedServerIdRef.current !== serverId;
-    lastLoadedServerIdRef.current = serverId;
-
-    setBaselineValues(snapshots);
-
-    if (isServerSwitch) {
-      setStagedValues(snapshots);
-      return;
-    }
-
-    setStagedValues((previous) => {
-      const next: RemoteSettingsSnapshots = { ...snapshots };
+    setDraft((previous) => {
+      const staged = { ...snapshots };
       for (const section of sectionKeys) {
-        if (isSectionDirty(previous[section], snapshots[section])) {
-          next[section] = previous[section];
+        const values = previous.stagedValues[section];
+        if (!values) continue;
+        const dirty = getDirtyFieldKeys(values, previous.baselineValues[section]);
+        if (dirty.length) {
+          const merged = { ...snapshots[section] };
+          for (const key of dirty) merged[key] = values[key];
+          staged[section] = merged;
         }
       }
-      return next;
+      return { baselineValues: snapshots, stagedValues: staged };
     });
-  }, [preferences, sectionKeys, serverId]);
+  }, [preferences, sectionKeys, serverId, sessionGeneration]);
 
   const setFieldValue = useCallback((section: RemoteSettingsSectionKey, key: string, value: unknown) => {
-    setStagedValues((previous) => ({
+    if (pending.current) pending.current.edited = true;
+    setSaveError(null);
+    setDraft((previous) => ({
       ...previous,
-      [section]: {
-        ...(previous[section] ?? {}),
-        [key]: value,
+      stagedValues: {
+        ...previous.stagedValues,
+        [section]: { ...previous.stagedValues[section], [key]: value },
       },
     }));
   }, []);
 
   const dirtyKeys = useMemo(() => {
     const result: Partial<Record<RemoteSettingsSectionKey, string[]>> = {};
-
     for (const section of sectionKeys) {
       result[section] = getDirtyFieldKeys(stagedValues[section], baselineValues[section]);
     }
-
     return result;
   }, [baselineValues, sectionKeys, stagedValues]);
 
-  const isDirty = useMemo(
-    () => Object.values(dirtyKeys).some((keys) => (keys?.length ?? 0) > 0),
-    [dirtyKeys],
-  );
+  const isDirty = Object.values(dirtyKeys).some((keys) => keys.length > 0);
 
-  const buildUpdates = useCallback(
-    () => buildRemoteSettingsUpdatePayload(stagedValues, baselineValues, sectionKeys),
-    [baselineValues, sectionKeys, stagedValues],
-  );
+  // True means the caller can safely close the settings window.
+  const save = async (): Promise<boolean> => {
+    if (pending.current) return false;
+    if (!isDirty) return true;
 
-  const markSaved = useCallback(() => {
-    setBaselineValues({ ...stagedValues });
-  }, [stagedValues]);
-
-  const discard = useCallback(() => {
-    setStagedValues({ ...baselineValues });
-  }, [baselineValues]);
-
-  const effectivePreferences = useMemo((): Preferences | null => {
-    if (!preferences) return null;
-
-    const merged = { ...preferences };
+    const updates: Record<string, unknown> = {};
     for (const section of sectionKeys) {
-      const staged = stagedValues[section];
-      if (staged) {
-        Object.assign(merged, staged);
+      for (const key of dirtyKeys[section] ?? []) {
+        updates[key] = stagedValues[section]?.[key];
       }
     }
 
-    return merged;
-  }, [preferences, sectionKeys, stagedValues]);
+    const request = { edited: false };
+    pending.current = request;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await setPreferences(updates);
+      if (pending.current !== request) return false;
+      setDraft((current) => ({ ...current, baselineValues: stagedValues }));
+      return !request.edited;
+    } catch (error) {
+      if (pending.current === request) setSaveError(error);
+      return false;
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setIsSaving(false);
+      }
+    }
+  };
+
+  const discard = useCallback(() => {
+    setDraft((current) => ({ ...current, stagedValues: current.baselineValues }));
+    setSaveError(null);
+  }, []);
+
+  const effectivePreferences = useMemo((): Preferences | null => {
+    if (!preferences) return null;
+    return Object.assign({ ...preferences }, ...Object.values(stagedValues));
+  }, [preferences, stagedValues]);
 
   return {
     baselineValues,
@@ -172,8 +145,9 @@ export function useRemoteSettingsDraft({
     isDirty,
     effectivePreferences,
     setFieldValue,
-    buildUpdates,
-    markSaved,
+    save,
+    isSaving,
+    saveError,
     discard,
   };
 }

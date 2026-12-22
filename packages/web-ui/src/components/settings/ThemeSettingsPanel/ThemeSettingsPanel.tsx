@@ -3,7 +3,6 @@ import { cn } from '@taurent/shared';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
 import { getThemeOptions } from '@taurent/shared/theme/registry';
 import { normalizeAccent } from '@taurent/shared/theme/accent';
-import type { ThemePalette } from '@taurent/shared';
 import type { AccentPreference } from '@taurent/shared/theme/types';
 import { Pill } from '../../primitives/Pill';
 import type { ThemeSettingsPanelProps } from './types';
@@ -65,12 +64,7 @@ export const ThemeSettingsPanel = React.memo<ThemeSettingsPanelProps>(({
       </div>
 
       <div className="space-y-2">
-        {themeOptions.map((palette: {
-          palette: ThemePalette;
-          labelKey: `theme.palettes.${ThemePalette}.label`;
-          descriptionKey: `theme.palettes.${ThemePalette}.description`;
-          darkOnly: boolean;
-        }) => {
+        {themeOptions.map((palette) => {
           const isSelected = activeThemePalette === palette.palette;
           const showVariants = mode === 'manual' && isSelected && !palette.darkOnly;
 

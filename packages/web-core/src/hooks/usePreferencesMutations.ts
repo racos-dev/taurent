@@ -11,7 +11,7 @@
 //       BridgeAdapter.torrents.setPreferences({ [key]: value }),
 //   });
 
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
 import { preferencesKey } from '../query/keys';
@@ -95,14 +95,29 @@ export function useSetPreferences({
   onSuccess,
 }: UsePreferenceMutationOptions<Record<string, unknown>>) {
   const queryClient = useQueryClient();
-  const optimisticPreferences = createPreferencesOptimisticUpdate(queryClient, preferencesKey(scope));
+  const activeScope = useRef<QueryScope | null>(null);
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    return () => { activeScope.current = null; };
+  }, [scope]);
+
+  const key = preferencesKey(scope);
+  const optimisticPreferences = createPreferencesOptimisticUpdate(queryClient, key);
 
   const getOptimisticHandlers = (variables: Record<string, unknown>) => {
     return optimisticPreferences.updatePreferences(variables);
   };
 
   return useMutation<unknown, Error, Record<string, unknown>, PreferencesMutationContext>({
-    mutationFn,
+    mutationKey: key,
+    mutationFn: (updates) => {
+      // A paused request or automatic retry would target the newly active server.
+      const current = activeScope.current;
+      if (!current?.isConnected || current.serverId !== scope.serverId || current.sessionGeneration !== scope.sessionGeneration) {
+        throw new Error('Settings session changed');
+      }
+      return mutationFn(updates);
+    },
     onMutate: (variables) => getOptimisticHandlers(variables).onMutate(variables),
     onError: (error, variables, context) => getOptimisticHandlers(variables).onError(error, variables, context),
     onSettled: (_data, _error, variables) => getOptimisticHandlers(variables).onSettled(),

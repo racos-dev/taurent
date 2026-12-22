@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -29,10 +29,7 @@ import {
   REMOTE_SECTION_NAV,
   APP_NAV_ITEMS,
 } from '../components/Settings/SettingsNavConfig';
-import {
-  type RemoteSettingsSectionKey,
-} from '@taurent/shared/settings';
-import { localization, useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
+import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 import { storage } from '../platform';
 
 const REMOTE_SECTION_KEYS = REMOTE_SECTION_NAV.map((nav) => nav.key);
@@ -137,25 +134,14 @@ export function SettingsScreen() {
     };
   }, [scrollToSection]);
 
-  // ─── Global save state ──────────────────────────────────────────────────
-  const [globalSaveError, setGlobalSaveError] = useState<unknown | null>(null);
-  const [isSavingGlobal, setIsSavingGlobal] = useState(false);
-
   const remoteDraft = useRemoteSettingsDraft({
     preferences: preferences ?? null,
     serverId,
+    sessionGeneration,
     sectionKeys: REMOTE_SECTION_KEYS,
+    setPreferences: setPreferencesMutation.mutateAsync,
   });
-
-  useEffect(() => {
-    setGlobalSaveError(null);
-  }, [serverId]);
-
-  const handleRemoteStagedChange = useCallback((sectionKey: RemoteSettingsSectionKey, fieldKey: string, value: unknown) => {
-    remoteDraft.setFieldValue(sectionKey, fieldKey, value);
-    // Clear any prior save error so stale errors don't persist after user edits
-    setGlobalSaveError(null);
-  }, [remoteDraft]);
+  const saveError = remoteDraft.saveError === null ? null : formatError(remoteDraft.saveError, 'settings-save');
 
   // ─── Per-section dirty tracking ────────────────────────────────────────
   const dirtySectionSet = useMemo(() => {
@@ -168,59 +154,19 @@ export function SettingsScreen() {
     return set;
   }, [remoteDraft.dirtyKeys]);
 
-  const isAnyRemoteDirty = remoteDraft.isDirty;
-
-  const handleSaveAllRemote = useCallback(async (): Promise<boolean> => {
-    const updates = remoteDraft.buildUpdates();
-    if (Object.keys(updates).length === 0) return true;
-
-    setIsSavingGlobal(true);
-    setGlobalSaveError(null);
-
-    try {
-      await setPreferencesMutation.mutateAsync(updates);
-      remoteDraft.markSaved();
-      return true;
-    } catch (err) {
-      setGlobalSaveError(err);
-      return false;
-    } finally {
-      setIsSavingGlobal(false);
+  // Emit once for the successful mutation, even if the session changes later.
+  const emitSettingsSavedInvalidation = useEffectEvent(() => {
+    invalidatePreferences(queryClient, { serverId, sessionGeneration, isConnected });
+    for (const resource of [RESOURCE.PREFERENCES, RESOURCE.TORRENTS]) {
+      void emitResourceInvalidated({ session_generation: sessionGeneration, server_id: serverId, resource });
     }
-  }, [remoteDraft, setPreferencesMutation]);
-
-  const handleDiscardAllRemote = useCallback(() => {
-    remoteDraft.discard();
-    setGlobalSaveError(null);
-  }, [remoteDraft]);
-
-  // ─── Preferences invalidation ──────────────────────────────────────────
-  const emitSettingsSavedInvalidation = useCallback(
-    (sid: string | null, sessionGen: number) => {
-      invalidatePreferences(queryClient, {
-        serverId: sid,
-        sessionGeneration: sessionGen,
-        isConnected,
-      });
-      void emitResourceInvalidated({
-        session_generation: sessionGen,
-        server_id: sid,
-        resource: RESOURCE.PREFERENCES,
-      });
-      void emitResourceInvalidated({
-        session_generation: sessionGen,
-        server_id: sid,
-        resource: RESOURCE.TORRENTS,
-      });
-    },
-    [isConnected, queryClient],
-  );
+  });
 
   useEffect(() => {
     if (setPreferencesMutation.isSuccess || toggleAltSpeedMutation.isSuccess) {
-      emitSettingsSavedInvalidation(serverId, sessionGeneration);
+      emitSettingsSavedInvalidation();
     }
-  }, [emitSettingsSavedInvalidation, serverId, sessionGeneration, toggleAltSpeedMutation.isSuccess, setPreferencesMutation.isSuccess]);
+  }, [toggleAltSpeedMutation.isSuccess, setPreferencesMutation.isSuccess]);
 
   const handleRemoteRetry = useCallback(() => {
     setPreferencesMutation.reset();
@@ -229,85 +175,50 @@ export function SettingsScreen() {
 
   // ─── Close overlay state ──────────────────────────────────────────────────
   const [showCloseOverlay, setShowCloseOverlay] = useState(false);
-  const [closeOverlayDirtyLabels, setCloseOverlayDirtyLabels] = useState<string[]>([]);
 
-  // ─── Close confirmation refs ──────────────────────────────────────────
-  // Prevent concurrent close-triggered saves
-  const pendingCloseRef = useRef(false);
   const programmaticCloseRef = useRef(false);
-  const dirtyKeysRef = useRef(remoteDraft.dirtyKeys);
 
-  useEffect(() => { dirtyKeysRef.current = remoteDraft.dirtyKeys; }, [remoteDraft.dirtyKeys]);
+  useEffect(() => {
+    setShowCloseOverlay(false);
+  }, [serverId, sessionGeneration]);
 
   const handleOverlayStay = useCallback(() => {
     setShowCloseOverlay(false);
   }, []);
 
   const handleOverlayDiscard = useCallback(() => {
-    pendingCloseRef.current = true;
-    handleDiscardAllRemote();
+    remoteDraft.discard();
     setShowCloseOverlay(false);
     programmaticCloseRef.current = true;
     void getCurrentWindow().close();
-    setTimeout(() => { pendingCloseRef.current = false; }, 0);
-  }, [handleDiscardAllRemote]);
+  }, [remoteDraft.discard]);
 
-  const handleOverlaySave = useCallback(() => {
-    pendingCloseRef.current = true;
-    setIsSavingGlobal(true);
+  const handleOverlaySave = async () => {
     setShowCloseOverlay(false);
-    setGlobalSaveError(null);
-    void (async () => {
-      const saved = await handleSaveAllRemote();
-      setIsSavingGlobal(false);
-      pendingCloseRef.current = false;
-      if (saved) {
-        programmaticCloseRef.current = true;
-        await getCurrentWindow().close();
-      }
-    })();
-  }, [handleSaveAllRemote]);
+    const saved = await remoteDraft.save();
+    if (saved) {
+      programmaticCloseRef.current = true;
+      await getCurrentWindow().close();
+    }
+  };
 
-  // ─── Close request handling ─────────────────────────────────────────────
-  // Refs for values needed inside the stable listener — always read the latest.
-  const isAnyRemoteDirtyRef = useRef(isAnyRemoteDirty);
-  useEffect(() => { isAnyRemoteDirtyRef.current = isAnyRemoteDirty; }, [isAnyRemoteDirty]);
-
-  // Register listener exactly once — no dependencies so it never re-registers.
-  useEffect(() => {
-    const appWindow = getCurrentWindow();
-
-    const handleCloseRequested = (event: { preventDefault: () => void }) => {
-      // Programmatic close (e.g. Save All → close) bypasses the dirty flow.
-      if (programmaticCloseRef.current) {
-        programmaticCloseRef.current = false;
-        return;
-      }
-
-      // Nothing dirty — allow the window to close.
-      if (!isAnyRemoteDirtyRef.current) return;
-
-      // A save-and-close triggered by this dialog is already pending.
-      if (pendingCloseRef.current) {
-        event.preventDefault();
-        return;
-      }
-
-      // Gather dirty section labels for the confirmation dialog.
-      const dirtyLabels: string[] = [];
-      for (const nav of REMOTE_SECTION_NAV) {
-        if ((dirtyKeysRef.current[nav.key]?.length ?? 0) > 0) {
-          dirtyLabels.push(localization.t(nav.labelKey, { ns: 'settings' }));
-        }
-      }
-
-      // Prevent close and show the overlay.
+  const handleCloseRequested = useEffectEvent((event: { preventDefault: () => void }) => {
+    if (programmaticCloseRef.current) {
+      programmaticCloseRef.current = false;
+      return;
+    }
+    if (remoteDraft.isSaving) {
       event.preventDefault();
-      setCloseOverlayDirtyLabels(dirtyLabels);
-      setShowCloseOverlay(true);
-    };
+      return;
+    }
+    if (!remoteDraft.isDirty) return;
 
-    const unlistenPromise = appWindow.onCloseRequested(handleCloseRequested);
+    event.preventDefault();
+    setShowCloseOverlay(true);
+  });
+
+  useEffect(() => {
+    const unlistenPromise = getCurrentWindow().onCloseRequested((event) => handleCloseRequested(event));
     return () => {
       void unlistenPromise.then((unlisten) => unlisten());
     };
@@ -483,7 +394,7 @@ export function SettingsScreen() {
                             preferences={preferences as unknown as Record<string, unknown>}
                             stagedValues={remoteDraft.stagedValues[nav.key]}
                             baselineValues={remoteDraft.baselineValues[nav.key]}
-                            onStagedChange={(key, value) => handleRemoteStagedChange(nav.key, key, value)}
+                            onStagedChange={(key, value) => remoteDraft.setFieldValue(nav.key, key, value)}
                             dirtyKeys={remoteDraft.dirtyKeys[nav.key]}
                           />
                         ) : (
@@ -501,7 +412,7 @@ export function SettingsScreen() {
       </div>
 
       {/* ── Floating unsaved changes bar ── */}
-      {isAnyRemoteDirty && (
+      {remoteDraft.isDirty && (
         <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border bg-surface-elevated px-4 py-2 shadow-sm">
           <div className="flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-primary" />
@@ -510,24 +421,24 @@ export function SettingsScreen() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleDiscardAllRemote}
-              disabled={isSavingGlobal}
+              onClick={remoteDraft.discard}
+              disabled={remoteDraft.isSaving}
               className="h-8 rounded-sm border border-border px-3 text-sm font-medium text-text-secondary transition-colors enabled:hover:bg-surface-interactive enabled:hover:text-text-primary disabled:text-text-disabled disabled:bg-bg-disabled disabled:text-text-disabled disabled:border-border-disabled"
             >
               {t('screen.discardAll')}
             </button>
             <button
               type="button"
-              onClick={() => void handleSaveAllRemote()}
-              disabled={isSavingGlobal}
+              onClick={() => void remoteDraft.save()}
+              disabled={remoteDraft.isSaving}
               className="h-8 rounded-sm border border-primary bg-primary px-4 text-sm font-medium text-text-on-primary transition-colors enabled:hover:bg-primary/90 disabled:text-text-disabled disabled:bg-bg-disabled disabled:text-text-disabled disabled:border-border-disabled"
             >
-              {isSavingGlobal ? t('screen.saving') : t('screen.saveAll')}
+              {remoteDraft.isSaving ? t('screen.saving') : t('screen.saveAll')}
             </button>
           </div>
           {/* Global save error — rendered inside the floating bar so it doesn't scatter across panels */}
-          {globalSaveError !== null && (
-            <span className="text-sm text-error">{formatError(globalSaveError, 'settings-save')}</span>
+          {saveError !== null && (
+            <span className="text-sm text-error">{saveError}</span>
           )}
         </div>
       )}
@@ -535,9 +446,11 @@ export function SettingsScreen() {
       {/* ── Close overlay prompt ── */}
       {showCloseOverlay && (
         <SettingsCloseOverlay
-          dirtyLabels={closeOverlayDirtyLabels}
-          isSaving={isSavingGlobal}
-          saveError={globalSaveError === null ? null : formatError(globalSaveError, 'settings-save')}
+          dirtyLabels={REMOTE_SECTION_NAV
+            .filter((nav) => dirtySectionSet.has(`remote-${nav.key}`))
+            .map((nav) => t(nav.labelKey))}
+          isSaving={remoteDraft.isSaving}
+          saveError={saveError}
           onStay={handleOverlayStay}
           onDiscard={handleOverlayDiscard}
           onSave={handleOverlaySave}

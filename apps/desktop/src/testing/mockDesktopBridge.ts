@@ -835,6 +835,8 @@ function createMockBridge(): DesktopBridge {
       },
       setPreferences(preferences: Record<string, unknown>) {
         recordCall('application.setPreferences', [preferences]);
+        const error = maybeFail('application.setPreferences');
+        if (error) return Promise.reject(error);
         return Promise.resolve(OK());
       },
       getDefaultSavePath() {

@@ -51,13 +51,6 @@ export const englishSettings = {
     },
     screen: {
       app: 'App',
-      removeServerTitle: 'Remove {{name}}?',
-      removeServerMessage: 'This deletes the saved server entry and its stored session data on this device.',
-      removeServerAction: 'Remove server',
-      speedLimit: 'Speed Limit',
-      downloadLimit: 'Download Limit',
-      uploadLimit: 'Upload Limit',
-      unlimitedSpeedHint: 'Use 0 for unlimited speed.',
       speedSummary: 'Download and upload speed limits',
       connectionSummary: 'Listening port and network preferences',
       downloadsSummary: 'Save path, paused starts, and folder rules',
