@@ -364,6 +364,7 @@ export interface QbClientHelpers {
   removeRssItem: (path: string) => Promise<OperationResponse>;
   setRssRule: (ruleName: string, rule: RssRuleInput) => Promise<OperationResponse>;
   renameRssRule: (ruleName: string, newRuleName: string) => Promise<OperationResponse>;
+  cloneRssRule: (sourceName: string, cloneName: string) => Promise<OperationResponse>;
   removeRssRule: (ruleName: string) => Promise<OperationResponse>;
   logout: () => Promise<OperationResponse>;
   startSearch: (query: string, plugins: string, category: string) => Promise<{ id: number }>;
@@ -404,6 +405,8 @@ export function createQbClientHelpers(t: Transport): QbClientHelpers {
       t.invoke<OperationResponse>('set_rss_rule', { ruleName, ruleDef: JSON.stringify(rule) }),
     renameRssRule: (ruleName, newRuleName) =>
       t.invoke<OperationResponse>('rename_rss_rule', { ruleName, newRuleName }),
+    cloneRssRule: (sourceName, cloneName) =>
+      t.invoke<OperationResponse>('clone_rss_rule', { sourceName, cloneName }),
     removeRssRule: (ruleName) =>
       t.invoke<OperationResponse>('remove_rss_rule', { ruleName }),
     logout: () => t.invoke<OperationResponse>('logout'),

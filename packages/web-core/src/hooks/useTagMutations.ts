@@ -12,10 +12,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryScope } from '../query/scope';
-import {
-  invalidateTags,
-  invalidateTagsAndTorrents,
-} from '@taurent/web-core/query';
+import { invalidateTags } from '@taurent/web-core/query';
 
 /**
  * Options for tag mutation hooks.
@@ -61,7 +58,7 @@ export function useDeleteTags({
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      invalidateTagsAndTorrents(queryClient, scope);
+      invalidateTags(queryClient, scope);
       onSuccess?.();
     },
   });

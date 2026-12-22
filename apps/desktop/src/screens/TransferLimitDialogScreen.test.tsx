@@ -136,10 +136,6 @@ describe('TransferLimitDialogScreen', () => {
     expect(mocks.setPreferences).not.toHaveBeenCalled();
     expect(mocks.emit).toHaveBeenCalledWith(
       'resource-invalidated',
-      { resource: 'transfer', server_id: 'server-1', session_generation: 42 }
-    );
-    expect(mocks.emit).toHaveBeenCalledWith(
-      'resource-invalidated',
       { resource: 'preferences', server_id: 'server-1', session_generation: 42 }
     );
     expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);

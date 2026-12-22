@@ -134,10 +134,7 @@ export function createTagsHooks({ adapters, scopeProvider }: CreateTagsHooksOpti
   }
 
   function useAddTorrentTags() {
-    const { serverId, sessionGeneration, isConnected } = scopeProvider();
-
     return addTorrentTagsCore({
-      scope: { serverId, sessionGeneration, isConnected },
       mutationFn: ({ hashes, tags }) => {
         const hashArray = Array.isArray(hashes) ? hashes : [hashes];
         return adapters.addTorrentTags(hashArray, tags);
@@ -146,10 +143,7 @@ export function createTagsHooks({ adapters, scopeProvider }: CreateTagsHooksOpti
   }
 
   function useRemoveTorrentTags() {
-    const { serverId, sessionGeneration, isConnected } = scopeProvider();
-
     return removeTorrentTagsCore({
-      scope: { serverId, sessionGeneration, isConnected },
       mutationFn: ({ hashes, tags }) => {
         const hashArray = Array.isArray(hashes) ? hashes : [hashes];
         return adapters.removeTorrentTags(hashArray, tags);

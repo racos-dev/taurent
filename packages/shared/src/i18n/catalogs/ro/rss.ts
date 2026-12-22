@@ -42,6 +42,8 @@ export const romanianRss = {
   newName: 'Nume nou (opțional)',
   newNamePlaceholder: 'Lasă necompletat pentru a păstra numele actual',
   rename: 'Redenumește',
+  clone: 'Clonează',
+  cloneFailed: 'Clonarea nu a putut fi confirmată. Reîncarcă regulile și verifică numele nou.',
   ruleEnabled: 'Regulă activată',
   mustContain: 'Trebuie să conțină',
   mustContainExample: 'de ex. 720p sau S01',

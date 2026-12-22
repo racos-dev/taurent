@@ -48,6 +48,7 @@ export function createRssAdapterFns(qBClient: QBClientBridge): {
         qBClient.setRssRule(ruleName, rule) as Promise<unknown>,
       renameRule: ({ ruleName, newRuleName }) =>
         qBClient.renameRssRule(ruleName, newRuleName) as Promise<unknown>,
+      cloneRule: ({ sourceName, cloneName }) => qBClient.cloneRssRule(sourceName, cloneName),
       removeRule: ({ ruleName }) =>
         qBClient.removeRssRule(ruleName) as Promise<unknown>,
     },

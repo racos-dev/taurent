@@ -17,10 +17,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TorrentBridgeBase, TransferBridge } from '@taurent/bridge/contracts';
 import { useBanPeersWithPeerInvalidation } from './useTransfer';
 import type { QueryScope } from '../query/scope';
-import {
-  invalidateTorrents,
-  invalidateTorrentTrackers,
-} from '../query/invalidation';
+import { invalidateTorrentTrackers } from '../query/invalidation';
 
 /**
  * Options for torrent mutation hooks.
@@ -29,9 +26,12 @@ import {
  * still pass broader user-facing inputs like `string | string[]`.
  */
 export interface UseTorrentMutationOptions<TNormalized> {
-  scope: QueryScope;
   mutationFn: (variables: TNormalized) => Promise<unknown>;
   onSuccess?: () => void;
+}
+
+interface ScopedTorrentMutationOptions<TNormalized> extends UseTorrentMutationOptions<TNormalized> {
+  scope: QueryScope;
 }
 
 /**
@@ -42,7 +42,7 @@ export function usePauseTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -51,7 +51,6 @@ export function usePauseTorrents({
       return mutationFn(hashArray);
     },
     onSuccess: (_data, variables) => {
-      invalidateTorrents(queryClient, scope);
       // Invalidate trackers so the detail pane refreshes promptly after pause.
       const hashArray = Array.isArray(variables) ? variables : [variables];
       for (const hash of hashArray) {
@@ -70,7 +69,7 @@ export function useResumeTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -79,7 +78,6 @@ export function useResumeTorrents({
       return mutationFn(hashArray);
     },
     onSuccess: (_data, variables) => {
-      invalidateTorrents(queryClient, scope);
       // Invalidate trackers so the detail pane refreshes promptly after resume.
       const hashArray = Array.isArray(variables) ? variables : [variables];
       for (const hash of hashArray) {
@@ -100,21 +98,15 @@ export interface DeleteTorrentsVariables {
  * Accepts `{ hashes: string | string[], deleteFiles: boolean }`.
  */
 export function useDeleteTorrents({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<{ hashes: string[]; deleteFiles: boolean }>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, DeleteTorrentsVariables>({
     mutationFn: (variables: DeleteTorrentsVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
       return mutationFn({ hashes: hashArray, deleteFiles: variables.deleteFiles });
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -123,21 +115,15 @@ export function useDeleteTorrents({
  * Accepts `string | string[]` for desktop-facing API compatibility.
  */
 export function useRecheckTorrents({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<string[]>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, string | string[]>({
     mutationFn: (hashes: string | string[]) => {
       const hashArray = Array.isArray(hashes) ? hashes : [hashes];
       return mutationFn(hashArray);
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -150,7 +136,7 @@ export function useReannounceTorrents({
   scope,
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<string[]>) {
+}: ScopedTorrentMutationOptions<string[]>) {
   const queryClient = useQueryClient();
 
   return useMutation<unknown, Error, string | string[]>({
@@ -159,7 +145,6 @@ export function useReannounceTorrents({
       return mutationFn(hashArray);
     },
     onSuccess: (_data, variables) => {
-      invalidateTorrents(queryClient, scope);
       // Invalidate trackers for all affected hashes
       const hashArray = Array.isArray(variables) ? variables : [variables];
       for (const hash of hashArray) {
@@ -180,21 +165,15 @@ export interface SetForceStartVariables {
  * Accepts `{ hashes: string | string[], value: boolean }`.
  */
 export function useSetForceStart({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<{ hashes: string[]; value: boolean }>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, SetForceStartVariables>({
     mutationFn: (variables: SetForceStartVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
       return mutationFn({ hashes: hashArray, value: variables.value });
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -208,21 +187,15 @@ export interface SetTorrentCategoryVariables {
  * Accepts `{ hashes: string | string[], category: string }`.
  */
 export function useSetTorrentCategory({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<{ hashes: string[]; category: string }>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, SetTorrentCategoryVariables>({
     mutationFn: (variables: SetTorrentCategoryVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
       return mutationFn({ hashes: hashArray, category: variables.category });
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -236,21 +209,15 @@ export interface AddTorrentTagsVariables {
  * Accepts `{ hashes: string | string[], tags: string[] }`.
  */
 export function useAddTorrentTags({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<{ hashes: string[]; tags: string[] }>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, AddTorrentTagsVariables>({
     mutationFn: (variables: AddTorrentTagsVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
       return mutationFn({ hashes: hashArray, tags: variables.tags });
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -264,21 +231,15 @@ export interface RemoveTorrentTagsVariables {
  * Accepts `{ hashes: string | string[], tags: string[] }`.
  */
 export function useRemoveTorrentTags({
-  scope,
   mutationFn,
   onSuccess,
 }: UseTorrentMutationOptions<{ hashes: string[]; tags: string[] }>) {
-  const queryClient = useQueryClient();
-
   return useMutation<unknown, Error, RemoveTorrentTagsVariables>({
     mutationFn: (variables: RemoveTorrentTagsVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
       return mutationFn({ hashes: hashArray, tags: variables.tags });
     },
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-      onSuccess?.();
-    },
+    onSuccess: () => onSuccess?.(),
   });
 }
 
@@ -296,7 +257,7 @@ export function useAddTrackers({
   mutationFn,
   onSuccess,
   onError,
-}: UseTorrentMutationOptions<AddTrackersVariables> & { onError?: (error: Error) => void }) {
+}: ScopedTorrentMutationOptions<AddTrackersVariables> & { onError?: (error: Error) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({

@@ -21,7 +21,6 @@ export const RESOURCE = {
   TORRENT_PEERS: 'torrent-peers',
   TORRENT_WEBSEEDS: 'torrent-webseeds',
   TRANSFER: 'transfer',
-  SYNC_MAINDATA: 'sync-maindata',
   RSS: 'rss',
   SEARCH_PLUGINS: 'search-plugins',
 } as const;
@@ -88,31 +87,6 @@ export function buildCategoriesKey(serverId: string | null, sessionGeneration: n
  */
 export function buildTagsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
   return [RESOURCE.TAGS, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full torrents list queryKey.
- */
-export function buildTorrentsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
-  return [RESOURCE.TORRENTS, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full transfer queryKey.
- * Omitting `detail` returns the transfer-scope prefix for broad invalidation.
- */
-export function buildTransferInfoKey(serverId: string | null, sessionGeneration: number, detail?: string): (string | null | number)[] {
-  return detail !== undefined
-    ? [RESOURCE.TRANSFER, serverId, sessionGeneration, detail]
-    : [RESOURCE.TRANSFER, serverId, sessionGeneration];
-}
-
-/**
- * Convenience: build the full sync-maindata queryKey.
- * Used to trigger an immediate sync refetch after mutations.
- */
-export function buildSyncMaindataKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
-  return [RESOURCE.SYNC_MAINDATA, serverId, sessionGeneration];
 }
 
 /**

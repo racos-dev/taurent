@@ -67,9 +67,11 @@ export interface RSSScreenProps {
   // Rule mutations
   onSetRule: (ruleName: string, rule: RssRuleFormValues) => Promise<void>;
   onRenameRule: (ruleName: string, newRuleName: string) => Promise<void>;
+  onCloneRule?: (sourceName: string, cloneName: string) => Promise<void>;
   onRemoveRule: (ruleName: string) => void;
   isSettingRule: boolean;
   isRenamingRule: boolean;
+  isCloningRule: boolean;
   isRemovingRule: boolean;
 }
 
@@ -318,8 +320,10 @@ interface RuleEditorProps {
   isSubmitting: boolean;
   onClose: () => void;
   onSubmit: (ruleName: string, rule: RssRuleFormValues) => Promise<void>;
-  onRename?: (ruleName: string, newRuleName: string) => Promise<void>;
-  isRenaming?: boolean;
+  onRename: RSSScreenProps['onRenameRule'];
+  onClone: RSSScreenProps['onCloneRule'];
+  ruleNames: string[];
+  isNaming: boolean;
 }
 
 const RuleEditor = React.memo<RuleEditorProps>(({
@@ -329,11 +333,14 @@ const RuleEditor = React.memo<RuleEditorProps>(({
   onClose,
   onSubmit,
   onRename,
-  isRenaming,
+  onClone,
+  ruleNames,
+  isNaming,
 }) => {
   const { t } = useTaurentTranslation('rss');
   const [ruleName, setRuleName] = useState(initialRule?.name ?? '');
   const [newRuleName, setNewRuleName] = useState(initialRule?.name ?? '');
+  const [cloneFailed, setCloneFailed] = useState(false);
   const [enabled, setEnabled] = useState(initialRule?.enabled ?? true);
   const [mustContain, setMustContain] = useState(initialRule?.mustContain ?? '');
   const [mustNotContain, setMustNotContain] = useState(initialRule?.mustNotContain ?? '');
@@ -351,6 +358,7 @@ const RuleEditor = React.memo<RuleEditorProps>(({
     if (isOpen) {
       setRuleName(initialRule?.name ?? '');
       setNewRuleName(initialRule?.name ?? '');
+      setCloneFailed(false);
       setEnabled(initialRule?.enabled ?? true);
       setMustContain(initialRule?.mustContain ?? '');
       setMustNotContain(initialRule?.mustNotContain ?? '');
@@ -388,14 +396,19 @@ const RuleEditor = React.memo<RuleEditorProps>(({
     }
   };
 
-  const handleRename = async () => {
-    if (onRename && initialRule && newRuleName.trim() && newRuleName !== initialRule.name) {
-      try {
-        await onRename(initialRule.name, newRuleName.trim());
-        onClose();
-      } catch {
-        // keep dialog open on failure — error surfaced via mutation error
-      }
+  const targetName = newRuleName.trim();
+  const busy = isSubmitting || isNaming;
+  const nameUnavailable = !targetName || ruleNames.includes(targetName);
+
+  const handleNameAction = async (action: 'rename' | 'clone') => {
+    const submit = action === 'clone' ? onClone : onRename;
+    if (!initialRule || !submit || nameUnavailable || busy) return;
+    setCloneFailed(false);
+    try {
+      await submit(initialRule.name, targetName);
+      onClose();
+    } catch {
+      setCloneFailed(action === 'clone');
     }
   };
 
@@ -407,12 +420,12 @@ const RuleEditor = React.memo<RuleEditorProps>(({
       maxWidth="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={isSubmitting || isRenaming}>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t('common:actions.cancel')}
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isSubmitting || isRenaming || !ruleName.trim()}
+            disabled={busy || !ruleName.trim()}
           >
             {isSubmitting ? t('saving') : isCreate ? t('createRule') : t('saveRule')}
           </Button>
@@ -443,10 +456,9 @@ const RuleEditor = React.memo<RuleEditorProps>(({
           )}
         </div>
 
-        {/* Rename row (only when editing) */}
-        {!isCreate && onRename && (
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
+        {!isCreate && (
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className={onClone ? 'grow basis-full sm:basis-48' : 'flex-1'}>
               <label className="block text-sm font-medium text-text-secondary mb-2">
                 {t('newName')}
               </label>
@@ -459,11 +471,23 @@ const RuleEditor = React.memo<RuleEditorProps>(({
             </div>
             <Button
               variant="secondary"
-              onClick={handleRename}
-              disabled={isRenaming || !newRuleName.trim() || newRuleName === initialRule?.name}
+              onClick={() => handleNameAction('rename')}
+              disabled={busy || nameUnavailable}
             >
               {t('rename')}
             </Button>
+            {onClone && (
+              <Button
+                variant="secondary"
+                onClick={() => handleNameAction('clone')}
+                disabled={busy || nameUnavailable}
+              >
+                {t('clone')}
+              </Button>
+            )}
+            {cloneFailed && (
+              <p role="alert" className="w-full text-sm text-error">{t('cloneFailed')}</p>
+            )}
           </div>
         )}
 
@@ -612,6 +636,7 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
   isCapabilityLoading,
   rssItems,
   rssRules,
+  rssRuleNames,
   isLoading,
   error,
   onRefetch,
@@ -623,9 +648,11 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
   isRemovingItem,
   onSetRule,
   onRenameRule,
+  onCloneRule,
   onRemoveRule,
   isSettingRule,
   isRenamingRule,
+  isCloningRule,
   isRemovingRule,
 }) => {
   const { t } = useTaurentTranslation('rss');
@@ -684,10 +711,6 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
   const handleOpenEditRule = (rule: NormalizedRSSRule) => {
     setEditingRule(rule);
     setRuleEditorOpen(true);
-  };
-
-  const handleRenameRule = async (ruleName: string, newRuleName: string) => {
-    await onRenameRule(ruleName, newRuleName);
   };
 
   const handleRemoveRule = (rule: NormalizedRSSRule) => {
@@ -821,7 +844,7 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
             <div className={cn('border-b border-border', isCompact ? 'p-4' : 'p-4')}>
               <button
                 onClick={handleOpenCreateRule}
-                disabled={isSettingRule || isRenamingRule || isRemovingRule}
+                disabled={isSettingRule || isRenamingRule || isCloningRule || isRemovingRule}
                 className={cn(
                   'flex w-full items-center justify-center gap-2 rounded-md border-2 border-dashed border-border px-4 py-3 text-sm font-medium transition-colors',
                   'text-text-secondary hover:border-primary hover:text-primary disabled:text-text-disabled'
@@ -872,10 +895,12 @@ export const RSSScreenBody = React.memo<RSSScreenProps>(({
         isOpen={ruleEditorOpen}
         initialRule={editingRule}
         isSubmitting={isSettingRule}
-        isRenaming={isRenamingRule}
+        isNaming={isRenamingRule || isCloningRule}
+        ruleNames={rssRuleNames}
         onClose={handleCloseRuleEditor}
         onSubmit={onSetRule}
-        onRename={handleRenameRule}
+        onRename={onRenameRule}
+        onClone={onCloneRule}
       />
 
       {/* Delete Confirmation */}

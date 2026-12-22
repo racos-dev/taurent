@@ -12,8 +12,6 @@ import { useTorrentActions } from '../../hooks/torrents/useTorrentActions';
 import { useRemoveCategories } from '../../hooks/platform/useCategories';
 import { useDeleteTags } from '../../hooks/platform/useTags';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { emit } from '@tauri-apps/api/event';
-import { useQBClient } from '../../connection/QBClientProvider';
 import { useLiveTorrentList } from '../../hooks/torrents/useLiveTorrentList';
 import { openTorrentDeleteDialogWindow } from '../../windows/dialogs/torrentDeleteDialogWindow';
 
@@ -26,7 +24,6 @@ export function useSidebarActions() {
   const actions = useTorrentActions();
   const removeCategories = useRemoveCategories();
   const deleteTags = useDeleteTags();
-  const { serverId, sessionGeneration } = useQBClient();
 
   const getHashesByCategory = useCallback(
     (categoryName: string) =>
@@ -116,13 +113,8 @@ export function useSidebarActions() {
       for (const hash of hashes) {
         await BridgeAdapter.torrents.removeTrackers(hash, trackerUrl);
       }
-      await emit('resource-invalidated', {
-        session_generation: sessionGeneration,
-        server_id: serverId,
-        resource: 'torrents',
-      });
     },
-    [serverId, sessionGeneration]
+    []
   );
 
   return useMemo(

@@ -355,6 +355,13 @@ export function createMockRssRules({ recordCall, maybeFail }: ReturnType<typeof 
         });
       });
     },
+    cloneRssRule(sourceName: string, cloneName: string) {
+      return mutate('qBClient.cloneRssRule', [sourceName, cloneName], () => {
+        const rule = rules.get(sourceName);
+        if (!rule || rules.has(cloneName)) throw new Error('Cannot clone RSS rule');
+        rules.set(cloneName, { ...rule, name: cloneName, enabled: false, lastMatch: '' });
+      });
+    },
     renameRssRule(ruleName: string, newRuleName: string) {
       return mutate('qBClient.renameRssRule', [ruleName, newRuleName], () => {
         const rule = rules.get(ruleName);

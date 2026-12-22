@@ -24,7 +24,7 @@ import {
   useAddTorrentTags,
   useRemoveTorrentTags,
 } from '../hooks';
-import { invalidateTorrents, invalidateTorrentProperties, invalidateTorrentFiles } from '../query';
+import { invalidateTorrentProperties, invalidateTorrentFiles } from '../query';
 
 export interface UseTorrentActionsOptions {
   scope: QueryScope;
@@ -69,45 +69,28 @@ export interface UseTorrentActionsResult {
   addTags: ReturnType<typeof useAddTorrentTags> | undefined;
   removeTags: ReturnType<typeof useRemoveTorrentTags> | undefined;
   // Capability-gated — undefined if not supported
-  setDownloadLimit: ReturnType<typeof useSetDownloadLimit> | undefined;
-  setUploadLimit: ReturnType<typeof useSetUploadLimit> | undefined;
+  setDownloadLimit: ReturnType<typeof useTorrentCommand<{ hashes: string[]; limit: number }, void>> | undefined;
+  setUploadLimit: ReturnType<typeof useTorrentCommand<{ hashes: string[]; limit: number }, void>> | undefined;
   setFilePriority: ReturnType<typeof useSetFilePriority> | undefined;
   rename: ReturnType<typeof useRenameTorrent> | undefined;
   relocate: ReturnType<typeof useRelocateTorrents> | undefined;
-  increasePriority: ReturnType<typeof useIncreasePriority> | undefined;
-  decreasePriority: ReturnType<typeof useDecreasePriority> | undefined;
-  topPriority: ReturnType<typeof useTopPriority> | undefined;
-  bottomPriority: ReturnType<typeof useBottomPriority> | undefined;
+  increasePriority: ReturnType<typeof useTorrentCommand<string[], void>> | undefined;
+  decreasePriority: ReturnType<typeof useTorrentCommand<string[], void>> | undefined;
+  topPriority: ReturnType<typeof useTorrentCommand<string[], void>> | undefined;
+  bottomPriority: ReturnType<typeof useTorrentCommand<string[], void>> | undefined;
   // Desktop torrent management toggles — undefined if not supported
-  setAutoManagement: ReturnType<typeof useSetAutoManagement> | undefined;
-  setShareLimits: ReturnType<typeof useSetShareLimits> | undefined;
-  setSequentialDownload: ReturnType<typeof useSetSequentialDownload> | undefined;
-  setFirstLastPiecePriority: ReturnType<typeof useSetFirstLastPiecePriority> | undefined;
-  setSuperSeeding: ReturnType<typeof useSetSuperSeeding> | undefined;
-  exportTorrent: ReturnType<typeof useExportTorrent> | undefined;
+  setAutoManagement: ReturnType<typeof useTorrentCommand<{ hashes: string[]; enable: boolean }, void>> | undefined;
+  setShareLimits: ReturnType<typeof useTorrentCommand<{ hashes: string[]; ratioLimit: number; seedingTimeLimit: number }, void>> | undefined;
+  setSequentialDownload: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
+  setFirstLastPiecePriority: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
+  setSuperSeeding: ReturnType<typeof useTorrentCommand<{ hashes: string[]; value: boolean }, void>> | undefined;
+  exportTorrent: ReturnType<typeof useTorrentCommand<{ hash: string; savePath: string }, unknown>> | undefined;
 }
 
-// Standalone mutation hooks for capability-gated actions.
-// Each is a named export so they can be returned directly from the main hook.
-
-function useSetDownloadLimit(scope: QueryScope, mutationFn: (vars: { hashes: string[]; limit: number }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; limit: number }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetUploadLimit(scope: QueryScope, mutationFn: (vars: { hashes: string[]; limit: number }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; limit: number }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
+// Live torrent state needs no cache eviction: the Rust poller refreshes it.
+// The wrapper keeps React Query's mutation context out of the bridge call.
+function useTorrentCommand<TVariables, TResult>(mutationFn: (vars: TVariables) => Promise<TResult>) {
+  return useMutation({ mutationFn: (vars: TVariables) => mutationFn(vars) });
 }
 
 function useSetFilePriority(scope: QueryScope, mutationFn: (vars: { hash: string; fileIds: number[]; priority: number }) => Promise<void>) {
@@ -126,7 +109,6 @@ function useRenameTorrent(scope: QueryScope, mutationFn: (vars: { hash: string; 
   return useMutation({
     mutationFn: (vars: { hash: string; name: string }) => mutationFn(vars),
     onSuccess: (_data, { hash }) => {
-      invalidateTorrents(queryClient, scope);
       invalidateTorrentProperties(queryClient, scope, hash);
     },
   });
@@ -137,110 +119,9 @@ function useRelocateTorrents(scope: QueryScope, mutationFn: (vars: { hashes: str
   return useMutation({
     mutationFn: (vars: { hashes: string[]; newLocation: string }) => mutationFn(vars),
     onSuccess: (_data, { hashes }) => {
-      invalidateTorrents(queryClient, scope);
       for (const hash of hashes) {
         invalidateTorrentProperties(queryClient, scope, hash);
       }
-    },
-  });
-}
-
-function useIncreasePriority(scope: QueryScope, mutationFn: (hashes: string[]) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (hashes: string[]) => mutationFn(hashes),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useDecreasePriority(scope: QueryScope, mutationFn: (hashes: string[]) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (hashes: string[]) => mutationFn(hashes),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useTopPriority(scope: QueryScope, mutationFn: (hashes: string[]) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (hashes: string[]) => mutationFn(hashes),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useBottomPriority(scope: QueryScope, mutationFn: (hashes: string[]) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (hashes: string[]) => mutationFn(hashes),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetAutoManagement(scope: QueryScope, mutationFn: (vars: { hashes: string[]; enable: boolean }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; enable: boolean }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetShareLimits(scope: QueryScope, mutationFn: (vars: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetSequentialDownload(scope: QueryScope, mutationFn: (vars: { hashes: string[]; value: boolean }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; value: boolean }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetFirstLastPiecePriority(scope: QueryScope, mutationFn: (vars: { hashes: string[]; value: boolean }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; value: boolean }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useSetSuperSeeding(scope: QueryScope, mutationFn: (vars: { hashes: string[]; value: boolean }) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hashes: string[]; value: boolean }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
-    },
-  });
-}
-
-function useExportTorrent(scope: QueryScope, mutationFn: (vars: { hash: string; savePath: string }) => Promise<unknown>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { hash: string; savePath: string }) => mutationFn(vars),
-    onSuccess: () => {
-      invalidateTorrents(queryClient, scope);
     },
   });
 }
@@ -275,33 +156,28 @@ export function useTorrentActions({
   // Always-available shared mutations
   const pause = usePauseTorrents({ scope, mutationFn: pauseTorrents });
   const resume = useResumeTorrents({ scope, mutationFn: resumeTorrents });
-  const delete_ = useDeleteTorrents({ scope, mutationFn: deleteTorrents });
-  const recheck = useRecheckTorrents({ scope, mutationFn: recheckTorrents });
+  const delete_ = useDeleteTorrents({ mutationFn: deleteTorrents });
+  const recheck = useRecheckTorrents({ mutationFn: recheckTorrents });
   const reannounce = useReannounceTorrents({ scope, mutationFn: reannounceTorrents });
-  const forceStart = useSetForceStart({ scope, mutationFn: setForceStart });
+  const forceStart = useSetForceStart({ mutationFn: setForceStart });
 
   // Always-exposed if provided (no explicit capability gate)
   // Wrapped to be no-ops when the capability is absent, so hooks are called unconditionally.
   const setCategory_ = useSetTorrentCategory({
-    scope,
     mutationFn: setCategory ?? (async () => {}),
   });
   const addTags_ = useAddTorrentTags({
-    scope,
     mutationFn: addTags ?? (async () => {}),
   });
   const removeTags_ = useRemoveTorrentTags({
-    scope,
     mutationFn: removeTags ?? (async () => {}),
   });
 
   // Capability-gated mutations — hooks always called; underlying fn is a no-op when unsupported.
-  const setDownloadLimit_ = useSetDownloadLimit(
-    scope,
+  const setDownloadLimit_ = useTorrentCommand(
     setDownloadLimit ?? (async () => {}),
   );
-  const setUploadLimit_ = useSetUploadLimit(
-    scope,
+  const setUploadLimit_ = useTorrentCommand(
     setUploadLimit ?? (async () => {}),
   );
   const setFilePriority_ = useSetFilePriority(
@@ -310,43 +186,34 @@ export function useTorrentActions({
   );
   const rename_ = useRenameTorrent(scope, setName ?? (async () => {}));
   const relocate_ = useRelocateTorrents(scope, setLocation ?? (async () => {}));
-  const increasePriority_ = useIncreasePriority(
-    scope,
+  const increasePriority_ = useTorrentCommand(
     increasePriority ?? (async () => {}),
   );
-  const decreasePriority_ = useDecreasePriority(
-    scope,
+  const decreasePriority_ = useTorrentCommand(
     decreasePriority ?? (async () => {}),
   );
-  const topPriority_ = useTopPriority(scope, topPriority ?? (async () => {}));
-  const bottomPriority_ = useBottomPriority(
-    scope,
+  const topPriority_ = useTorrentCommand(topPriority ?? (async () => {}));
+  const bottomPriority_ = useTorrentCommand(
     bottomPriority ?? (async () => {}),
   );
 
   // Desktop torrent management toggles
-  const setAutoManagement_ = useSetAutoManagement(
-    scope,
+  const setAutoManagement_ = useTorrentCommand(
     setAutoManagement ?? (async (v: { hashes: string[]; enable: boolean }): Promise<void> => { void v; }),
   );
-  const setShareLimits_ = useSetShareLimits(
-    scope,
+  const setShareLimits_ = useTorrentCommand(
     setShareLimits ?? (async (v: { hashes: string[]; ratioLimit: number; seedingTimeLimit: number }): Promise<void> => { void v; }),
   );
-  const setSequentialDownload_ = useSetSequentialDownload(
-    scope,
+  const setSequentialDownload_ = useTorrentCommand(
     setSequentialDownload ?? (async (v: { hashes: string[]; value: boolean }): Promise<void> => { void v; }),
   );
-  const setFirstLastPiecePriority_ = useSetFirstLastPiecePriority(
-    scope,
+  const setFirstLastPiecePriority_ = useTorrentCommand(
     setFirstLastPiecePriority ?? (async (v: { hashes: string[]; value: boolean }): Promise<void> => { void v; }),
   );
-  const setSuperSeeding_ = useSetSuperSeeding(
-    scope,
+  const setSuperSeeding_ = useTorrentCommand(
     setSuperSeeding ?? (async (v: { hashes: string[]; value: boolean }): Promise<void> => { void v; }),
   );
-  const exportTorrent_ = useExportTorrent(
-    scope,
+  const exportTorrent_ = useTorrentCommand(
     exportTorrent ?? (async (v: { hash: string; savePath: string }): Promise<unknown> => { void v; return undefined; }),
   );
 

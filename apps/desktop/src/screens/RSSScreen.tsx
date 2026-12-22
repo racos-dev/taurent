@@ -25,30 +25,7 @@ export function RSSScreen() {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <RSSScreenBody
-        variant="desktop"
-        isSupported={model.isSupported}
-        isUnsupported={model.isUnsupported}
-        isCapabilityLoading={model.isCapabilityLoading}
-        rssItems={model.rssItems}
-        rssRules={model.rssRules}
-        rssRuleNames={model.rssRuleNames}
-        isLoading={model.isLoading}
-        error={model.error}
-        onRefetch={model.onRefetch}
-        onAddFeed={model.onAddFeed}
-        onEditFeedUrl={model.onEditFeedUrl}
-        onRemoveItem={model.onRemoveItem}
-        isAddingFeed={model.isAddingFeed}
-        isEditingFeedUrl={model.isEditingFeedUrl}
-        isRemovingItem={model.isRemovingItem}
-        onSetRule={model.onSetRule}
-        onRenameRule={model.onRenameRule}
-        onRemoveRule={model.onRemoveRule}
-        isSettingRule={model.isSettingRule}
-        isRenamingRule={model.isRenamingRule}
-        isRemovingRule={model.isRemovingRule}
-      />
+      <RSSScreenBody key={model.sessionGeneration} variant="desktop" {...model} />
     </div>
   );
 }
