@@ -65,7 +65,7 @@ export function buildMockSnapshot(
       supports_api_key_auth: true,
       supports_basic_auth: true,
       supports_categories_manage: true,
-      supports_file_download: true,
+      supports_file_download: !params.has('mockLegacyFileDownload'),
       supports_file_renaming: true,
       supports_inactive_seeding_time_limit: !params.has('mockLegacyShareLimits'),
       supports_folder_renaming: true,

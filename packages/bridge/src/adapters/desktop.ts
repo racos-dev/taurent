@@ -132,6 +132,7 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
 
     torrents: {
       ...common.torrents,
+      saveFile: (download) => t.invoke<boolean>('save_torrent_file', { download }),
       setCategory: cmdSetTorrentCategory,
       addTags: cmdAddTorrentTags,
       removeTags: cmdRemoveTorrentTags,

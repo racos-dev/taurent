@@ -33,13 +33,14 @@ tauri-plugin-deep-link = { version = "2.6.3", optional = true }
 tauri-plugin-opener = { version = "2.7.3", optional = true }
 tempfile = { version = "3", optional = true }
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "time", "fs"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 urlencoding = "2"
 tauri-plugin-secure-storage = "1.5.0"
 
 [dev-dependencies]
+tokio = { version = "1", features = ["net"] }
 tauri = { version = "2.13.1", features = ["test"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

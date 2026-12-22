@@ -100,6 +100,16 @@ export interface TorrentBridgeBase {
 
 // Desktop torrent bridge - desktop-specific operations extending base
 export interface DesktopTorrentBridge extends TorrentBridgeBase {
+  /** Returns false if the native picker or the transfer was cancelled. */
+  saveFile(download: {
+    hash: string;
+    index: number;
+    size: number;
+    name: string;
+    serverId: string;
+    sessionGeneration: number;
+    downloadId: string;
+  }): Promise<boolean>;
   setCategory(hashes: string[], category: string): Promise<OperationResponse>;
   setName(hash: string, name: string): Promise<OperationResponse>;
   setLocation(hashes: string[], location: string): Promise<OperationResponse>;

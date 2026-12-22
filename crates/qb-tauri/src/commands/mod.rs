@@ -1,5 +1,7 @@
 pub mod app;
 pub mod categories;
+#[cfg(feature = "desktop")]
+pub mod download;
 pub mod preferences;
 pub mod servers;
 pub mod session;

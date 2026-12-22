@@ -41,6 +41,7 @@ import {
   DEFAULT_SERVER,
   type RecordedCall,
 } from '@taurent/bridge/testing/mockSession';
+import { listen } from './mockTauriEvent';
 import { emitResourceInvalidated } from '@taurent/bridge/testing/mockTauriTransport';
 
 type Scenario = 'empty' | 'small-100' | 'large-1000' | 'stress-5000';
@@ -525,6 +526,16 @@ const MOCK_TORRENT_TRACKERS: Tracker[] = [
 
 const MOCK_TORRENT_FILES: TorrentFile[] = [
   {
+    index: 7,
+    name: 'completed.bin',
+    size: 1234,
+    progress: 1,
+    priority: 1,
+    is_seed: true,
+    piece_range: [1, 1],
+    availability: 1,
+  },
+  {
     index: 0,
     name: 'mock-file.mkv',
     size: 1024,
@@ -653,6 +664,20 @@ function createMockBridge(): DesktopBridge {
       getTrackers(hash: string) {
         recordCall('torrents.getTrackers', [hash]);
         return Promise.resolve(MOCK_TORRENT_TRACKERS);
+      },
+      async saveFile(download: Parameters<DesktopBridge['torrents']['saveFile']>[0]) {
+        recordCall('torrents.saveFile', [download]);
+        const error = maybeFail('torrents.saveFile');
+        if (error) throw error;
+        if (new URLSearchParams(location.search).has('mockStalledDownload')) {
+          return new Promise<boolean>((resolve) => {
+            const listener = listen(`cancel-download-${download.downloadId}`, () => {
+              void listener.then(unlisten => unlisten());
+              resolve(false);
+            });
+          });
+        }
+        return true;
       },
       getFiles(hash: string) {
         recordCall('torrents.getFiles', [hash]);

@@ -1186,3 +1186,204 @@ async fn speed_limits_write_posts_once_and_reports_failures() {
         assert!(s.b.lock().unwrap().is_empty());
     }
 }
+
+#[cfg(feature = "desktop")]
+mod file_download {
+    use super::*;
+    use crate::commands::download::{save_selected_file, FileDownload};
+    use std::fs;
+    use std::time::Duration;
+    use tokio::sync::oneshot;
+    use tokio::time::{sleep, timeout};
+
+    const BYTES: &[u8] = b"\0\xff\x80\r\n\x01";
+
+    fn download() -> FileDownload {
+        FileDownload {
+            hash: "abc".into(),
+            index: 7,
+            name: "file.bin".into(),
+            size: BYTES.len() as u64,
+            server_id: "a".into(),
+            session_generation: 1,
+            download_id: uuid::Uuid::new_v4().to_string(),
+        }
+    }
+
+    fn session(url: &str, version: &str) -> SessionStateHandle {
+        let state = create_session_state();
+        connect(&state, "a", url);
+        state.lock().unwrap().set_resolved_capabilities(
+            version.into(),
+            String::new(),
+            qb_core::capability::QbResolver::resolve(version, ""),
+        );
+        state
+    }
+
+    #[tokio::test]
+    async fn only_supported_current_sessions_can_save_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new");
+        let (url, requests) = record(200, "abcdef", || {});
+        let state = session(&url, "2.16.0");
+        let save = async |state: &SessionStateHandle, file| {
+            let (_cancel, rx) = oneshot::channel();
+            save_selected_file(state, file, path.clone(), rx).await
+        };
+        let mut stale = download();
+        stale.session_generation = 0;
+        assert_eq!(save(&state, stale).await, Err("stale_session_generation"));
+        let legacy = session(&url, "2.15.0");
+        assert_eq!(save(&legacy, download()).await, Err("download_unsupported"));
+        assert!(requests.lock().unwrap().is_empty());
+        assert!(!path.exists());
+        assert_eq!(save(&state, download()).await, Ok(true));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let reference = dir.path().join("reference");
+            fs::write(&reference, "").unwrap();
+            assert_eq!(
+                path.metadata().unwrap().permissions().mode(),
+                reference.metadata().unwrap().permissions().mode()
+            );
+        }
+        assert_eq!(fs::read(path).unwrap(), b"abcdef");
+    }
+
+    #[tokio::test]
+    async fn preserves_a_file_created_during_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new");
+        let other_writer = path.clone();
+        let (url, _) = record(200, "abcdef", move || {
+            fs::write(other_writer, "other").unwrap()
+        });
+        let state = session(&url, "2.16.0");
+        let (_cancel, rx) = oneshot::channel();
+        let result = save_selected_file(&state, download(), path.clone(), rx).await;
+        assert_eq!(result, Err("file_write_failed"));
+        assert_eq!(fs::read(path).unwrap(), b"other");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[tokio::test]
+    async fn upstream_errors_preserve_the_destination_and_hide_response_bodies() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("existing");
+        fs::write(&path, "old").unwrap();
+        for (status, body, expected) in [
+            (404, "Torrent not found", "torrent_not_found"),
+            (
+                409,
+                "Torrent metadata not available",
+                "metadata_unavailable",
+            ),
+            (409, "File not fully downloaded", "file_incomplete"),
+            (409, "Invalid file index", "file_unavailable"),
+            (500, "private response", "download_failed"),
+            (200, "short", "download_failed"),
+        ] {
+            let (url, _) = record(status, body, || {});
+            let state = session(&url, "2.16.0");
+            let (_cancel, rx) = oneshot::channel();
+            let result = save_selected_file(&state, download(), path.clone(), rx).await;
+            assert_eq!(result, Err(expected));
+            assert_eq!(fs::read(&path).unwrap(), b"old");
+            assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn streams_exact_bytes_and_discards_interrupted_or_stalled_writes() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        for outcome in ["success", "truncated", "cancel", "switch", "disconnect"] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("existing");
+            fs::write(&path, "old").unwrap();
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let state = session(
+                &format!("http://{}", listener.local_addr().unwrap()),
+                "2.16.0",
+            );
+            // A shorter total timeout than the successful transfer exercises the override.
+            state.lock().unwrap().refresh_session(
+                reqwest::Client::builder()
+                    .no_proxy()
+                    .timeout(Duration::from_millis(50))
+                    .build()
+                    .unwrap(),
+                "SID=a".into(),
+            );
+            let (cancel, rx) = oneshot::channel();
+            let handle = state.clone();
+            let dest = path.clone();
+            let transfer =
+                tokio::spawn(
+                    async move { save_selected_file(&handle, download(), dest, rx).await },
+                );
+            let result = timeout(Duration::from_secs(3), async {
+                let mut stream = listener.accept().await.unwrap().0;
+                let mut lines = tokio::io::BufReader::new(&mut stream).lines();
+                assert_eq!(
+                    lines.next_line().await.unwrap().unwrap(),
+                    "GET /api/v2/torrents/downloadFile?hash=abc&file=7 HTTP/1.1"
+                );
+                let mut authenticated = false;
+                while let Some(line) = lines.next_line().await.unwrap() {
+                    if line.is_empty() {
+                        break;
+                    }
+                    authenticated |= line.eq_ignore_ascii_case("cookie: SID=a");
+                }
+                assert!(authenticated);
+                let header = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", BYTES.len());
+                stream.write_all(header.as_bytes()).await.unwrap();
+                stream.write_all(&BYTES[..2]).await.unwrap();
+                // Wait for a real partial write before interrupting the idle stream.
+                while !fs::read_dir(dir.path())
+                    .unwrap()
+                    .any(|entry| entry.unwrap().metadata().unwrap().len() == 2)
+                {
+                    sleep(Duration::from_millis(5)).await;
+                }
+                assert_eq!(fs::read(&path).unwrap(), b"old");
+                let expected = match outcome {
+                    "success" => {
+                        sleep(Duration::from_millis(100)).await;
+                        stream.write_all(&BYTES[2..]).await.unwrap();
+                        Ok(true)
+                    }
+                    "truncated" => {
+                        drop(stream);
+                        Err("download_failed")
+                    }
+                    "cancel" => {
+                        cancel.send(()).unwrap();
+                        Ok(false)
+                    }
+                    "switch" => {
+                        connect(&state, "b", &record(200, "", || {}).0);
+                        Err("stale_session_generation")
+                    }
+                    "disconnect" => {
+                        state.lock().unwrap().disconnect();
+                        Err("stale_session_generation")
+                    }
+                    _ => unreachable!(),
+                };
+                assert_eq!(transfer.await.unwrap(), expected, "{outcome}");
+            })
+            .await;
+            result.unwrap();
+            assert_eq!(
+                fs::read(&path).unwrap(),
+                if outcome == "success" { BYTES } else { b"old" }
+            );
+            assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+        }
+    }
+}

@@ -663,6 +663,7 @@ pub fn run() {
             torrents::get_torrent_list,
             torrents::get_torrent_properties,
             torrents::get_torrent_trackers,
+            qb_tauri::commands::download::save_torrent_file,
             torrents::get_torrent_files,
             torrents::add_torrent_options,
             torrents::pause_torrents,

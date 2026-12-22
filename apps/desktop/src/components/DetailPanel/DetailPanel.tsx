@@ -779,6 +779,7 @@ export function DetailPanel() {
                 </div>
               )}
               <DesktopTorrentDetailsFilesSection
+                hash={panelTorrentHash}
                 variant="desktop"
                 files={controller.visibleFiles}
                 isLoading={filesLoading}

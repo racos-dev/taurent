@@ -509,3 +509,50 @@ test('peer contribution sorts server percentages with missing values last', asyn
   await expect(page.getByRole('cell', { name: '192.0.2.1' })).toBeVisible();
   await expect(header).toHaveCount(0);
 });
+
+test('Save As targets only completed files on supported servers and keeps the original index', async ({ page }) => {
+  await loadMainWindow(page);
+  const row = getFirstVisibleTorrentRow(page);
+  const hash = await readRequiredTorrentRowHash(row);
+  const content = page.getByRole('tab', { name: 'Content' });
+  const save = page.getByRole('menuitem', { name: 'Save As…' });
+  const completed = page.getByText('completed.bin', { exact: true });
+  await row.click();
+  await content.click();
+  await page.getByText('mock-file.mkv', { exact: true }).click({ button: 'right' });
+  await expect(save).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await completed.click({ button: 'right' });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.getByText('File saved.')).toBeVisible();
+  expect((await readRecordedCalls(page)).filter(call => call.name === 'torrents.saveFile').map(call => call.args))
+    .toEqual([[{
+      hash, index: 7, name: 'completed.bin', size: 1234, serverId: 'mock-server-id', sessionGeneration: 1,
+      downloadId: expect.any(String),
+    }]]);
+
+  await failNextMutation(page, 'torrents.saveFile', 'file_incomplete');
+  await completed.click({ button: 'right' });
+  await save.click();
+  await expect(page.getByText('Wait for this file to finish downloading, then try again.')).toBeVisible();
+
+  await gotoDesktop(page, { scenario: 'small-100', path: '/?mockLegacyFileDownload=1' });
+  await row.click();
+  await content.click();
+  await completed.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Open File' })).toBeVisible();
+  await expect(save).toHaveCount(0);
+});
+
+test('cancels a stalled Save As from the loading toast', async ({ page }) => {
+  await gotoDesktop(page, { scenario: 'small-100', path: '/?mockStalledDownload=1' });
+  await getFirstVisibleTorrentRow(page).click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByText('completed.bin', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Save As…' }).click();
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  await cancel.click();
+  await expect(cancel).toBeHidden();
+  await expect(page.getByText('File saved.')).toHaveCount(0);
+});
