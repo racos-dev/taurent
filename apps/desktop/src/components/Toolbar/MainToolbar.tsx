@@ -12,7 +12,6 @@ import {
   PanelLeft,
   PanelTop,
 } from '@taurent/shared';
-import { useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useDesktopCommands } from '../../hooks/shell/useDesktopCommands';
 import { useTransferCommandList } from '../../hooks/torrents/useTransferCommandList';
@@ -35,7 +34,6 @@ export function MainToolbar() {
 
   const searchQuery = useTorrentStore((state) => state.filters.search);
   const setSearchFilter = useTorrentStore((state) => state.setSearchFilter);
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const sidebarVisible = useShellStore((state) => state.sidebarVisible);
   const toggleSidebar = useShellStore((state) => state.toggleSidebar);
@@ -183,7 +181,7 @@ export function MainToolbar() {
 
       {/* Center - Search */}
       <Input
-        ref={searchInputRef}
+        id="toolbar-search-input"
         type="text"
         size="sm"
         clearable
@@ -192,7 +190,6 @@ export function MainToolbar() {
         placeholder={t('toolbar.filterPlaceholder')}
         value={searchQuery}
         onChange={(value) => setSearchFilter(value)}
-        data-testid="toolbar-search-input"
       />
 
       <div aria-hidden="true" className={separatorClassName} />

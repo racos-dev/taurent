@@ -18,6 +18,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   getFirstVisibleTorrentRow,
   getTorrentRowLocator,
+  gotoDesktop,
   readRecordedCalls,
   readTorrentRowHash,
   readTorrentRowName,
@@ -259,6 +260,24 @@ test.describe('category filter', () => {
 // ─── Spec: toolbar search ─────────────────────────────────────────────────────
 
 test.describe('toolbar search', () => {
+  test('Ctrl+F and Cmd+F focus the torrent filter while Tools opens Search', async ({ page }) => {
+    await gotoDesktop(page);
+    await waitForHomeReady(page);
+    const filter = page.getByRole('textbox', { name: 'Filter torrents…' });
+    await page.keyboard.press('Control+f');
+    await expect(filter).toBeFocused();
+
+    const menuToggle = page.getByTestId('toolbar-toggle-menubar');
+    if (await menuToggle.isVisible()) await menuToggle.click();
+    await page.getByTestId('menu-tools').press('Enter');
+    const search = page.getByRole('menuitem', { name: 'Search…' });
+    await expect(search).toHaveText('Search…');
+    await search.click();
+
+    await page.getByPlaceholder('Search for torrents…').press('Meta+f');
+    await expect(filter).toBeFocused();
+  });
+
   test('searching filters the visible torrent rows and clearing restores them', async ({ page }) => {
     await page.goto('/?scenario=small-100&mockAppState=connected');
     await page.evaluate(() => window.localStorage.setItem('taurent:perf-audit', '1'));
