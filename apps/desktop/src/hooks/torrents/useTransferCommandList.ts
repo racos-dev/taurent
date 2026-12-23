@@ -193,7 +193,7 @@ export function useTransferCommandList(
       if (!canRemove) return;
       void openTorrentDeleteDialogWindow({
         hashes: effectiveHashList,
-        count: effectiveHashList.length,
+        sessionGeneration,
       });
     },
   };

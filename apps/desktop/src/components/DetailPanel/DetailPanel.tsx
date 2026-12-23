@@ -28,7 +28,6 @@ import type { PeerRow } from '@taurent/web-core/hooks';
 import type { Tracker, WebSeed } from '@taurent/shared/types/qbittorrent';
 import { openTorrentCommentDialogWindow, openTorrentTextDialogWindow } from '../../windows/dialogs/torrentTextDialogWindow';
 import { openTorrentNumericDialogWindow } from '../../windows/dialogs/torrentNumericDialogWindow';
-import { openTorrentDeleteDialogWindow } from '../../windows/dialogs/torrentDeleteDialogWindow';
 
 const MIN_PANEL_HEIGHT = 150;
 const MAX_PANEL_HEIGHT = 800;
@@ -385,6 +384,7 @@ export function DetailPanel() {
 
   const controller = useTorrentDetailController({
     hash: panelTorrentHash ?? '',
+    sessionGeneration,
     torrent: torrent ?? null,
     files: files ?? null,
     displayStatus,
@@ -448,15 +448,6 @@ export function DetailPanel() {
       hashes: [panelTorrentHash],
     });
   }, [controller.speedLimitModal, panelTorrentHash]);
-
-  // Delete dialog
-  useEffect(() => {
-    if (!controller.showDeleteDialog || !panelTorrentHash) return;
-    void openTorrentDeleteDialogWindow({
-      hashes: [panelTorrentHash],
-      count: 1,
-    });
-  }, [controller.showDeleteDialog, panelTorrentHash]);
 
   // ─── Empty state ──────────────────────────────────────────────────────────
   if (!panelTorrentHash || !torrent) {

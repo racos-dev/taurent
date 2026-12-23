@@ -19,11 +19,6 @@ interface HashListMutation {
   mutateAsync: (hashes: string[]) => Promise<unknown>;
 }
 
-interface DeleteMutation {
-  isPending: boolean;
-  mutateAsync: (vars: { hashes: string[]; deleteFiles: boolean }) => Promise<unknown>;
-}
-
 interface SpeedLimitMutation {
   isPending: boolean;
   mutateAsync: (vars: { hashes: string[]; limit: number }) => Promise<unknown>;
@@ -109,7 +104,7 @@ export function buildPrimaryBatchActions(
   actions: {
     pause: HashListMutation;
     resume: HashListMutation;
-    delete: DeleteMutation;
+    delete: { isPending: boolean };
   },
   hashes: string[],
   isBatchActionPending: boolean,

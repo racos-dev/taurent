@@ -91,20 +91,19 @@ export function useResumeTorrents({
 export interface DeleteTorrentsVariables {
   hashes: string | string[];
   deleteFiles: boolean;
+  sessionGeneration: number;
 }
 
-/**
- * Hook for deleting torrents.
- * Accepts `{ hashes: string | string[], deleteFiles: boolean }`.
- */
+export type DeleteTorrentsInput = DeleteTorrentsVariables & { hashes: string[] };
+
 export function useDeleteTorrents({
   mutationFn,
   onSuccess,
-}: UseTorrentMutationOptions<{ hashes: string[]; deleteFiles: boolean }>) {
+}: UseTorrentMutationOptions<DeleteTorrentsInput>) {
   return useMutation<unknown, Error, DeleteTorrentsVariables>({
     mutationFn: (variables: DeleteTorrentsVariables) => {
       const hashArray = Array.isArray(variables.hashes) ? variables.hashes : [variables.hashes];
-      return mutationFn({ hashes: hashArray, deleteFiles: variables.deleteFiles });
+      return mutationFn({ ...variables, hashes: hashArray });
     },
     onSuccess: () => onSuccess?.(),
   });

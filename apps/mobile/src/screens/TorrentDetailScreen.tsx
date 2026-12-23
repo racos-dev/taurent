@@ -118,6 +118,7 @@ export function TorrentDetailScreen() {
 
   const controller = useTorrentDetailController({
     hash,
+    sessionGeneration,
     torrent,
     files: files ?? null,
     displayStatus,
@@ -228,7 +229,7 @@ export function TorrentDetailScreen() {
         visibleFiles={controller.visibleFiles}
         showAllFiles={controller.showAllFiles}
         setShowAllFiles={controller.setShowAllFiles}
-        showDeleteDialog={controller.showDeleteDialog}
+        showDeleteDialog={controller.deleteTarget !== null}
         speedLimitModal={controller.speedLimitModal}
         filePriorityDialog={controller.filePriorityDialog}
         showRenameDialog={controller.showRenameDialog}

@@ -434,8 +434,12 @@ pub async fn delete_torrents<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     hashes: Vec<String>,
     delete_files: bool,
+    session_generation: u64,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
+    if request.session_generation != session_generation {
+        return Err("stale_session_generation".into());
+    }
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
 

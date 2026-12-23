@@ -17,17 +17,17 @@ export function TorrentDeleteDialogScreen() {
 
   const hashesParam = searchParams.get('hashes') ?? '';
   const hashes = hashesParam ? hashesParam.split(',') : [];
+  const sessionGeneration = Number(searchParams.get('sessionGeneration'));
   const count = Number(searchParams.get('count') ?? '1');
 
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Reset form state when the set of torrents changes (e.g. dialog reused for a different selection)
   useEffect(() => {
     setDeleteFiles(false);
     setError(null);
-  }, [hashesParam]);
+  }, [hashesParam, sessionGeneration]);
 
   useEffect(() => {
     void getCurrentWindow().setTitle(t('windows.deleteTorrent'));
@@ -37,7 +37,7 @@ export function TorrentDeleteDialogScreen() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await remove.mutateAsync({ hashes, deleteFiles });
+      await remove.mutateAsync({ hashes, deleteFiles, sessionGeneration });
       await dismissDialogWindow();
     } catch (err) {
       setError(formatError(err, 'torrent-action'));
@@ -88,7 +88,7 @@ export function TorrentDeleteDialogScreen() {
             label: isSubmitting ? tTorrent('actions.deleting') : tCommon('actions.delete'),
             onClick: () => void handleDelete(),
             variant: 'danger',
-            disabled: isSubmitting,
+            disabled: isSubmitting || !hashes.length || !Number.isSafeInteger(sessionGeneration) || sessionGeneration <= 0,
           },
         ]}
         stretch={false}

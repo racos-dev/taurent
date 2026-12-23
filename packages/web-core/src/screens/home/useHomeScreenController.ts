@@ -9,17 +9,19 @@
 // Usage (mobile HomeScreen):
 //   const controller = useHomeScreenController({
 //     selectedHashes,
+//     sessionGeneration,
 //     clearSelection,
 //     actions: useTorrentActionController({ scope, ...adapters }),
 //   });
 
 import { useMemo, useState, useCallback } from 'react';
+import type { DeleteTorrentsInput } from '../../hooks/useTorrentMutations';
 
 // ─── Mutation shapes for HomeScreen-specific orchestration ─────────────────────
 
 /** Minimal mutation shape for dialog-triggering actions (delete) */
 interface DeleteMutation {
-  mutateAsync: (vars: { hashes: string[]; deleteFiles: boolean }) => Promise<unknown>;
+  mutateAsync: (vars: DeleteTorrentsInput) => Promise<unknown>;
   isPending: boolean;
 }
 
@@ -61,6 +63,7 @@ export interface HomeScreenControllerActions {
 export interface HomeScreenControllerOptions {
   /** Set of currently selected torrent hashes */
   selectedHashes: Set<string>;
+  sessionGeneration: number;
   /** Called by handlers after a successful mutation that should clear selection */
   clearSelection: () => void;
   /** Headless action controller from useTorrentActionController */
@@ -113,12 +116,13 @@ export interface HomeScreenControllerResult {
 
 export function useHomeScreenController({
   selectedHashes,
+  sessionGeneration,
   clearSelection,
   actions,
 }: HomeScreenControllerOptions): HomeScreenControllerResult {
   // ─── Dialog state ────────────────────────────────────────────────
   const [speedLimitModal, setSpeedLimitModal] = useState<{ type: 'download' | 'upload' } | null>(null);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Omit<DeleteTorrentsInput, 'deleteFiles'> | null>(null);
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
   const [showTagsDialog, setShowTagsDialog] = useState(false);
 
@@ -167,11 +171,11 @@ export function useHomeScreenController({
   }, []);
 
   const openDeleteDialog = useCallback(() => {
-    setShowDeleteDialog(true);
-  }, []);
+    setDeleteTarget({ hashes: selectedHashList, sessionGeneration });
+  }, [selectedHashList, sessionGeneration]);
 
   const closeDeleteDialog = useCallback(() => {
-    setShowDeleteDialog(false);
+    setDeleteTarget(null);
   }, []);
 
   const openCategoryDialog = useCallback(() => {
@@ -193,16 +197,16 @@ export function useHomeScreenController({
   // ─── Batch action handlers ──────────────────────────────────────
   const handleDeleteSelection = useCallback(
     async (deleteFiles: boolean) => {
-      if (selectedHashList.length === 0 || isBatchActionPending) return;
+      if (!deleteTarget?.hashes.length || isBatchActionPending) return;
       try {
-        await actions.delete.mutateAsync({ hashes: selectedHashList, deleteFiles });
-        setShowDeleteDialog(false);
+        await actions.delete.mutateAsync({ ...deleteTarget, deleteFiles });
+        setDeleteTarget(null);
         clearSelection();
       } catch (err) {
         console.error('Delete selection failed:', err);
       }
     },
-    [selectedHashList, isBatchActionPending, actions.delete, clearSelection]
+    [deleteTarget, isBatchActionPending, actions.delete, clearSelection]
   );
 
   const handleApplySpeedLimit = useCallback(
@@ -321,7 +325,7 @@ export function useHomeScreenController({
 
   return {
     speedLimitModal,
-    showDeleteDialog,
+    showDeleteDialog: deleteTarget?.sessionGeneration === sessionGeneration,
     showCategoryDialog,
     showTagsDialog,
     selectedHashList,

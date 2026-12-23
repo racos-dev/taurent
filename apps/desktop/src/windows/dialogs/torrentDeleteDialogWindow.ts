@@ -15,11 +15,12 @@ export const TORRENT_DELETE_DIALOG_WINDOW_CONFIG = {
 
 export async function openTorrentDeleteDialogWindow(payload: {
   hashes: string[];
-  count: number;
+  sessionGeneration: number;
 }): Promise<void> {
   const serializedPayload = {
     hashes: payload.hashes.join(','),
-    count: String(payload.count),
+    count: String(payload.hashes.length),
+    sessionGeneration: String(payload.sessionGeneration),
   };
   await openDialogHostWindow('torrent-delete', TORRENT_DELETE_DIALOG_WINDOW_CONFIG, serializedPayload);
 }

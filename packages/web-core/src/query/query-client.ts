@@ -52,12 +52,9 @@ export function createQueryClient() {
         networkMode: 'online',
       },
       mutations: {
-        // Retry failed mutations once
-        retry: 1,
-        retryDelay: 1000,
-
-        // Network mode
-        networkMode: 'online',
+        // IPC writes may already have succeeded. Never retry or queue them for reconnect.
+        retry: false,
+        networkMode: 'always',
       },
     },
   });

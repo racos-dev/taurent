@@ -7,7 +7,6 @@ import {
   getTorrentRowLocator,
   getVisibleTorrentRow,
   gotoDesktop,
-  readPendingMutationFailure,
   readRecordedCalls,
   readTorrentRowHash,
   submitPrimary,
@@ -244,14 +243,14 @@ test.describe('desktop torrent commands', () => {
     // Dialog-opening actions go through an async webview create. Wait for
     // the mocked webview to record the dialog-host open before navigating
     // the main page to the dialog-host route.
-    await waitForMockWebview(page, { dialog: 'torrent-delete' });
-
-    await openDialogHost(page, 'torrent-delete', { hashes: expectedHash, count: '1' });
+    const dialog = await waitForMockWebview(page, { dialog: 'torrent-delete' });
+    const params = new URLSearchParams(dialog.url.split('?')[1]);
+    await openDialogHost(page, 'torrent-delete', Object.fromEntries(params));
     await expect(page.getByText('Delete this torrent?')).toBeVisible();
     await submitPrimary(page, 'Delete');
 
     const call = await expectRecordedCall(page, 'torrents.delete');
-    expect(call.args).toEqual([[expectedHash], false]);
+    expect(call.args).toEqual([[expectedHash], false, 1]);
   });
 
   test('opens the rename dialog from the main window and submits rename', async ({ page }) => {
@@ -464,16 +463,13 @@ test('HTTP sources and trackers retain failed input and close after retry', asyn
   await input.fill(urls);
   await failNextMutation(page, 'torrents.addWebSeeds', 'Source rejected');
   await input.press('Enter');
-  // The app retries mutations once before reporting failure.
-  await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
-  await failNextMutation(page, 'torrents.addWebSeeds', 'Source rejected');
   await expect(page.getByText('Torrent action failed. Try again.')).toBeVisible();
   await expect(input).toHaveValue(urls);
   await input.press('Enter');
   await expect(input).toBeHidden();
   const calls = (await readRecordedCalls(page)).filter((call) => call.name === 'torrents.addWebSeeds');
-  expect(calls).toHaveLength(3);
-  expect(calls[2].args).toEqual([hash, 'https://a.example/file|https://b.example/file']);
+  expect(calls).toHaveLength(2);
+  expect(calls[1].args).toEqual([hash, 'https://a.example/file|https://b.example/file']);
 
   await page.getByRole('tab', { name: 'Trackers' }).click();
   await page.getByText('URL', { exact: true }).click({ button: 'right' });
@@ -483,15 +479,13 @@ test('HTTP sources and trackers retain failed input and close after retry', asyn
   await tracker.fill(trackerUrl);
   await failNextMutation(page, 'torrents.addTrackers', 'Network error');
   await tracker.press('Enter');
-  await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
-  await failNextMutation(page, 'torrents.addTrackers', 'Network error');
   await expect(page.getByText('Cannot reach the server. Check the address and your network connection.')).toBeVisible();
   await expect(tracker).toHaveValue(trackerUrl);
   await tracker.press('Enter');
   await expect(tracker).toBeHidden();
   const trackerCalls = (await readRecordedCalls(page)).filter((call) => call.name === 'torrents.addTrackers');
-  expect(trackerCalls).toHaveLength(3);
-  expect(trackerCalls[2].args).toEqual([hash, trackerUrl]);
+  expect(trackerCalls).toHaveLength(2);
+  expect(trackerCalls[1].args).toEqual([hash, trackerUrl]);
 });
 
 test('peer contribution sorts server percentages with missing values last', async ({ page }) => {

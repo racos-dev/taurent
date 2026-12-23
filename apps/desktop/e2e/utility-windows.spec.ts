@@ -6,7 +6,6 @@ import {
   gotoDesktop,
   readEmittedTauriEvents,
   readLatestRecordedCall,
-  readPendingMutationFailure,
   readMockWindowVisibility,
   readRecordedCalls,
   readMockWindowTitle,
@@ -219,9 +218,6 @@ test.describe('desktop utility windows', () => {
     await expect(page.getByText('Unsaved Changes', { exact: true })).toBeVisible();
     await failNextMutation(page, 'application.setPreferences', 'Save failed');
     await page.getByRole('button', { name: 'Save & Close', exact: true }).click();
-    // Fail the automatic retry too.
-    await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
-    await failNextMutation(page, 'application.setPreferences', 'Save failed');
     await expect(page.getByText('Could not save settings. Try again.')).toBeVisible();
     expect(await readMockWindowVisibility(page)).toBe(true);
 
@@ -232,7 +228,7 @@ test.describe('desktop utility windows', () => {
 
     const calls = await readRecordedCalls(page);
     expect(calls.filter((call) => call.name === 'application.setPreferences').map((call) => call.args))
-      .toEqual([[{ upnp: true }], [{ upnp: true }], [{ upnp: true }]]);
+      .toEqual([[{ upnp: true }], [{ upnp: true }]]);
     await expect.poll(async () => (await readEmittedTauriEvents(page))
       .filter((event) => event.event === 'resource-invalidated')
       .map((event) => event.payload))

@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createDefaultInvalidator } from '../../session/resourceInvalidation';
 import { torrentTrackersKey, torrentWebseedsKey } from '../../query/keys';
-import { useTorrentDetailMutations } from '../useTorrentMutations';
+import { createQueryClient } from '../../query/query-client';
+import { useToggleSpeedLimitsMode } from '../useTransfer';
+import { useDeleteTorrents, useTorrentDetailMutations } from '../useTorrentMutations';
 
 it('invalidates only the submitted tracker query after switching torrents and sessions', async () => {
   const client = new QueryClient();
@@ -49,4 +51,37 @@ it('invalidates only the submitted tracker query after switching torrents and se
     server_id: 'one', session_generation: 1, resource: 'torrent-webseeds:a',
   });
   expect(invalidate).toHaveBeenLastCalledWith({ queryKey: torrentWebseedsKey(scope, 'a') });
+});
+
+it.each([true, false])('sends delete and toggle once despite lost responses and reconnect (online=%s)', async (online) => {
+  const client = createQueryClient();
+  const remove = vi.fn().mockRejectedValue(new Error('lost response'));
+  const toggle = vi.fn().mockRejectedValue(new Error('lost response'));
+  const { result } = renderHook(() => ({
+    remove: useDeleteTorrents({ mutationFn: remove }),
+    toggle: useToggleSpeedLimitsMode({ mutationFn: toggle }),
+  }), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const wasOnline = onlineManager.isOnline();
+  try {
+    onlineManager.setOnline(online);
+    const target = { hashes: ['abc'], deleteFiles: true, sessionGeneration: 3 };
+    await act(async () => {
+      await expect(result.current.remove.mutateAsync(target)).rejects.toThrow('lost response');
+      await expect(result.current.toggle.mutateAsync()).rejects.toThrow('lost response');
+    });
+    expect(remove).toHaveBeenCalledWith(target);
+    expect(toggle).toHaveBeenCalledOnce();
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await client.resumePausedMutations();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(toggle).toHaveBeenCalledOnce();
+  } finally {
+    onlineManager.setOnline(wasOnline);
+    log.mockRestore();
+  }
 });

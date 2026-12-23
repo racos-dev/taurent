@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useQBClient, useMaindataSelector } from '../../connection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTorrentStore } from '@taurent/shared/stores';
-import { useShellStore, DEFAULT_SIDEBAR_WIDTH } from '@/stores';
+import { useShellStore, useTorrentSelectionStore, DEFAULT_SIDEBAR_WIDTH } from '@/stores';
 import { useShellPersistence } from '../../hooks/shell/useShellPersistence';
 import { TorrentWorkspaceViewProvider } from '../../hooks';
 import { useNativeMenuSync } from '../../hooks/shell/useNativeMenuSync';
@@ -121,12 +121,18 @@ export function AppShell({ children }: AppShellProps) {
     [sidebarWidth, setSidebarWidth],
   );
 
-  // Clean up stale query cache entries when server changes or disconnects
+  // The selection store survives workspace remounts, including server switches.
   useEffect(() => {
     if (!isHydrated) return;
 
     const prevServerId = prevServerIdRef.current;
     const prevGen = prevSessionGenRef.current;
+
+    if (prevGen !== sessionGeneration) {
+      const selection = useTorrentSelectionStore.getState();
+      selection.deselectAll();
+      selection.setPanelTorrentHash(null);
+    }
 
     if (prevServerId !== null && (!isConnected || prevServerId !== serverId)) {
       queryClient.removeQueries({ queryKey: buildCategoriesKey(prevServerId, prevGen) });

@@ -53,6 +53,14 @@ describe('bridge contract coverage', () => {
     ]);
   });
 
+  it('passes the deletion target and opening session through both adapters', async () => {
+    for (const createBridge of [createDesktopBridge, createMobileTauriBridge]) {
+      const { transport, invoke } = createMockTransport();
+      await createBridge(transport).torrents.delete(['abc'], true, 3);
+      expect(invoke).toHaveBeenCalledWith('delete_torrents', { hashes: ['abc'], deleteFiles: true, sessionGeneration: 3 });
+    }
+  });
+
   it('passes explicit empty comments and the opening session through both adapters', async () => {
     for (const createBridge of [createDesktopBridge, createMobileTauriBridge]) {
       const { transport, invoke } = createMockTransport();

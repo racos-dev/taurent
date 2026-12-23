@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoMobile } from './helpers/mobile';
+import { failNextMutation, gotoMobile } from './helpers/mobile';
 
 // Tab labels rendered by MobileShell's bottom tab bar. The tab bar must
 // remain visible regardless of which shell-backed tab is active.
@@ -68,14 +68,9 @@ test.describe('mobile rss screen in shell', () => {
 test('creates, edits, renames and clones an RSS rule, keeping the editor open on failure', async ({ page }) => {
   await gotoMobile(page, { path: '/rss', appScenario: 'connected', scenario: 'empty' });
   const dialog = page.getByRole('dialog');
-  // Create and rename retry once, so both attempts have to be rejected.
-  const rejectTwice = async (operation: string, submit: () => Promise<void>) => {
-    const failNext = () =>
-      page.evaluate((op) => window.__TAURENT_AUTOMATION__?.setNextMutationFailure(op, 'rejected'), operation);
-    await failNext();
+  const rejectSubmit = async (operation: string, submit: () => Promise<void>) => {
+    await failNextMutation(page, operation, 'rejected');
     await submit();
-    await page.waitForFunction(() => window.__TAURENT_AUTOMATION__?.getPendingMutationFailure() === null);
-    await failNext();
     await expect(page.getByText('RSS feeds and rules could not be loaded.')).toBeVisible();
   };
 
@@ -83,7 +78,7 @@ test('creates, edits, renames and clones an RSS rule, keeping the editor open on
   await page.getByRole('button', { name: 'Create RSS Rule' }).click();
   await dialog.getByPlaceholder('e.g. MyAnimeRule').fill('Shows');
   await dialog.getByPlaceholder('e.g. 720p or S01').fill('720p');
-  await rejectTwice('qBClient.setRssRule', () => dialog.getByRole('button', { name: 'Create RSS Rule' }).click());
+  await rejectSubmit('qBClient.setRssRule', () => dialog.getByRole('button', { name: 'Create RSS Rule' }).click());
   await expect(dialog.getByPlaceholder('e.g. 720p or S01')).toHaveValue('720p');
   await dialog.getByRole('button', { name: 'Create RSS Rule' }).click();
   await expect(dialog).toBeHidden();
@@ -97,7 +92,7 @@ test('creates, edits, renames and clones an RSS rule, keeping the editor open on
 
   await page.getByRole('button', { name: 'Edit rule' }).click();
   await dialog.getByPlaceholder('Leave empty to keep current name').fill('Series');
-  await rejectTwice('qBClient.renameRssRule', () => dialog.getByRole('button', { name: 'Rename' }).click());
+  await rejectSubmit('qBClient.renameRssRule', () => dialog.getByRole('button', { name: 'Rename' }).click());
   await expect(dialog.getByRole('button', { name: 'Rename' })).toBeEnabled();
   await expect(dialog.getByPlaceholder('Leave empty to keep current name')).toHaveValue('Series');
   await dialog.getByRole('button', { name: 'Rename' }).click();

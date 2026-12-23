@@ -18,12 +18,3 @@ function getOrCreateQueryClient(): QueryClient {
 
 // Module-level singleton — safe to share across the desktop app tree.
 export const queryClient = getOrCreateQueryClient();
-
-if (window.location.pathname === '/dialog-host-window') {
-  // Send confirmed IPC writes immediately and let the user decide whether to retry.
-  const defaults = queryClient.getDefaultOptions();
-  queryClient.setDefaultOptions({
-    ...defaults,
-    mutations: { ...defaults.mutations, networkMode: 'always', retry: false },
-  });
-}

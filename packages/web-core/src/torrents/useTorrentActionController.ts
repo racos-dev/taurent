@@ -11,38 +11,9 @@
  // For screens that need presentation descriptors (icon, label, tone), compose
  // helpers from web-ui instead.
 
-import type { SetShareLimitsInput } from '@taurent/bridge/types';
-import type { QueryScope } from '../query/scope';
-import type { UseTorrentActionsResult } from './useTorrentActions';
-import { useTorrentActions } from './useTorrentActions';
+import { useTorrentActions, type UseTorrentActionsOptions, type UseTorrentActionsResult } from './useTorrentActions';
 
-export interface UseTorrentActionControllerOptions {
-  scope: QueryScope;
-  pauseTorrents: (hashes: string[]) => Promise<void>;
-  resumeTorrents: (hashes: string[]) => Promise<void>;
-  deleteTorrents: (vars: { hashes: string[]; deleteFiles: boolean }) => Promise<void>;
-  recheckTorrents: (hashes: string[]) => Promise<void>;
-  reannounceTorrents: (hashes: string[]) => Promise<void>;
-  setForceStart: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
-  setDownloadLimit?: (vars: { hashes: string[]; limit: number }) => Promise<void>;
-  setUploadLimit?: (vars: { hashes: string[]; limit: number }) => Promise<void>;
-  setFilePriority?: (vars: { hash: string; fileIds: number[]; priority: number }) => Promise<void>;
-  setName?: (vars: { hash: string; name: string }) => Promise<void>;
-  setLocation?: (vars: { hashes: string[]; newLocation: string }) => Promise<void>;
-  increasePriority?: (hashes: string[]) => Promise<void>;
-  decreasePriority?: (hashes: string[]) => Promise<void>;
-  topPriority?: (hashes: string[]) => Promise<void>;
-  bottomPriority?: (hashes: string[]) => Promise<void>;
-  setCategory?: (vars: { hashes: string[]; category: string }) => Promise<void>;
-  addTags?: (vars: { hashes: string[]; tags: string[] }) => Promise<void>;
-  removeTags?: (vars: { hashes: string[]; tags: string[] }) => Promise<void>;
-  setAutoManagement?: (vars: { hashes: string[]; enable: boolean }) => Promise<void>;
-  setShareLimits?: (vars: SetShareLimitsInput) => Promise<void>;
-  setSequentialDownload?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
-  setFirstLastPiecePriority?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
-  setSuperSeeding?: (vars: { hashes: string[]; value: boolean }) => Promise<void>;
-  exportTorrent?: (vars: { hash: string; savePath: string }) => Promise<void>;
-}
+export type UseTorrentActionControllerOptions = UseTorrentActionsOptions;
 
 /**
  * Headless action controller result.
