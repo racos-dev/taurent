@@ -1,7 +1,4 @@
-//! Canonical shared app command group.
-//!
-//! Contains app-level commands that are truly app-scoped and don't fit into
-//! other categories: global download/upload limits and RSS items/rules.
+//! Shared RSS feed and rule commands.
 
 use crate::client::{qb_get_rss_items, qb_get_rss_rules};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
@@ -39,64 +36,6 @@ pub struct RssRulesResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub rules: Vec<RssRuleDto>,
-}
-
-// ============================================================================
-// Global limit commands (mobile-only - set per-torrent limits are in torrents)
-// ============================================================================
-
-#[tauri::command]
-pub async fn set_global_download_limit(
-    state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
-    limit: i64,
-) -> Result<OperationResponse, String> {
-    let request = crate::client::capture_request_context(&state)?;
-
-    let path = "/api/v2/torrents/setDownloadLimit";
-    let limit_str = limit.to_string();
-    let _ =
-        crate::client::qb_post(&request, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
-
-    emit_resource_invalidated(
-        &app,
-        request.session_generation,
-        request.server_id.clone(),
-        "preferences".to_string(),
-    );
-
-    Ok(OperationResponse {
-        session_generation: request.session_generation,
-        server_id: request.server_id,
-        success: true,
-    })
-}
-
-#[tauri::command]
-pub async fn set_global_upload_limit(
-    state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
-    limit: i64,
-) -> Result<OperationResponse, String> {
-    let request = crate::client::capture_request_context(&state)?;
-
-    let path = "/api/v2/torrents/setUploadLimit";
-    let limit_str = limit.to_string();
-    let _ =
-        crate::client::qb_post(&request, path, &[("hashes", "all"), ("limit", &limit_str)]).await?;
-
-    emit_resource_invalidated(
-        &app,
-        request.session_generation,
-        request.server_id.clone(),
-        "preferences".to_string(),
-    );
-
-    Ok(OperationResponse {
-        session_generation: request.session_generation,
-        server_id: request.server_id,
-        success: true,
-    })
 }
 
 // ============================================================================

@@ -211,6 +211,10 @@ export function createCommonCommandHelpers(t: Transport) {
       async setSpeedLimits(limits: SpeedLimits, sessionGeneration: number): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_speed_limits', { limits, sessionGeneration });
       },
+      getDownloadLimit: () => t.invoke<DownloadLimitResponse>('get_download_limit'),
+      setDownloadLimit: (limit: number) => t.invoke<OperationResponse>('set_download_limit', { limit }),
+      getUploadLimit: () => t.invoke<UploadLimitResponse>('get_upload_limit'),
+      setUploadLimit: (limit: number) => t.invoke<OperationResponse>('set_upload_limit', { limit }),
       async setSessionPaused(paused: boolean): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('set_session_paused', { paused });
       },
