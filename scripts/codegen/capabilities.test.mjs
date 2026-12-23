@@ -233,16 +233,21 @@ test('buildResolverTestTable produces ascending rows with 99.0.0 sentinel', () =
     assert.ok(
       compareSemver(prev, curr) < 0,
       `expected ${rows[i - 1].version} < ${rows[i].version}`,
+  const removedIn = buildRemovedInMap(tomlData);
     );
   }
 });
 
 test('buildResolverTestTable accumulates caps monotonically across versions', () => {
   const tomlData = parseToml(realTomlPath);
-  const caps = collectCapabilities(tomlData);
-  const rows = buildResolverTestTable(tomlData, caps);
-  const stateVector = (row) => caps.map((cap) => (row.state[cap] ? 1 : 0));
-
+      const cap = caps[j];
+      const removedAtVersion = removedIn.get(cap)?.has(rows[i].version) ?? false;
+      if (!removedAtVersion) {
+        assert.ok(
+          curr[j] >= prev[j],
+          `capability ${cap} regressed at ${rows[i].version}`,
+        );
+      }
   for (let i = 1; i < rows.length; i += 1) {
     const prev = stateVector(rows[i - 1]);
     const curr = stateVector(rows[i]);
