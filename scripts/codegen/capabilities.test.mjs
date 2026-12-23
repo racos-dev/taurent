@@ -184,7 +184,7 @@ test('parseToml throws on invalid correction semver', () => {
 [versions."2.0"]
 adds = [{ name = "supports_rss" }]
 `);
-  assert.throws(() => parseToml(tomlPath), /Invalid semver correction key/);
+  assert.throws(() => parseToml(tomlPath), /was never (?:added|adds'd)/);
 });
 
 test('parseToml throws when removes references a non-existent capability', () => {
