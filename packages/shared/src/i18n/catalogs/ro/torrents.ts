@@ -119,7 +119,7 @@ export const romanianTorrents = {
       options: 'Opțiuni', managementMode: 'Mod de gestionare a torrentului', automatic: 'Automat', manual: 'Manual',
       saveLocation: 'Salvează fișierele în locația', defaultDownloadPath: 'Calea implicită de descărcare',
       rename: 'Redenumește torrentul', optional: 'Opțional', stopCondition: 'Condiție de oprire',
-      metadataReceived: 'Metadate primite', allFilesDownloaded: 'Toate fișierele descărcate',
+      metadataReceived: 'Metadate primite', filesChecked: 'Fișiere verificate',
       contentLayout: 'Structura conținutului', original: 'Originală', subfolder: 'Subdosar',
       noSubfolder: 'Fără subdosar', tagsPlaceholder: 'eticheta1, eticheta2, …', startTorrent: 'Pornește torrentul',
       addToTop: 'Adaugă la începutul cozii', skipHashCheck: 'Omite verificarea hash',
