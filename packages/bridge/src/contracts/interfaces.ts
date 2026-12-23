@@ -232,9 +232,9 @@ export interface QBClientBridge {
   /**
    * Rust-owned: add a listener for `workspace-view-changed` events.
    * Returns a synchronous unsubscribe function that is safe to call before
-   * the async listener registration resolves (mirrors the
-   * `addMaindataSyncListener` pattern).
-   */
+   addWorkspaceViewListener(handler: (event: WorkspaceView) => void): () => void;
+   /** Fetch RSS items from /api/v2/rss/items */
+   getRssItems(): Promise<RSSItemsResponse>;
    addWorkspaceViewListener(handler: (event: WorkspaceView) => void): () => void;
    /** Fetch RSS items from /api/v2/rss/items */
    getRssItems(): Promise<RSSItemsResponse>;
