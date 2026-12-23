@@ -60,7 +60,7 @@ it('refreshes transfer and RSS caches of the event scope only, after a server sw
   expect(invalidated()).toEqual([[true, true, true, true], untouched, untouched]);
 });
 
-it('reloads speed limits changed elsewhere, keeping unsaved edits and without polling', async () => {
+it.each(['preferences', 'transfer'])('reloads speed limits changed elsewhere (%s), keeping unsaved edits and without polling', async (resource) => {
   const client = new QueryClient();
   let server = { dl_limit: 1, up_limit: 2, alt_dl_limit: 3, alt_up_limit: 4 };
   const bridge = {
@@ -76,7 +76,7 @@ it('reloads speed limits changed elsewhere, keeping unsaved edits and without po
 
   server = { ...server, dl_limit: 10, up_limit: 20 };
   expect(bridge.getSpeedLimits).toHaveBeenCalledTimes(1);
-  act(() => handleResourceInvalidated(client, { server_id: 'one', session_generation: 1, resource: 'transfer' }));
+  act(() => handleResourceInvalidated(client, { server_id: 'one', session_generation: 1, resource }));
 
   await waitFor(() => expect(result.current.limits).toEqual({ ...server, dl_limit: 100 }));
   expect(bridge.getSpeedLimits).toHaveBeenCalledTimes(2);

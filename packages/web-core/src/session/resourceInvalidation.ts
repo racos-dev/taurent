@@ -93,13 +93,11 @@ export function handleResourceInvalidated(
     case RESOURCE.TAGS:
       invalidateTags(queryClient, scope);
       break;
-    case RESOURCE.PREFERENCES:
-      invalidatePreferences(queryClient, scope);
-      break;
     case RESOURCE.TORRENTS:
     case RESOURCE.TORRENT_DETAIL:
       // No query to evict: this is live maindata, which the Rust poller refreshes.
       break;
+    case RESOURCE.PREFERENCES:
     case RESOURCE.TRANSFER:
       // Limits and alternative mode are also cached outside maindata.
       invalidateSpeedLimits(queryClient, scope);
