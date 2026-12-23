@@ -116,19 +116,19 @@ test.describe('desktop dialog host flows', () => {
   });
 
   test('reusing torrent delete resets delete-files and cancel makes no mutation', async ({ page }) => {
-    const payload = { dialog: 'torrent-delete', hashes: TORRENT_1_HASH, count: '1' };
+    const payload = { dialog: 'torrent-delete', hashes: TORRENT_1_HASH, count: '1', openId: '1' };
     await gotoDesktop(page, {
       path: '/dialog-host-window',
       appScenario: 'connected',
       scenario: 'small-100',
-      searchParams: { ...payload, openId: '1' },
+      searchParams: { ...payload, sessionGeneration: '1' },
     });
 
     const deleteFiles = page.getByRole('checkbox', { name: 'Also delete files' });
     await deleteFiles.check();
     await emitMockTauriEvent(page, 'dialog-host:navigate', {
       route: '/dialog-host-window',
-      payload: { ...payload, openId: '2' },
+      payload: { ...payload, sessionGeneration: '2' },
     });
     await expect(deleteFiles).not.toBeChecked();
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -144,6 +144,7 @@ test.describe('desktop dialog host flows', () => {
       searchParams: {
         hashes: `${TORRENT_1_HASH},${TORRENT_2_HASH}`,
         count: '2',
+        sessionGeneration: '7',
       },
     });
 
@@ -162,7 +163,7 @@ test.describe('desktop dialog host flows', () => {
       expect.arrayContaining([
         {
           name: 'torrents.delete',
-          args: [[TORRENT_1_HASH, TORRENT_2_HASH], true],
+          args: [[TORRENT_1_HASH, TORRENT_2_HASH], true, 7],
         },
       ]),
     );

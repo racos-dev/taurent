@@ -6,7 +6,6 @@ import {
   failNextMutation,
   gotoMobile,
   readLatestRecordedCall,
-  readPendingMutationFailure,
   readPreferences,
   readRecordedCalls,
 } from './helpers/mobile';
@@ -336,9 +335,6 @@ test.describe('mobile settings screen in shell', () => {
 
     await failNextMutation(page, 'application.setPreferences', 'Save failed');
     await page.getByRole('button', { name: 'Save All' }).click();
-    // Fail the automatic retry too.
-    await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
-    await failNextMutation(page, 'application.setPreferences', 'Save failed');
     await expect(page.getByText('Remote save failed')).toBeVisible();
     await expect(dhtToggle).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Discard' }).click();

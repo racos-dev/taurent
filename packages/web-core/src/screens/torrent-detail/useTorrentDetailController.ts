@@ -8,6 +8,7 @@
 // Usage (mobile TorrentDetailScreen):
 //   const controller = useTorrentDetailController({
 //     hash,
+//     sessionGeneration,
 //     torrent,
 //     files,
 //     actions: useTorrentActions(),
@@ -16,6 +17,7 @@
 //   });
 
 import { useMemo, useState, useCallback } from 'react';
+import type { DeleteTorrentsInput } from '../../hooks/useTorrentMutations';
 import type { TorrentFile } from '@taurent/shared/types/qbittorrent';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -25,7 +27,7 @@ export type DetailTab = 'overview' | 'trackers' | 'peers' | 'files' | 'httpSourc
 export interface TorrentDetailControllerActions {
   pause: { isPending: boolean; mutateAsync: (hashes: string[]) => Promise<unknown> };
   resume: { isPending: boolean; mutateAsync: (hashes: string[]) => Promise<unknown> };
-  delete: { isPending: boolean; mutateAsync: (vars: { hashes: string[]; deleteFiles: boolean }) => Promise<unknown> };
+  delete: { isPending: boolean; mutateAsync: (vars: DeleteTorrentsInput) => Promise<unknown> };
   recheck: { isPending: boolean; mutateAsync: (hashes: string[]) => Promise<unknown> };
   reannounce: { isPending: boolean; mutateAsync: (hashes: string[]) => Promise<unknown> };
   setForceStart: { isPending: boolean; mutateAsync: (vars: { hashes: string[]; value: boolean }) => Promise<unknown> };
@@ -56,6 +58,7 @@ export interface AddPeersMutation {
 export interface TorrentDetailControllerOptions {
   /** Torrent hash from route params */
   hash: string;
+  sessionGeneration: number;
   /** Current torrent object (from torrent list) */
   torrent: { hash: string; name: string; force_start: boolean; dl_limit?: number; up_limit?: number } | null;
   /** File list from useTorrentFiles */
@@ -86,7 +89,7 @@ export interface TorrentDetailControllerResult {
   setShowAllFiles: (value: boolean) => void;
 
   // ─── Dialog state ─────────────────────────────────────────────────────────
-  showDeleteDialog: boolean;
+  deleteTarget: Omit<DeleteTorrentsInput, 'deleteFiles'> | null;
   speedLimitModal: { type: 'download' | 'upload'; currentValue: number } | null;
   filePriorityDialog: FilePriorityTarget | null;
   showRenameDialog: boolean;
@@ -202,6 +205,7 @@ export function parsePeerList(input: string): string[] {
 
 export function useTorrentDetailController({
   hash,
+  sessionGeneration,
   torrent,
   files,
   displayStatus,
@@ -218,7 +222,7 @@ export function useTorrentDetailController({
   const [showAllFiles, setShowAllFiles] = useState(false);
 
   // ─── Dialog state ──────────────────────────────────────────────────────────
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<TorrentDetailControllerResult['deleteTarget']>(null);
   const [speedLimitModal, setSpeedLimitModal] = useState<{ type: 'download' | 'upload'; currentValue: number } | null>(null);
   const [filePriorityDialog, setFilePriorityDialog] = useState<FilePriorityTarget | null>(null);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -308,8 +312,10 @@ export function useTorrentDetailController({
   }, [hash, newPeers, addPeersMutation, closeAddPeers]);
 
   // ─── Dialog helpers ───────────────────────────────────────────────────────
-  const openDeleteDialog = useCallback(() => setShowDeleteDialog(true), []);
-  const closeDeleteDialog = useCallback(() => setShowDeleteDialog(false), []);
+  const openDeleteDialog = useCallback(() => {
+    if (hash) setDeleteTarget({ hashes: [hash], sessionGeneration });
+  }, [hash, sessionGeneration]);
+  const closeDeleteDialog = useCallback(() => setDeleteTarget(null), []);
 
   const openRenameDialog = useCallback((currentName: string) => {
     setRenameValue(currentName);
@@ -446,16 +452,16 @@ export function useTorrentDetailController({
 
   const handleDelete = useCallback(
     async (deleteFiles: boolean) => {
-      if (!hash || actions.delete.isPending) return;
+      if (!deleteTarget || actions.delete.isPending) return;
       try {
-        await actions.delete.mutateAsync({ hashes: [hash], deleteFiles });
+        await actions.delete.mutateAsync({ ...deleteTarget, deleteFiles });
         onNavigateBack();
       } catch (err) {
         console.error('Delete failed:', err);
-        setShowDeleteDialog(false);
+        setDeleteTarget(null);
       }
     },
-    [hash, actions.delete, onNavigateBack]
+    [deleteTarget, actions.delete, onNavigateBack]
   );
 
   const handleIncreasePriority = useCallback(async () => {
@@ -495,7 +501,7 @@ export function useTorrentDetailController({
     visibleFiles,
     showAllFiles,
     setShowAllFiles,
-    showDeleteDialog,
+    deleteTarget: deleteTarget?.sessionGeneration === sessionGeneration && deleteTarget.hashes[0] === hash ? deleteTarget : null,
     speedLimitModal,
     filePriorityDialog,
     showRenameDialog,

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQBClient, useMaindataSelector } from '../connection/QBClientProvider';
 import { useServerManager } from '../connection/ServerManager';
@@ -76,10 +76,12 @@ export function HomeScreen() {
     toggleAllSelection,
     isAllSelected,
   } = useSelection();
+  useEffect(clearSelection, [clearSelection, sessionGeneration]);
 
   // ── Home controller ──────────────────────────────────────────────────────────
   const homeController = useHomeScreenController({
     selectedHashes,
+    sessionGeneration,
     clearSelection,
     actions: torrentActions,
   });

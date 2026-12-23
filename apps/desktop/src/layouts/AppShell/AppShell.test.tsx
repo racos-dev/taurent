@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import type { HydratedQueryScope } from '@taurent/web-core/query';
+import { useTorrentSelectionStore } from '@/stores';
 import { AppShell } from './AppShell';
 
 const session: HydratedQueryScope = {
@@ -45,6 +46,9 @@ it('clears only the previous hydrated scope once on server switch and disconnect
   rerender(shell());
   expect(remove).not.toHaveBeenCalled();
 
+  const selection = useTorrentSelectionStore.getState();
+  selection.selectTorrent('abc', false, false);
+  selection.setPanelTorrentHash('abc');
   Object.assign(session, { serverId: 'b', sessionGeneration: 3, isHydrated: false });
   rerender(shell());
   expect(remove).not.toHaveBeenCalled();
@@ -52,6 +56,8 @@ it('clears only the previous hydrated scope once on server switch and disconnect
   session.isHydrated = true;
   rerender(shell());
   expect(remove.mock.calls).toEqual(removals('a', 2));
+  expect(useTorrentSelectionStore.getState().selectedHashes.size).toBe(0);
+  expect(useTorrentSelectionStore.getState().panelTorrentHash).toBeNull();
 
   remove.mockClear();
   Object.assign(session, { isConnected: false, serverId: null, sessionGeneration: 4 });

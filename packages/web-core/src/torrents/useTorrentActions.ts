@@ -18,6 +18,7 @@ import {
   usePauseTorrents,
   useResumeTorrents,
   useDeleteTorrents,
+  type DeleteTorrentsInput,
   useRecheckTorrents,
   useReannounceTorrents,
   useSetForceStart,
@@ -31,7 +32,7 @@ export interface UseTorrentActionsOptions {
   scope: QueryScope;
   pauseTorrents: (hashes: string[]) => Promise<void>;
   resumeTorrents: (hashes: string[]) => Promise<void>;
-  deleteTorrents: (vars: { hashes: string[]; deleteFiles: boolean }) => Promise<void>;
+  deleteTorrents: (vars: DeleteTorrentsInput) => Promise<void>;
   recheckTorrents: (hashes: string[]) => Promise<void>;
   reannounceTorrents: (hashes: string[]) => Promise<void>;
   setForceStart: (vars: { hashes: string[]; value: boolean }) => Promise<void>;

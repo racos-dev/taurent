@@ -8,6 +8,7 @@ import {
   type TorrentFilterType,
   type FilterStatus,
 } from '@taurent/shared';
+import { useQBClient } from '../../connection';
 import { useTorrentActions } from '../../hooks/torrents/useTorrentActions';
 import { useRemoveCategories } from '../../hooks/platform/useCategories';
 import { useDeleteTags } from '../../hooks/platform/useTags';
@@ -21,6 +22,7 @@ export function useSidebarActions() {
   // Categories/tags still come from Zustand (kept mirrored by AppShell)
   const storeCategories = useTorrentStore((state) => state.categories);
   const storeTags = useTorrentStore((state) => state.tags);
+  const { sessionGeneration } = useQBClient();
   const actions = useTorrentActions();
   const removeCategories = useRemoveCategories();
   const deleteTags = useDeleteTags();
@@ -73,10 +75,10 @@ export function useSidebarActions() {
   const removeTorrents = useCallback(
     (hashes: string[]) => {
       if (hashes.length > 0) {
-        void openTorrentDeleteDialogWindow({ hashes, count: hashes.length });
+        void openTorrentDeleteDialogWindow({ hashes, sessionGeneration });
       }
     },
-    []
+    [sessionGeneration]
   );
 
   const removeUnusedCategories = useCallback(() => {

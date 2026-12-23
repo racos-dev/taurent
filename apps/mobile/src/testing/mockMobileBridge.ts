@@ -641,8 +641,8 @@ function createMockMobileBridge(transport?: Transport): MobileBridge {
         return Promise.resolve(OK());
       },
 
-      delete(hashes: string[], deleteFiles: boolean) {
-        recordCall('torrents.delete', [hashes, deleteFiles]);
+      delete(hashes: string[], deleteFiles: boolean, sessionGeneration: number) {
+        recordCall('torrents.delete', [hashes, deleteFiles, sessionGeneration]);
         const error = maybeFail('torrents.delete');
         if (error) return Promise.reject(error);
         return Promise.resolve(OK());

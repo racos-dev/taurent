@@ -593,8 +593,8 @@ function createMockBridge(): DesktopBridge {
         recordCall('torrents.resume', [hashes]);
         return Promise.resolve(OK());
       },
-      delete(hashes: string[], deleteFiles: boolean) {
-        recordCall('torrents.delete', [hashes, deleteFiles]);
+      delete(hashes: string[], deleteFiles: boolean, sessionGeneration: number) {
+        recordCall('torrents.delete', [hashes, deleteFiles, sessionGeneration]);
         return Promise.resolve(OK());
       },
       recheck(hashes: string[]) {

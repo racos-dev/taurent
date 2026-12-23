@@ -652,7 +652,7 @@ test.describe('Phase 8 — failure-path resilience', () => {
   });
 
   test('session expiry closes a pending dialog so stale destructive intent cannot be submitted', async ({ page }) => {
-    await page.goto('/dialog-host-window?dialog=torrent-delete&openId=1&hashes=abcd0000000000000000000000000001&count=1&scenario=small-100&mockAppState=connected');
+    await page.goto('/dialog-host-window?dialog=torrent-delete&openId=1&sessionGeneration=1&hashes=abcd0000000000000000000000000001&count=1&scenario=small-100&mockAppState=connected');
     await expect(page.getByText('Delete this torrent?')).toBeVisible();
 
     await page.evaluate(() => {

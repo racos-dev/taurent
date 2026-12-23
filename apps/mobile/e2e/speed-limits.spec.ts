@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { failNextMutation, gotoMobile, readPendingMutationFailure, readRecordedCalls, waitForHomeReady } from './helpers/mobile';
+import { failNextMutation, gotoMobile, readRecordedCalls, waitForHomeReady } from './helpers/mobile';
 
 async function openModal(page: Page, searchParams: Record<string, string> = {}) {
   await gotoMobile(page, { path: '/', appScenario: 'connected', scenario: 'empty', searchParams });
@@ -31,9 +31,6 @@ test.describe('mobile global speed limits', () => {
     const dialog = await openSpeedLimits(page);
     await failNextMutation(page, 'application.setPreferences', 'Rate limit cannot be set');
     await dialog.getByRole('button', { name: 'Set' }).click();
-    // Mutations retry once, so fail the retry too.
-    await expect.poll(() => readPendingMutationFailure(page)).toBeNull();
-    await failNextMutation(page, 'application.setPreferences', 'Rate limit cannot be set');
 
     await expect(page.getByText('Could not update speed limits. Try again.')).toBeVisible();
     await expect(dialog).toBeVisible();

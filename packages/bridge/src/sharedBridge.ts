@@ -93,8 +93,8 @@ export function createCommonCommandHelpers(t: Transport) {
       async resume(hashes: string[]): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('resume_torrents', { hashes });
       },
-      async delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse> {
-        return t.invoke<OperationResponse>('delete_torrents', { hashes, deleteFiles });
+      async delete(hashes: string[], deleteFiles: boolean, sessionGeneration: number): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('delete_torrents', { hashes, deleteFiles, sessionGeneration });
       },
       async recheck(hashes: string[]): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('recheck_torrents', { hashes });

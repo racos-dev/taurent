@@ -80,7 +80,7 @@ export interface TorrentBridgeBase {
   getList(params?: TorrentListParams): Promise<TorrentListResponse>;
   pause(hashes: string[]): Promise<OperationResponse>;
   resume(hashes: string[]): Promise<OperationResponse>;
-  delete(hashes: string[], deleteFiles: boolean): Promise<OperationResponse>;
+  delete(hashes: string[], deleteFiles: boolean, sessionGeneration: number): Promise<OperationResponse>;
   recheck(hashes: string[]): Promise<OperationResponse>;
   reannounce(hashes: string[]): Promise<OperationResponse>;
   setForceStart(hashes: string[], value: boolean): Promise<OperationResponse>;

@@ -17,7 +17,7 @@ export interface TorrentActionsBridge {
   torrents: {
     pause: (hashes: string[]) => Promise<unknown>;
     resume: (hashes: string[]) => Promise<unknown>;
-    delete: (hashes: string[], deleteFiles: boolean) => Promise<unknown>;
+    delete: (hashes: string[], deleteFiles: boolean, sessionGeneration: number) => Promise<unknown>;
     recheck: (hashes: string[]) => Promise<unknown>;
     reannounce: (hashes: string[]) => Promise<unknown>;
     setForceStart: (hashes: string[], value: boolean) => Promise<unknown>;
@@ -50,7 +50,7 @@ export function createTorrentActionsAdapters(bridge: TorrentActionsBridge): Torr
   return {
     pauseTorrents: async (hashes) => { await bridge.torrents.pause(hashes); },
     resumeTorrents: async (hashes) => { await bridge.torrents.resume(hashes); },
-    deleteTorrents: async ({ hashes, deleteFiles }) => { await bridge.torrents.delete(hashes, deleteFiles); },
+    deleteTorrents: async ({ hashes, deleteFiles, sessionGeneration }) => { await bridge.torrents.delete(hashes, deleteFiles, sessionGeneration); },
     recheckTorrents: async (hashes) => { await bridge.torrents.recheck(hashes); },
     reannounceTorrents: async (hashes) => { await bridge.torrents.reannounce(hashes); },
     setForceStart: async ({ hashes, value }) => { await bridge.torrents.setForceStart(hashes, value); },

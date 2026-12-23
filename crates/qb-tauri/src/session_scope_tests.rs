@@ -22,6 +22,7 @@ use crate::session::{
 };
 
 type Requests = Arc<Mutex<Vec<String>>>;
+const DROP_RESPONSE: u16 = 0;
 
 /// Recording transport: a local HTTP server that logs each request line and
 /// runs `on_request` before answering the first request.
@@ -81,6 +82,9 @@ fn record_responses(
             log.lock().unwrap().push(entry);
             if let Some(action) = on_request.take() {
                 action();
+            }
+            if status == DROP_RESPONSE {
+                continue;
             }
             let body = if request_line.starts_with("POST /api/v2/auth/login ") {
                 "Ok."
@@ -696,6 +700,7 @@ async fn delete_scopes_response_and_event_to_the_request_destination() {
         s.app.handle().clone(),
         vec!["abc".into()],
         false,
+        1,
     )
     .await
     .unwrap();
@@ -713,20 +718,55 @@ async fn delete_scopes_response_and_event_to_the_request_destination() {
 }
 
 #[tokio::test]
-async fn failed_delete_emits_nothing() {
-    let s = sessions(500, "");
+async fn delete_rejects_a_stale_confirmation_even_for_a_matching_hash() {
+    let state = create_session_state();
+    let torrents = r#"[{"hash":"abc"}]"#;
+    let (a_url, a) = record(200, torrents, || {});
+    let (b_url, b) = record(200, torrents, || {});
+    connect(&state, "a", &a_url);
+    let generation = capture_request_context(&state).unwrap().session_generation;
+    connect(&state, "b", &b_url);
+    let app = tauri::test::mock_app();
+    app.manage(state);
+    let events = listen(&app);
 
     let result = delete_torrents(
-        s.app.state(),
-        s.app.handle().clone(),
+        app.state(),
+        app.handle().clone(),
         vec!["abc".into()],
-        false,
+        true,
+        generation,
     )
     .await;
 
-    assert!(result.is_err());
-    assert_eq!(s.a.lock().unwrap().len(), 1);
-    assert!(s.events.lock().unwrap().is_empty());
+    assert_eq!(result.unwrap_err(), "stale_session_generation");
+    assert!(a.lock().unwrap().is_empty());
+    assert!(b.lock().unwrap().is_empty());
+    assert!(events.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn failed_delete_is_not_replayed_and_emits_nothing() {
+    for status in [500, 403, DROP_RESPONSE] {
+        let s = sessions(status, "");
+
+        let result = delete_torrents(
+            s.app.state(),
+            s.app.handle().clone(),
+            vec!["abc".into()],
+            false,
+            1,
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert_eq!(
+            *s.a.lock().unwrap(),
+            ["POST /api/v2/torrents/delete HTTP/1.1"]
+        );
+        assert!(s.b.lock().unwrap().is_empty());
+        assert!(s.events.lock().unwrap().is_empty());
+    }
 }
 
 #[tokio::test]
