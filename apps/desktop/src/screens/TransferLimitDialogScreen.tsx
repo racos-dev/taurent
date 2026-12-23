@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { emit } from '@tauri-apps/api/event';
 import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
 import { DialogActions, NumberInput, SpeedLimitFields } from '@taurent/web-ui';
 import { useQBClient } from '../connection/QBClientProvider';
 import { dismissDialogWindow } from '../windows/dialogs/dialogHostWindow';
 import { setSpeedLimitsViaTransfer, useSpeedLimits } from '@taurent/web-core/hooks';
-import { RESOURCE, type QueryScope } from '@taurent/web-core/query';
+import type { QueryScope } from '@taurent/web-core/query';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
 type TransferLimitDialogDirection = 'download' | 'upload';
@@ -90,16 +89,6 @@ export function TransferLimitDialogScreen() {
     }
   }, [initialValue, direction, isAltSpeed, mode]);
 
-  async function finishSave() {
-    // Other windows cache preferences (alt limit values); Rust refreshes the live rates.
-    await emit('resource-invalidated', {
-      session_generation: sessionGeneration,
-      server_id: serverId,
-      resource: RESOURCE.PREFERENCES,
-    });
-    await dismissDialogWindow();
-  }
-
   async function handleSubmit() {
     setIsSubmitting(true);
     setError(null);
@@ -115,7 +104,7 @@ export function TransferLimitDialogScreen() {
         setPreferences: (prefs) => BridgeAdapter.application.setPreferences(prefs),
       });
 
-      await finishSave();
+      await dismissDialogWindow();
     } catch (err) {
       setError(err);
       setIsSubmitting(false);
@@ -136,7 +125,7 @@ export function TransferLimitDialogScreen() {
       <AllSpeedLimitsForm
         key={sessionGeneration}
         scope={{ serverId, sessionGeneration, isConnected }}
-        onSaved={finishSave}
+        onSaved={dismissDialogWindow}
         onCancel={handleCancel}
       />
     );

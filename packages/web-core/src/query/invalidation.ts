@@ -19,6 +19,7 @@ import {
   buildRSSItemsKey,
   buildRSSRulesKey,
   buildSearchPluginsKey,
+  buildSpeedLimitsKey,
 } from './keys';
 
 /**
@@ -43,6 +44,13 @@ export function invalidateTags(queryClient: QueryClient, scope: QueryScope): voi
  */
 export function invalidatePreferences(queryClient: QueryClient, scope: QueryScope): void {
   queryClient.invalidateQueries({ queryKey: preferencesKey(scope) });
+}
+
+/**
+ * Invalidate the global speed limits query for the given scope.
+ */
+export function invalidateSpeedLimits(queryClient: QueryClient, scope: QueryScope): void {
+  queryClient.invalidateQueries({ queryKey: buildSpeedLimitsKey(scope.serverId, scope.sessionGeneration) });
 }
 
 /**

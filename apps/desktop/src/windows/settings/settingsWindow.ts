@@ -1,5 +1,4 @@
-import { emit, listen } from '@tauri-apps/api/event';
-import type { ResourceInvalidatedEvent } from '@taurent/bridge/events';
+import { listen } from '@tauri-apps/api/event';
 import { createWindowLifecycle, openAuxWindow } from '../auxWindowManager';
 
 // i18n-audit-ignore: stable Tauri window identifier, not display copy
@@ -26,10 +25,6 @@ const SETTINGS_WINDOW_CONFIG = lc.windowConfig;
 export async function openSettingsWindow(section?: SettingsSection): Promise<void> {
   const payload = section ? { section } : undefined;
   await openAuxWindow(SETTINGS_WINDOW_CONFIG, payload ? { payload } : undefined);
-}
-
-export async function emitResourceInvalidated(payload: ResourceInvalidatedEvent): Promise<void> {
-  await emit('resource-invalidated', payload);
 }
 
 // ─── Scroll-to-section bridge ────────────────────────────────────────────────

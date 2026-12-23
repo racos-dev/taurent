@@ -103,6 +103,13 @@ export function buildSearchPluginsKey(serverId: string | null, sessionGeneration
 }
 
 /**
+ * Convenience: build the full global speed limits queryKey.
+ */
+export function buildSpeedLimitsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {
+  return [RESOURCE.TRANSFER, serverId, sessionGeneration, 'speed-limits'];
+}
+
+/**
  * Convenience: build the full RSS items queryKey.
  */
 export function buildRSSItemsKey(serverId: string | null, sessionGeneration: number): (string | null | number)[] {

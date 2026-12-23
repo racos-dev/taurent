@@ -24,7 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { RssItem, RssRule } from '@taurent/bridge';
 import type { QueryScope } from '../query/scope';
 import { DEFAULT_STALE_TIME } from '../query/scope';
-import { RESOURCE } from '../query/keys';
+import { buildRSSItemsKey, buildRSSRulesKey } from '../query/keys';
 import type { AppCapabilities } from '../capabilities';
 
 // ---------------------------------------------------------------------------
@@ -88,14 +88,14 @@ export function useRssController({
   const enabled = isConnected && serverId !== null && capabilities.supportsRss;
 
   const itemsQuery = useQuery<{ items: RssItem[] }, Error>({
-    queryKey: [RESOURCE.RSS, serverId, scope.sessionGeneration, 'items'],
+    queryKey: buildRSSItemsKey(serverId, scope.sessionGeneration),
     queryFn: getRssItems,
     enabled,
     staleTime,
   });
 
   const rulesQuery = useQuery<{ rules: RssRule[] }, Error>({
-    queryKey: [RESOURCE.RSS, serverId, scope.sessionGeneration, 'rules'],
+    queryKey: buildRSSRulesKey(serverId, scope.sessionGeneration),
     queryFn: getRssRules,
     enabled,
     staleTime,

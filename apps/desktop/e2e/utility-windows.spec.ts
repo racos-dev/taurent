@@ -229,10 +229,8 @@ test.describe('desktop utility windows', () => {
     const calls = await readRecordedCalls(page);
     expect(calls.filter((call) => call.name === 'application.setPreferences').map((call) => call.args))
       .toEqual([[{ upnp: true }], [{ upnp: true }]]);
-    await expect.poll(async () => (await readEmittedTauriEvents(page))
-      .filter((event) => event.event === 'resource-invalidated')
-      .map((event) => event.payload))
-      .toEqual([expect.objectContaining({ resource: 'preferences' })]);
+    // The backend announces the save to every window; the renderer adds no event of its own.
+    expect((await readEmittedTauriEvents(page)).filter((event) => event.event === 'resource-invalidated')).toEqual([]);
   });
 
   test('renders the saved servers section for a connected session', async ({ page }) => {

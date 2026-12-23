@@ -29,7 +29,6 @@ import {
 } from './useTransfer';
 import type { Preferences } from '@taurent/shared';
 import type { QBClientContextValue } from '../session';
-import { invalidatePreferences } from '../query';
 import { preferencesKey } from '../query/keys';
 
 export interface SettingsAdapters {
@@ -139,9 +138,6 @@ export function createSettingsHooks({ adapters, scopeProvider }: CreateSettingsH
         if (ctx?.previous) {
           queryClient.setQueryData(key, ctx.previous);
         }
-      },
-      onSuccess: () => {
-        invalidatePreferences(queryClient, scope);
       },
     });
 
