@@ -8,9 +8,26 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 import { createDesktopBridge } from './adapters/desktop';
 import { createMobileTauriBridge } from './adapters/mobile-tauri';
 import { createSessionHelpers } from './sharedBridge';
+// Also deserialized by Rust in crates/qb-tauri/src/session_scope_tests.rs.
+import nativeAddOptions from './testing/fixtures/add-torrent-options.json';
 import type { Transport } from './transport/transport';
+import type { AddTorrentOptions } from './types';
 import type { NativeMenuState, NativeUiAction } from './contracts/interfaces';
 import type { Torrent, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
+
+// False and zero values must survive the mapping.
+const addOptions: AddTorrentOptions = {
+  up_limit: 0,
+  dl_limit: 0,
+  ratio_limit: 0,
+  seeding_time_limit: 0,
+  auto_tmm: false,
+  sequential_download: false,
+  first_last_piece_prio: false,
+  content_layout: 'NoSubfolder',
+  stop_condition: 'files',
+  add_to_top: false,
+};
 
 function createMockTransport(implementation?: (cmd: string, args?: Record<string, unknown>) => unknown) {
   const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => implementation?.(cmd, args));
@@ -106,10 +123,8 @@ describe('bridge contract coverage', () => {
     await bridge.torrents.addTorrent({
       urls: 'magnet:?xt=urn:btih:123',
       torrentFiles: ['one.torrent'],
-      sequential_download: true,
       paused: true,
-      up_limit: 10,
-      dl_limit: 20,
+      ...addOptions,
     });
 
     if (!bridge.sessionHealthCheck) {
@@ -130,10 +145,8 @@ describe('bridge contract coverage', () => {
       options: {
         urls: 'magnet:?xt=urn:btih:123',
         torrent_files: ['one.torrent'],
-        sequential_download: true,
         paused: true,
-        up_limit: 10,
-        dl_limit: 20,
+        ...nativeAddOptions,
       },
     });
     expect(transport.invoke).toHaveBeenCalledWith('session_health_check');
@@ -245,14 +258,7 @@ describe('bridge contract coverage', () => {
       torrentFiles: ['movie.torrent'],
       savepath: '/downloads',
       skip_checking: true,
-      sequential_download: true,
-      up_limit: 10,
-      dl_limit: 20,
-      auto_tmm: true,
-      first_last_piece_prio: true,
-      content_layout: 'Subfolder',
-      stop_condition: 'files',
-      add_to_top: true,
+      ...addOptions,
     });
     await bridge.torrents.addTags(['hash-1'], ['tag-a', 'tag-b']);
     await bridge.torrents.removeTags(['hash-1'], ['tag-a', 'tag-b']);
@@ -271,14 +277,7 @@ describe('bridge contract coverage', () => {
         torrent_files: ['movie.torrent'],
         savepath: '/downloads',
         skip_checking: true,
-        sequential_download: true,
-        up_limit: 10,
-        dl_limit: 20,
-        auto_tmm: true,
-        first_last_piece_prio: true,
-        content_layout: 'Subfolder',
-        stop_condition: 'files',
-        add_to_top: true,
+        ...nativeAddOptions,
       },
     });
     expect(transport.invoke).toHaveBeenCalledWith('add_tags', {

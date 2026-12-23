@@ -1,0 +1,12 @@
+{
+  "upLimit": 0,
+  "dlLimit": 0,
+  "ratioLimit": 0,
+  "seedingTimeLimit": 0,
+  "autoTMM": false,
+  "sequentialDownload": false,
+  "firstLastPiecePrio": false,
+  "contentLayout": "NoSubfolder",
+  "stopCondition": "files",
+  "addToTop": false
+}

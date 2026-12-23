@@ -69,6 +69,7 @@ fn record_responses(
                 status = 400;
             }
             if share_limits
+                || entry.starts_with("POST /api/v2/torrents/add ")
                 || entry.starts_with("POST /api/v2/torrents/setComment ")
                 || entry.starts_with("POST /api/v2/rss/cloneRule ")
                 || entry.starts_with("POST /api/v2/rss/importRules ")
@@ -631,6 +632,53 @@ async fn empty_add_skips_the_request_and_refresh() {
 }
 
 #[tokio::test]
+async fn add_sends_renderer_options_in_url_and_multipart_bodies() {
+    // The bridge contract test asserts both adapters send exactly this payload.
+    const PAYLOAD: &str =
+        include_str!("../../../packages/bridge/src/testing/fixtures/add-torrent-options.json");
+    const EXPECTED: [(&str, &str); 10] = [
+        ("upLimit", "0"),
+        ("dlLimit", "0"),
+        ("ratioLimit", "0"),
+        ("seedingTimeLimit", "0"),
+        ("autoTMM", "false"),
+        ("sequentialDownload", "false"),
+        ("firstLastPiecePrio", "false"),
+        ("contentLayout", "NoSubfolder"),
+        ("stopCondition", "files"),
+        ("addToTop", "false"),
+    ];
+    let file = std::env::temp_dir().join(format!("taurent-add-{}.torrent", uuid::Uuid::new_v4()));
+    std::fs::write(&file, b"torrent").unwrap();
+
+    for multipart in [false, true] {
+        let s = sessions(200, "Ok.");
+        let mut payload: serde_json::Value = serde_json::from_str(PAYLOAD).unwrap();
+        if multipart {
+            payload["torrent_files"] = serde_json::json!([file]);
+        } else {
+            payload["urls"] = "magnet:?xt=a".into();
+        }
+        let options = serde_json::from_value(payload).unwrap();
+
+        add_torrent_options(s.app.state(), s.app.handle().clone(), options)
+            .await
+            .unwrap();
+
+        let request = s.a.lock().unwrap()[0].clone();
+        for (key, value) in EXPECTED {
+            let field = if multipart {
+                format!("name=\"{key}\"\r\n\r\n{value}\r\n")
+            } else {
+                format!("{key}={value}")
+            };
+            assert!(request.contains(&field), "{field} missing from {request}");
+        }
+    }
+    std::fs::remove_file(file).unwrap();
+}
+
+#[tokio::test]
 async fn failed_add_refreshes_the_captured_session() {
     for (status, body) in [(200, r#"{"success_count":1,"failure_count":0}"#), (415, "")] {
         let s = sessions(status, body);
@@ -643,7 +691,8 @@ async fn failed_add_refreshes_the_captured_session() {
                 .await
                 .is_err()
         );
-        assert_eq!(*s.a.lock().unwrap(), ["POST /api/v2/torrents/add HTTP/1.1"]);
+        assert_eq!(s.a.lock().unwrap().len(), 1);
+        assert!(s.a.lock().unwrap()[0].starts_with("POST /api/v2/torrents/add HTTP/1.1 "));
         assert_eq!(
             *s.events.lock().unwrap(),
             [r#"{"session_generation":1,"server_id":"a","resource":"torrents"}"#]
