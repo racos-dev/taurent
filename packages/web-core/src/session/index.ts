@@ -40,4 +40,3 @@ export { createServerManagerContext } from './createServerManagerContext';
 export { createServerManagerBindings, type CreateServerManagerBindingsOptions } from './createServerManagerBindings';
 export { createSessionAdapter, type CreateSessionAdapterOptions, type RetryConfig } from './createSessionAdapter';
 export { createQBClientBootstrap } from './createQBClientBootstrap';
-export { createAuthBoundary, type CreateAuthBoundaryOptions } from './createAuthBoundary';
