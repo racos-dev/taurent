@@ -1,12 +1,15 @@
-import type { CSSProperties } from 'react';
+import { useId, useRef, type CSSProperties, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { getColor } from '@taurent/shared/theme/helpers';
 import { cn, ICON_SIZES } from '@taurent/shared';
-import { Tooltip, useTooltip } from '@taurent/web-ui';
+import { Tooltip } from '@taurent/web-ui';
 
 interface ToolbarButtonProps {
   icon: LucideIcon;
   tooltip: string;
+  activeTooltip: string | null;
+  tabDown: RefObject<boolean>;
+  setActiveTooltip: Dispatch<SetStateAction<string | null>>;
   shortcut?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -22,6 +25,9 @@ function getTooltipLabel(tooltip: string, shortcut?: string): string {
 export function ToolbarButton({
   icon: Icon,
   tooltip,
+  activeTooltip,
+  tabDown,
+  setActiveTooltip,
   shortcut,
   onClick,
   disabled = false,
@@ -30,7 +36,9 @@ export function ToolbarButton({
   dataTestId,
 }: ToolbarButtonProps) {
   const tooltipLabel = getTooltipLabel(tooltip, shortcut);
-  const { anchorRef, tooltipProps, handlers } = useTooltip({ dismissOnBlur: true });
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const dismiss = () => setActiveTooltip((active) => active === id ? null : active);
 
   const iconStyle: CSSProperties = {
     color: getColor(disabled ? 'text-muted' : variant === 'primary' ? 'text-on-primary' : 'text-secondary'),
@@ -40,13 +48,21 @@ export function ToolbarButton({
     <div
       ref={anchorRef}
       className="group relative inline-flex"
-      {...handlers}
+      onMouseEnter={() => setActiveTooltip(id)}
+      onMouseLeave={dismiss}
     >
       <button
         type="button"
         aria-label={ariaLabel ?? tooltipLabel}
         data-testid={dataTestId}
-        onClick={onClick}
+        onBlur={dismiss}
+        onKeyUp={(event) => {
+          if (event.key === 'Tab' && !event.altKey && tabDown.current) setActiveTooltip(id);
+        }}
+        onClick={() => {
+          setActiveTooltip(null);
+          onClick?.();
+        }}
         disabled={disabled}
         className={cn(
           'flex h-8 w-8 items-center justify-center rounded-sm p-1',
@@ -59,7 +75,7 @@ export function ToolbarButton({
         <Icon aria-hidden="true" size={ICON_SIZES.md} style={iconStyle} />
       </button>
 
-      <Tooltip anchorRef={tooltipProps.anchorRef} visible={tooltipProps.visible} shortcut={shortcut}>
+      <Tooltip anchorRef={anchorRef} visible={activeTooltip === id} shortcut={shortcut}>
         {tooltip}
       </Tooltip>
     </div>

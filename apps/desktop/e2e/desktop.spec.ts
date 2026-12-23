@@ -22,6 +22,7 @@ import {
   readRecordedCalls,
   readTorrentRowHash,
   readTorrentRowName,
+  waitForMockWebview,
 } from './helpers/desktop';
 
 const TORRENT_HASH_PATTERN = /^abcd[0-9a-f]{28}$/;
@@ -255,6 +256,75 @@ test.describe('category filter', () => {
     await expectFirstVisibleTorrentName(page, 'Torrent 1000');
     await expectTableWithRows(page, 1);
   });
+});
+
+test('toolbar hints follow one trigger and dismiss on activation without blur', async ({ page }) => {
+  await gotoDesktop(page);
+  await waitForHomeReady(page);
+  const hint = page.getByRole('tooltip');
+  const settings = page.getByTestId('toolbar-settings');
+  const sidebar = page.getByTestId('toolbar-toggle-sidebar');
+  const pause = page.getByTestId('toolbar-pause');
+
+  for (const [button, label, title] of [
+    [page.getByTestId('toolbar-add'), 'add-torrent', 'Add torrent'],
+    [settings, 'settings', 'Settings'],
+  ] as const) {
+    await button.hover();
+    await expect(hint).toHaveText(title);
+    await button.click();
+    await expect(hint).toHaveCount(0);
+    await waitForMockWebview(page, { label });
+    await expect(button).toBeFocused();
+    await button.blur();
+    await button.focus();
+    await expect(hint).toHaveCount(0);
+    await page.keyboard.up('Tab');
+    await expect(hint).toHaveCount(0);
+  }
+
+  await expect(pause).toBeDisabled();
+  await pause.hover();
+  await expect(hint).toHaveText('Pause selectedCtrl+S');
+  await settings.hover();
+  await expect(hint).toHaveText('Settings');
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(hint).toHaveText('Hide sidebar');
+  await page.keyboard.press('Enter');
+  await expect(sidebar).toBeFocused();
+  await expect(hint).toHaveCount(0);
+
+  const webkitGtkShiftTab = { key: 'Unidentified', code: 'Tab', keyCode: 9, shiftKey: true };
+  await sidebar.dispatchEvent('keydown', webkitGtkShiftTab);
+  await sidebar.dispatchEvent('keyup', webkitGtkShiftTab);
+  await expect(hint).toHaveText('Show sidebar');
+
+  await page.keyboard.press('Tab');
+  await expect(hint).toHaveText('Settings');
+  await page.keyboard.press('Shift+Tab');
+  await expect(hint).toHaveText('Show sidebar');
+  await page.keyboard.press('Space');
+  await expect(sidebar).toBeFocused();
+  await expect(hint).toHaveCount(0);
+
+  await sidebar.hover();
+  await expect(hint).toHaveText('Hide sidebar');
+  await sidebar.click();
+  await expect(hint).toHaveCount(0);
+  await settings.hover();
+  await expect(hint).toHaveText('Settings');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(hint).toHaveCount(0);
+  await sidebar.hover();
+  await expect(hint).toHaveText('Show sidebar');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(hint).toHaveCount(0);
 });
 
 // ─── Spec: toolbar search ─────────────────────────────────────────────────────
