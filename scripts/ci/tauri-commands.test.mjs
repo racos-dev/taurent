@@ -8,7 +8,6 @@ const platformOnly = {
   desktop: [
     'add_peers', 'add_torrent_options', 'add_torrent_tags', 'remove_torrent_tags',
     'set_torrent_category', 'save_torrent_file', 'transfer_rss_rules',
-    'get_download_limit', 'get_upload_limit', 'set_download_limit', 'set_upload_limit',
     'get_path_mappings', 'set_path_mappings', 'resolve_local_path', 'open_local_path',
     'reveal_local_item', 'sync_menu_state', 'sync_native_ui_labels',
     'exit_app', 'get_pending_torrent_files', 'get_pending_native_ui_actions',
@@ -20,8 +19,6 @@ const platformOnly = {
   ],
   mobile: [
     'add_torrent', 'set_category', 'add_tags', 'remove_tags',
-    'get_global_download_limit', 'get_global_upload_limit',
-    'set_global_download_limit', 'set_global_upload_limit',
   ],
 };
 

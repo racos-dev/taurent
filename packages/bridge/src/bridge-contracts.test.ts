@@ -1626,6 +1626,10 @@ describe('bridge contract coverage', () => {
     await bridge.application.setPreferences({ save_path: '/downloads' });
     await bridge.application.getFreeSpaceAtPath('/downloads');
     await bridge.transfer.setSessionPaused(true);
+    await bridge.transfer.getDownloadLimit();
+    await bridge.transfer.setDownloadLimit(1024);
+    await bridge.transfer.getUploadLimit();
+    await bridge.transfer.setUploadLimit(2048);
     await bridge.transfer.getSpeedLimits();
     await bridge.transfer.setSpeedLimits({ up_limit: 1, dl_limit: 2, alt_up_limit: 3, alt_dl_limit: 0 }, 7);
 
@@ -1639,6 +1643,10 @@ describe('bridge contract coverage', () => {
       ['set_preferences', { prefs: { save_path: '/downloads' } }],
       ['get_free_space_at_path', { path: '/downloads' }],
       ['set_session_paused', { paused: true }],
+      ['get_download_limit'],
+      ['set_download_limit', { limit: 1024 }],
+      ['get_upload_limit'],
+      ['set_upload_limit', { limit: 2048 }],
       ['get_speed_limits'],
       ['set_speed_limits', { limits: { up_limit: 1, dl_limit: 2, alt_up_limit: 3, alt_dl_limit: 0 }, sessionGeneration: 7 }],
     ]);

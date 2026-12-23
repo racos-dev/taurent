@@ -18,8 +18,6 @@ import type {
   TorrentFilesResponse,
   TorrentFilesEnvelope,
   AddTorrentOptions,
-  DownloadLimitResponse,
-  UploadLimitResponse,
 } from '../types';
 
 /**
@@ -54,22 +52,6 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return t.invoke<OperationResponse>('create_category', { name, savePath: savePath ?? null });
   }
 
-  async function setGlobalDownloadLimit(limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_global_download_limit', { limit });
-  }
-
-  async function setGlobalUploadLimit(limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_global_upload_limit', { limit });
-  }
-
-  async function getGlobalDownloadLimit(): Promise<DownloadLimitResponse> {
-    return t.invoke<DownloadLimitResponse>('get_global_download_limit');
-  }
-
-  async function getGlobalUploadLimit(): Promise<UploadLimitResponse> {
-    return t.invoke<UploadLimitResponse>('get_global_upload_limit');
-  }
-
   async function setCategory(hashes: string[], category: string): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('set_category', { hashes, category });
   }
@@ -97,13 +79,7 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
       removeTags,
     },
 
-    transfer: {
-      ...common.transfer,
-      getDownloadLimit: getGlobalDownloadLimit,
-      setDownloadLimit: setGlobalDownloadLimit,
-      getUploadLimit: getGlobalUploadLimit,
-      setUploadLimit: setGlobalUploadLimit,
-    },
+    transfer: common.transfer,
 
     categories: {
       ...common.categories,
