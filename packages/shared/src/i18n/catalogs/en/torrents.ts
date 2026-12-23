@@ -175,7 +175,7 @@ export const englishTorrents = {
       options: 'Options', managementMode: 'Torrent Management Mode', automatic: 'Automatic', manual: 'Manual',
       saveLocation: 'Save files to location', defaultDownloadPath: 'Default download path', rename: 'Rename torrent',
       optional: 'Optional', stopCondition: 'Stop Condition', metadataReceived: 'Metadata received',
-      allFilesDownloaded: 'All files downloaded', contentLayout: 'Content Layout', original: 'Original',
+      filesChecked: 'Files checked', contentLayout: 'Content Layout', original: 'Original',
       subfolder: 'Subfolder', noSubfolder: 'No Subfolder', tagsPlaceholder: 'tag1, tag2, …',
       startTorrent: 'Start torrent', addToTop: 'Add to top of queue', skipHashCheck: 'Skip hash check',
       sequentialOrder: 'Download in sequential order', firstLastPieces: 'Download first and last pieces first',

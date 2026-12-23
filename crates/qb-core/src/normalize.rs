@@ -140,7 +140,10 @@ pub fn build_add_torrent_options(
         }
     }
     if let Some(v) = add_to_top {
-        fields.push(("addToTop".into(), if v { "true" } else { "false" }.into()));
+        fields.push((
+            "addToTopOfQueue".into(),
+            if v { "true" } else { "false" }.into(),
+        ));
     }
 
     fields
@@ -304,7 +307,7 @@ mod tests {
         assert!(keys.contains(&"sequentialDownload"));
         assert!(keys.contains(&"contentLayout"));
         assert!(keys.contains(&"stopCondition"));
-        assert!(keys.contains(&"addToTop"));
+        assert!(keys.contains(&"addToTopOfQueue"));
 
         // Verify tags are comma-joined
         let tags_field = result.iter().find(|(k, _)| k == "tags").unwrap();
@@ -550,7 +553,7 @@ mod tests {
             Some(true),
         );
         assert_eq!(result.len(), 2);
-        let add_to_top = result.iter().find(|(k, _)| k == "addToTop").unwrap();
+        let add_to_top = result.iter().find(|(k, _)| k == "addToTopOfQueue").unwrap();
         assert_eq!(add_to_top.1, "true");
     }
 
@@ -579,7 +582,7 @@ mod tests {
             Some(false),
         );
         assert_eq!(result.len(), 2);
-        let add_to_top = result.iter().find(|(k, _)| k == "addToTop").unwrap();
+        let add_to_top = result.iter().find(|(k, _)| k == "addToTopOfQueue").unwrap();
         assert_eq!(add_to_top.1, "false");
     }
 
@@ -593,6 +596,6 @@ mod tests {
         assert_eq!(result.len(), 1);
         assert!(!result.iter().any(|(k, _)| k == "contentLayout"));
         assert!(!result.iter().any(|(k, _)| k == "stopCondition"));
-        assert!(!result.iter().any(|(k, _)| k == "addToTop"));
+        assert!(!result.iter().any(|(k, _)| k == "addToTopOfQueue"));
     }
 }

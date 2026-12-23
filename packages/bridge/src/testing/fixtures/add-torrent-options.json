@@ -1,0 +1,26 @@
+[
+  {
+    "upLimit": 0,
+    "dlLimit": 0,
+    "ratioLimit": 0,
+    "seedingTimeLimit": 0,
+    "autoTMM": false,
+    "sequentialDownload": false,
+    "firstLastPiecePrio": false,
+    "contentLayout": "NoSubfolder",
+    "stopCondition": "FilesChecked",
+    "addToTop": false
+  },
+  {
+    "upLimit": 10,
+    "dlLimit": 20,
+    "ratioLimit": 30,
+    "seedingTimeLimit": 40,
+    "autoTMM": true,
+    "sequentialDownload": false,
+    "firstLastPiecePrio": true,
+    "contentLayout": "Subfolder",
+    "stopCondition": "MetadataReceived",
+    "addToTop": true
+  }
+]

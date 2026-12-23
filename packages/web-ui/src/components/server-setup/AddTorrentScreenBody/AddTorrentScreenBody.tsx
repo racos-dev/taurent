@@ -556,7 +556,7 @@ export const AddTorrentScreenBody = React.memo<AddTorrentScreenBodyProps>(
                       options={[
                         { value: 'none', label: tCommon('values.none') },
                         ...(supportsMetadataApi ? [{ value: 'metadata', label: t('addForm.metadataReceived') }] : []),
-                        { value: 'files', label: t('addForm.allFilesDownloaded') },
+                        { value: 'files', label: t('addForm.filesChecked') },
                       ]}
                     />
                   </div>

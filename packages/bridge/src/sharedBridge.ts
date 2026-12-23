@@ -274,6 +274,9 @@ export function createCommonCommandHelpers(t: Transport) {
   };
 }
 
+// qBittorrent matches these case-sensitively and reads unknown values as an explicit None.
+const STOP_CONDITIONS = { none: 'None', metadata: 'MetadataReceived', files: 'FilesChecked' } as const;
+
 // Map frontend option names to the Rust IPC struct fields.
 export function toNativeAddTorrentOptions(options: AddTorrentOptions) {
   return {
@@ -286,15 +289,17 @@ export function toNativeAddTorrentOptions(options: AddTorrentOptions) {
     skip_checking: options.skip_checking,
     paused: options.paused,
     root_folder: options.root_folder,
-    sequential_download: options.sequential_download,
     rename: options.rename,
-    up_limit: options.up_limit,
-    dl_limit: options.dl_limit,
-    auto_tmm: options.auto_tmm,
-    first_last_piece_prio: options.first_last_piece_prio,
-    content_layout: options.content_layout,
-    stop_condition: options.stop_condition,
-    add_to_top: options.add_to_top,
+    upLimit: options.up_limit,
+    dlLimit: options.dl_limit,
+    ratioLimit: options.ratio_limit,
+    seedingTimeLimit: options.seeding_time_limit,
+    autoTMM: options.auto_tmm,
+    sequentialDownload: options.sequential_download,
+    firstLastPiecePrio: options.first_last_piece_prio,
+    contentLayout: options.content_layout,
+    stopCondition: options.stop_condition && STOP_CONDITIONS[options.stop_condition],
+    addToTop: options.add_to_top,
   };
 }
 
