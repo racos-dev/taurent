@@ -1,11 +1,11 @@
 import { listen } from '@tauri-apps/api/event';
-import { createWindowLifecycle, openAuxWindow } from '../auxWindowManager';
+import { type AuxWindowConfig, openAuxWindow } from '../auxWindowManager';
 
 // i18n-audit-ignore: stable Tauri window identifier, not display copy
 const SETTINGS_WINDOW_LABEL = 'settings';
 type SettingsSection = 'desktop-window' | 'desktop-theme' | 'desktop-about' | 'desktop-servers' | 'desktop-path-mappings';
 
-const lc = createWindowLifecycle({
+const SETTINGS_WINDOW_CONFIG: AuxWindowConfig = {
   label: SETTINGS_WINDOW_LABEL,
   route: '/settings-window',
   titleKey: 'windows.settings',
@@ -17,10 +17,7 @@ const lc = createWindowLifecycle({
   maximizable: false,
   decorations: true,
   centerOverOpener: true,
-  idleTtlMs: 10 * 60_000,
-});
-
-const SETTINGS_WINDOW_CONFIG = lc.windowConfig;
+};
 
 export async function openSettingsWindow(section?: SettingsSection): Promise<void> {
   const payload = section ? { section } : undefined;
@@ -59,10 +56,4 @@ export function setupScrollToSectionListener(): () => void {
     active = false;
     unlisten?.();
   };
-}
-
-
-export async function dismissSettingsWindow(): Promise<void> {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  await lc.dismiss(() => getCurrentWindow().hide());
 }

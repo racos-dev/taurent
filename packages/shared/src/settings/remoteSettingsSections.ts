@@ -18,8 +18,6 @@ export type RemoteSettingsSectionKey =
   | 'webui'
   | 'advanced';
 
-export type FieldKind = 'boolean' | 'number' | 'unlimitedNumber' | 'string' | 'textarea' | 'select';
-
 export type ByteUnit = 'b' | 'kb' | 'mb' | 'gb';
 
 export type NumberInputUnitMode = 'bytes' | 'bytes-per-second';

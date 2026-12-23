@@ -412,23 +412,6 @@ export enum TorrentConnectionStatus {
   Disconnected = "disconnected",
 }
 
-// Application build info — standalone contract for GET /api/v2/app/buildInfo.
-//
-// The five long-standing documented fields are required. `zlib` and `platform`
-// are optional typed extras that newer qBittorrent builds include. Mirrors the
-// Rust-owned `qb_core::dto::BuildInfoDto`.
-export interface BuildInfo {
-  qt: string;
-  libtorrent: string;
-  boost: string;
-  openssl: string;
-  bitness: number;
-  /** zlib version (added in newer qBittorrent builds; absent on older) */
-  zlib?: string;
-  /** Platform identifier (added in newer qBittorrent builds; absent on older) */
-  platform?: string;
-}
-
 // Search result
 export interface SearchResult {
   descrLink: string;

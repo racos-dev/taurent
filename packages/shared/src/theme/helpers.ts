@@ -1,5 +1,3 @@
-export type ColorVariant = 'lighter' | 'light' | 'default' | 'dark' | 'darker';
-
 /**
  * Type-safe theme color helper for dynamic color access
  *

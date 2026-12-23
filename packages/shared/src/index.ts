@@ -1,6 +1,5 @@
 export * from './types/qbittorrent';
 export type { Server } from './types/server';
-export * from './types/auth';
 
 export * from './schemas/addTorrent';
 

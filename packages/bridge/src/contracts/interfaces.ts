@@ -171,12 +171,6 @@ export interface TagsBridge {
   removeTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
 }
 
-// Preferences bridge
-export interface PreferencesBridge {
-  getPreferences(): Promise<PreferencesResponse>;
-  setPreferences(prefs: Partial<Preferences>): Promise<OperationResponse>;
-}
-
 // Application bridge
 export interface ApplicationBridge {
   getPreferences(): Promise<PreferencesResponse>;

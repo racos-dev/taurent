@@ -1,6 +1,6 @@
 // Normalized event payload types for Tauri bridge events
 
-import type { SessionStatus, MaindataSyncChangedEvent } from './types';
+import type { SessionStatus } from './types';
 import type { ThemePalette, ThemeVariant } from '@taurent/shared/theme/types';
 import type { LanguagePreference, SupportedLocale } from '@taurent/shared/i18n';
 
@@ -30,10 +30,3 @@ export interface LanguageChangedEvent {
   preference: LanguagePreference;
   resolved_locale: SupportedLocale;
 }
-
-export type BridgeEvent =
-  | { event: 'session-changed'; payload: SessionChangedEvent }
-  | { event: 'resource-invalidated'; payload: ResourceInvalidatedEvent }
-  | { event: 'theme-changed'; payload: ThemeChangedEvent }
-  | { event: 'language-changed'; payload: LanguageChangedEvent }
-  | { event: 'maindata-sync-changed'; payload: MaindataSyncChangedEvent };
