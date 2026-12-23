@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 
 // These lists record current platform-only registrations and are the only
 // hand-maintained inventory. Shared command names are never listed here.
@@ -12,9 +13,6 @@ const platformOnly = {
     'exit_app', 'get_pending_torrent_files', 'get_pending_native_ui_actions',
     'get_pending_view_actions', 'set_view_listeners_ready', 'reset_view_listeners_ready',
     'get_download_completion_notifications_enabled', 'set_download_completion_notifications_enabled',
-    // The mobile bridge exposes these three commands, but mobile does not register them.
-    // This gap was known as of #228. Whether it is intentional remains unconfirmed.
-    'session_health_check', 'get_torrent_download_limit', 'get_torrent_upload_limit',
   ],
   mobile: [],
 };
@@ -70,6 +68,33 @@ function checkParity(files) {
 }
 
 test('desktop and mobile register the same shared Tauri commands', () => checkParity(sources));
+
+function checkMobileBridge(source) {
+  const commands = registrations('mobile', source);
+  for (const file of ['adapters/mobile-tauri.ts', 'sharedBridge.ts']) {
+    const url = new URL(`../../packages/bridge/src/${file}`, import.meta.url);
+    const bridge = ts.createSourceFile(file, readFileSync(url, 'utf8'), ts.ScriptTarget.Latest);
+    function visit(node) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'invoke') {
+        const [command] = node.arguments;
+        assert.ok(command && ts.isStringLiteralLike(command), `Expected a literal command in ${file}`);
+        assert.ok(commands.get(command.text), `Register ${command.text} unconditionally in ${lib('mobile')}`);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(bridge);
+  }
+}
+
+test('mobile registers every command invoked by its bridge', () => checkMobileBridge(sources.mobile));
+
+for (const name of ['session_health_check', 'get_torrent_files']) {
+  test(`detects a missing mobile bridge command: ${name}`, () => {
+    const fixture = sources.mobile.replace(new RegExp(`(?:\\w+::)*${name},`), '');
+    assert.throws(() => checkMobileBridge(fixture), new RegExp(`Register ${name} unconditionally`));
+  });
+}
 
 for (const platform of platforms) {
   for (const [change, replacement] of Object.entries({
