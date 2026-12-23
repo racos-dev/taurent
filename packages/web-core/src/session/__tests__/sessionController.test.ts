@@ -86,6 +86,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('checks a connected session on restore and when the app returns to the foreground', async () => {
+  const bridge = createFakeBridge({
+    getSessionSnapshot: vi.fn().mockResolvedValue(buildMockSnapshot('connected', DEFAULT_SERVER)),
+  });
+  const options = {
+    bridge,
+    listeners: createFakeListeners(),
+    invalidator: createFakeInvalidator(),
+    queryClient: makeQueryClient(),
+    retryConfig: BASE_RETRY_CONFIG,
+  };
+  const { result } = renderHook(() => useSessionController(options));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  expect(bridge.sessionHealthCheck).toHaveBeenCalledTimes(1);
+
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(bridge.sessionHealthCheck).toHaveBeenCalledTimes(2);
+});
+
 describe('sessionController — command rejection', () => {
   it('rejects the connect promise when sessionConnectById rejects', async () => {
     const bridge = createFakeBridge({
