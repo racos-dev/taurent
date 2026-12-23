@@ -596,6 +596,42 @@ pub fn parse_speed_limits(raw: &serde_json::Value) -> Result<SpeedLimitsDto, Bac
         })
 }
 
+pub fn parse_speed_limits_mode(raw: &serde_json::Value) -> Result<bool, BackendError> {
+    match raw.as_i64() {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        _ => Err(BackendError::invalid_response(
+            "speed limits mode must be 0 or 1",
+        )),
+    }
+}
+
+pub fn parse_global_speed_limit(raw: &serde_json::Value) -> Result<i64, BackendError> {
+    raw.as_i64().filter(|&limit| limit >= 0).ok_or_else(|| {
+        BackendError::invalid_response("global speed limit must be a non-negative integer")
+    })
+}
+
+/// The dialog edits the whole selection using the first requested torrent's limit.
+pub fn parse_torrent_speed_limit(
+    raw: &serde_json::Value,
+    hashes: &[String],
+) -> Result<i64, BackendError> {
+    let mut first = None;
+    for hash in hashes {
+        let limit = raw
+            .get(hash)
+            .and_then(|value| value.as_i64())
+            .filter(|&limit| limit >= -1)
+            .ok_or_else(|| {
+                BackendError::invalid_response("missing or invalid torrent speed limit")
+            })?;
+        // Older servers can report -1 for unlimited.
+        first.get_or_insert(limit.max(0));
+    }
+    first.ok_or_else(|| BackendError::invalid_response("no torrent hashes requested"))
+}
+
 // ============================================================================
 // Build info DTOs
 // ============================================================================
@@ -6406,6 +6442,58 @@ mod tests {
     // -------------------------------------------------------------------------
     // TransferInfo
     // -------------------------------------------------------------------------
+
+    #[test]
+    fn global_speed_limit_requires_a_non_negative_integer() {
+        use serde_json::json;
+
+        assert_eq!(parse_global_speed_limit(&json!(0)).unwrap(), 0);
+        assert_eq!(parse_global_speed_limit(&json!(1024)).unwrap(), 1024);
+        for raw in [json!(-1), json!(0.5), json!("0"), json!(null), json!({})] {
+            assert!(parse_global_speed_limit(&raw)
+                .unwrap_err()
+                .is_invalid_response());
+        }
+    }
+
+    #[test]
+    fn speed_limits_mode_requires_zero_or_one() {
+        use serde_json::json;
+
+        assert!(!parse_speed_limits_mode(&json!(0)).unwrap());
+        assert!(parse_speed_limits_mode(&json!(1)).unwrap());
+        for raw in [json!(2), json!(-1), json!(0.5), json!("1"), json!(null)] {
+            assert!(parse_speed_limits_mode(&raw)
+                .unwrap_err()
+                .is_invalid_response());
+        }
+    }
+
+    #[test]
+    fn torrent_speed_limit_checks_all_hashes_in_request_order() {
+        use serde_json::json;
+
+        let hashes = ["b".to_string(), "a".to_string()];
+        let raw = json!({"a": 0, "b": 2048});
+        assert_eq!(parse_torrent_speed_limit(&raw, &hashes).unwrap(), 2048);
+        assert_eq!(parse_torrent_speed_limit(&raw, &hashes[1..]).unwrap(), 0);
+        assert_eq!(
+            parse_torrent_speed_limit(&json!({"b": -1, "a": 5}), &hashes).unwrap(),
+            0
+        );
+        assert!(parse_torrent_speed_limit(&raw, &[]).is_err());
+        for raw in [
+            json!(0),
+            json!({"b": 0}),
+            json!({"b": 0, "a": -2}),
+            json!({"b": 0, "a": 1.5}),
+            json!({"b": "0", "a": 1}),
+        ] {
+            assert!(parse_torrent_speed_limit(&raw, &hashes)
+                .unwrap_err()
+                .is_invalid_response());
+        }
+    }
 
     #[test]
     fn parse_transfer_info_valid() {

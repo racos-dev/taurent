@@ -3,7 +3,10 @@
 use super::OperationResponse;
 use crate::client::{capture_request_context, qb_get, qb_post};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
-use qb_core::{parse_speed_limits, parse_transfer_info, SpeedLimitsDto, TransferInfoDto};
+use qb_core::{
+    parse_global_speed_limit, parse_speed_limits, parse_speed_limits_mode, parse_transfer_info,
+    SpeedLimitsDto, TransferInfoDto,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -77,7 +80,7 @@ pub async fn get_speed_limits_mode(
     let server_id = request.server_id.clone();
 
     let response = qb_get(&request, "/api/v2/transfer/speedLimitsMode").await?;
-    let mode = response.as_bool().unwrap_or(false);
+    let mode = parse_speed_limits_mode(&response).map_err(|e| e.to_string())?;
 
     Ok(SpeedLimitsModeResponse {
         session_generation: gen,
@@ -211,7 +214,7 @@ pub async fn get_download_limit(
     let server_id = request.server_id.clone();
 
     let response = qb_get(&request, "/api/v2/transfer/downloadLimit").await?;
-    let limit = response.as_i64().unwrap_or(0);
+    let limit = parse_global_speed_limit(&response).map_err(|e| e.to_string())?;
 
     Ok(DownloadLimitResponse {
         session_generation: gen,
@@ -255,7 +258,7 @@ pub async fn get_upload_limit(
     let server_id = request.server_id.clone();
 
     let response = qb_get(&request, "/api/v2/transfer/uploadLimit").await?;
-    let limit = response.as_i64().unwrap_or(0);
+    let limit = parse_global_speed_limit(&response).map_err(|e| e.to_string())?;
 
     Ok(UploadLimitResponse {
         session_generation: gen,

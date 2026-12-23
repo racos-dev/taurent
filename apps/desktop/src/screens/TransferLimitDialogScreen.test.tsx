@@ -151,6 +151,45 @@ describe('TransferLimitDialogScreen', () => {
     expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);
   });
 
+  function expectLegacySaveBlocked(view: ReturnType<typeof render>) {
+    expect(view.queryByRole('spinbutton')).toBeNull();
+    const set = view.getByRole('button', { name: 'Set' });
+    expect(set.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(set);
+    fireEvent.keyDown(set, { key: 'Enter' });
+    expect(mocks.setDownloadLimit).not.toHaveBeenCalled();
+    expect(mocks.setUploadLimit).not.toHaveBeenCalled();
+    expect(mocks.dismissDialogWindow).not.toHaveBeenCalled();
+  }
+
+  it('blocks Set and Enter when one legacy limit fails to load', async () => {
+    mocks.searchParams = new URLSearchParams({ mode: 'combined' });
+    mocks.getDownloadLimit.mockRejectedValueOnce(new Error('offline'));
+    const view = render(<TransferLimitDialogScreen />);
+
+    await view.findByText('Could not load speed limits. Close and try again.');
+    expectLegacySaveBlocked(view);
+  });
+
+  it('blocks stale legacy edits until both limits load for the new session', async () => {
+    mocks.searchParams = new URLSearchParams({ mode: 'combined' });
+    const view = render(<TransferLimitDialogScreen />);
+    fireEvent.change(await view.findByDisplayValue('50'), { target: { value: '12' } });
+
+    let finish!: (value: { limit: number }) => void;
+    mocks.getUploadLimit.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    mocks.sessionGeneration++;
+    view.rerender(<TransferLimitDialogScreen />);
+
+    expect(view.getByText('Working…')).toBeTruthy();
+    expectLegacySaveBlocked(view);
+
+    await act(async () => finish({ limit: 0 }));
+    await act(async () => { fireEvent.keyDown(view.getByDisplayValue('0'), { key: 'Enter' }); });
+    expect(mocks.setDownloadLimit).toHaveBeenCalledExactlyOnceWith(50 * 1024);
+    expect(mocks.setUploadLimit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
   it('keeps single-direction global upload submission on the upload setter only', async () => {
     mocks.searchParams = new URLSearchParams({
       mode: 'single',
