@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -34,16 +34,27 @@ export function MainToolbar() {
   const location = useLocation();
 
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
-  const tooltipProps = { activeTooltip, setActiveTooltip };
+  const tabDown = useRef(false);
+  const tooltipProps = { activeTooltip, setActiveTooltip, tabDown };
 
   useEffect(() => {
-    const dismiss = () => setActiveTooltip(null);
+    const trackTab = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') tabDown.current = event.type === 'keydown' && !event.altKey;
+    };
+    const dismiss = () => {
+      tabDown.current = false;
+      setActiveTooltip(null);
+    };
     const handleVisibilityChange = () => {
       if (document.hidden) dismiss();
     };
+    window.addEventListener('keydown', trackTab);
+    window.addEventListener('keyup', trackTab);
     window.addEventListener('blur', dismiss);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      window.removeEventListener('keydown', trackTab);
+      window.removeEventListener('keyup', trackTab);
       window.removeEventListener('blur', dismiss);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };

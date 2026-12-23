@@ -279,6 +279,8 @@ test('toolbar hints follow one trigger and dismiss on activation without blur', 
     await button.blur();
     await button.focus();
     await expect(hint).toHaveCount(0);
+    await page.keyboard.up('Tab');
+    await expect(hint).toHaveCount(0);
   }
 
   await expect(pause).toBeDisabled();

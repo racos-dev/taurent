@@ -1,4 +1,4 @@
-import { useId, useRef, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
+import { useId, useRef, type CSSProperties, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { getColor } from '@taurent/shared/theme/helpers';
 import { cn, ICON_SIZES } from '@taurent/shared';
@@ -8,6 +8,7 @@ interface ToolbarButtonProps {
   icon: LucideIcon;
   tooltip: string;
   activeTooltip: string | null;
+  tabDown: RefObject<boolean>;
   setActiveTooltip: Dispatch<SetStateAction<string | null>>;
   shortcut?: string;
   onClick?: () => void;
@@ -25,6 +26,7 @@ export function ToolbarButton({
   icon: Icon,
   tooltip,
   activeTooltip,
+  tabDown,
   setActiveTooltip,
   shortcut,
   onClick,
@@ -55,7 +57,7 @@ export function ToolbarButton({
         data-testid={dataTestId}
         onBlur={dismiss}
         onKeyUp={(event) => {
-          if (event.key === 'Tab' && !event.altKey) setActiveTooltip(id);
+          if (event.key === 'Tab' && !event.altKey && tabDown.current) setActiveTooltip(id);
         }}
         onClick={() => {
           setActiveTooltip(null);
