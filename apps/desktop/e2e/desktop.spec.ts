@@ -296,6 +296,12 @@ test('toolbar hints follow one trigger and dismiss on activation without blur', 
   await page.keyboard.press('Enter');
   await expect(sidebar).toBeFocused();
   await expect(hint).toHaveCount(0);
+
+  const webkitGtkShiftTab = { key: 'Unidentified', code: 'Tab', keyCode: 9, shiftKey: true };
+  await sidebar.dispatchEvent('keydown', webkitGtkShiftTab);
+  await sidebar.dispatchEvent('keyup', webkitGtkShiftTab);
+  await expect(hint).toHaveText('Show sidebar');
+
   await page.keyboard.press('Tab');
   await expect(hint).toHaveText('Settings');
   await page.keyboard.press('Shift+Tab');

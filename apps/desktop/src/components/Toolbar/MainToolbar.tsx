@@ -39,7 +39,7 @@ export function MainToolbar() {
 
   useEffect(() => {
     const trackTab = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') tabDown.current = event.type === 'keydown' && !event.altKey;
+      if (event.code === 'Tab') tabDown.current = event.type === 'keydown' && !event.altKey;
     };
     const dismiss = () => {
       tabDown.current = false;
