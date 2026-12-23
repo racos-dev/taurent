@@ -7,7 +7,6 @@ import { TransferLimitDialogScreen } from './TransferLimitDialogScreen';
 const mocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
   setTitle: vi.fn(async () => {}),
-  emit: vi.fn(async () => {}),
   dismissDialogWindow: vi.fn(async () => {}),
   getDownloadLimit: vi.fn(async () => ({ limit: 50 * 1024 })),
   getUploadLimit: vi.fn(async () => ({ limit: 100 * 1024 })),
@@ -26,10 +25,6 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ setTitle: mocks.setTitle }),
-}));
-
-vi.mock('@tauri-apps/api/event', () => ({
-  emit: mocks.emit,
 }));
 
 vi.mock('@taurent/bridge/adapters/desktop', () => ({
@@ -111,7 +106,6 @@ describe('TransferLimitDialogScreen', () => {
   beforeEach(() => {
     mocks.searchParams = new URLSearchParams();
     mocks.setTitle.mockClear();
-    mocks.emit.mockClear();
     mocks.dismissDialogWindow.mockClear();
     mocks.getDownloadLimit.mockResolvedValue({ limit: 50 * 1024 });
     mocks.getUploadLimit.mockResolvedValue({ limit: 100 * 1024 });
@@ -154,10 +148,6 @@ describe('TransferLimitDialogScreen', () => {
     expect(mocks.setDownloadLimit).toHaveBeenCalledWith(2048 * 1024);
     expect(mocks.setUploadLimit).toHaveBeenCalledWith(4096 * 1024);
     expect(mocks.setPreferences).not.toHaveBeenCalled();
-    expect(mocks.emit).toHaveBeenCalledWith(
-      'resource-invalidated',
-      { resource: 'preferences', server_id: 'server-1', session_generation: 42 }
-    );
     expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);
   });
 
@@ -216,7 +206,6 @@ describe('TransferLimitDialogScreen', () => {
 
     expect(mocks.setDownloadLimit).toHaveBeenCalledWith(50 * 1024);
     expect(getByText('Could not update speed limits. Try again.')).toBeTruthy();
-    expect(mocks.emit).not.toHaveBeenCalled();
     expect(mocks.dismissDialogWindow).not.toHaveBeenCalled();
   });
 
@@ -256,7 +245,6 @@ describe('TransferLimitDialogScreen', () => {
     expect(mocks.getDownloadLimit).not.toHaveBeenCalled();
     expect(mocks.setDownloadLimit).not.toHaveBeenCalled();
     expect(mocks.setPreferences).not.toHaveBeenCalled();
-    expect(mocks.emit).toHaveBeenCalledTimes(1);
     expect(mocks.dismissDialogWindow).toHaveBeenCalledTimes(1);
   });
 

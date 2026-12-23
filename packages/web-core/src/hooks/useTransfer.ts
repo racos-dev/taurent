@@ -15,7 +15,7 @@ import type { TransferBridge } from '@taurent/bridge';
 import type { SpeedLimits } from '@taurent/shared';
 import type { QueryScope } from '../query/scope';
 import { invalidateTorrentPeers } from '../query/invalidation';
-import { RESOURCE } from '../query/keys';
+import { buildSpeedLimitsKey } from '../query/keys';
 
 // ---------------------------------------------------------------------------
 // Global speed limits
@@ -68,7 +68,7 @@ export function useSpeedLimits(
 ) {
   const [edits, setEdits] = useState<Partial<SpeedLimits>>({});
   const query = useQuery({
-    queryKey: [RESOURCE.TRANSFER, serverId, sessionGeneration, 'speed-limits'],
+    queryKey: buildSpeedLimitsKey(serverId, sessionGeneration),
     queryFn: () => bridge.getSpeedLimits().then((response) => response.limits),
     enabled: isConnected,
     retry: false,

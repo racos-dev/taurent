@@ -11,6 +11,7 @@ import {
   invalidateCategories,
   invalidateTags,
   invalidatePreferences,
+  invalidateSpeedLimits,
   invalidateTorrentProperties,
   invalidateTorrentTrackers,
   invalidateTorrentFiles,
@@ -97,8 +98,12 @@ export function handleResourceInvalidated(
       break;
     case RESOURCE.TORRENTS:
     case RESOURCE.TORRENT_DETAIL:
-    case RESOURCE.TRANSFER:
       // No query to evict: this is live maindata, which the Rust poller refreshes.
+      break;
+    case RESOURCE.TRANSFER:
+      // Limits and alternative mode are also cached outside maindata.
+      invalidateSpeedLimits(queryClient, scope);
+      invalidatePreferences(queryClient, scope);
       break;
     case RESOURCE.SEARCH_PLUGINS:
       invalidateSearchPlugins(queryClient, scope);

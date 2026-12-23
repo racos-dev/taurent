@@ -1,10 +1,9 @@
 import { BridgeAdapter } from '@taurent/bridge/adapters/mobile-tauri';
 import { useTaurentTranslation, useLocalizedErrorFormatter } from '@taurent/shared/i18n';
 import { useSpeedLimits } from '@taurent/web-core/hooks';
-import { invalidatePreferences, type QueryScope } from '@taurent/web-core/query';
+import type { QueryScope } from '@taurent/web-core/query';
 import { Dialog, DialogActions, SpeedLimitFields } from '@taurent/web-ui';
 import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
-import { useQueryClient } from '@tanstack/react-query';
 
 /** Normal and alternative limits, for servers with the speed limits API. */
 export function AllSpeedLimitsDialog({ scope, onClose }: { scope: QueryScope; onClose: () => void }) {
@@ -12,13 +11,11 @@ export function AllSpeedLimitsDialog({ scope, onClose }: { scope: QueryScope; on
   const { t: tCommon } = useTaurentTranslation('common');
   const { t: torrentT } = useTaurentTranslation('torrents');
   const formatError = useLocalizedErrorFormatter();
-  const queryClient = useQueryClient();
   const { limits, loadError, setLimit, isSaving, save } = useSpeedLimits(BridgeAdapter.transfer, scope);
 
   const handleSave = () => {
     save()
       .then(() => {
-        invalidatePreferences(queryClient, scope);
         toast.success(torrentT('workspace.speedLimitsUpdated'));
         onClose();
       })

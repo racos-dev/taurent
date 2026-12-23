@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  invalidatePreferences,
-  RESOURCE,
-} from '@taurent/web-core/query';
 import { useRemoteSettingsDraft } from '@taurent/web-core/screens';
 import { useDeleteAddedTorrentFilesPreference } from '@taurent/web-core/hooks';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { LanguageSettingsPanel, RemoteSettingsPanel, RetryButton } from '@taurent/web-ui';
 import { SkeletonBlock } from '@taurent/web-ui/components/shared/SkeletonBlock/SkeletonBlock';
 import { useQBClient } from '../connection';
-import { usePreferences, useSetPreferences, useToggleSpeedLimitsMode } from '../hooks/settings/useSettings';
+import { usePreferences, useSetPreferences } from '../hooks/settings/useSettings';
 import { useDesktopWindowSettings } from '../hooks/settings/useDesktopWindowSettings';
 import { WindowBehaviorSettings } from '../components/Settings/WindowBehaviorSettings';
 import { TaurentDownloadsSettings } from '../components/Settings/TaurentDownloadsSettings';
@@ -19,7 +14,6 @@ import { DesktopThemeSettings } from '../components/Settings/DesktopThemeSetting
 import { DesktopAboutSettings } from '../components/Settings/DesktopAboutSettings';
 import { ServerOverviewSettings } from '../components/Settings/ServerOverviewSettings';
 import { PathMappingsSettings, type PathMappingSaves } from '../components/Settings/PathMappingsSettings';
-import { emitResourceInvalidated } from '../windows/settings/settingsWindow';
 import { SettingsCloseOverlay } from '../components/SettingsCloseOverlay';
 import { setScrollToSectionRef, setupScrollToSectionListener } from '../windows/settings/settingsWindow';
 import { SettingsSidebar } from '../components/Settings/SettingsSidebar';
@@ -39,7 +33,6 @@ const REMOTE_SECTION_KEYS = REMOTE_SECTION_NAV.map((nav) => nav.key);
 export function SettingsScreen() {
   const { t } = useTaurentTranslation('settings');
   const formatError = useLocalizedErrorFormatter();
-  const queryClient = useQueryClient();
   const { isConnecting, isConnected, isHydrated, sessionGeneration, serverId, error: qbClientError } = useQBClient();
 
   const {
@@ -50,8 +43,6 @@ export function SettingsScreen() {
   } = usePreferences();
 
   const setPreferencesMutation = useSetPreferences();
-  const toggleAltSpeedMutation = useToggleSpeedLimitsMode();
-
 
   const {
     localSettings,
@@ -153,18 +144,6 @@ export function SettingsScreen() {
     }
     return set;
   }, [remoteDraft.dirtyKeys]);
-
-  // Emit once for the successful mutation, even if the session changes later.
-  const emitSettingsSavedInvalidation = useEffectEvent(() => {
-    invalidatePreferences(queryClient, { serverId, sessionGeneration, isConnected });
-    void emitResourceInvalidated({ session_generation: sessionGeneration, server_id: serverId, resource: RESOURCE.PREFERENCES });
-  });
-
-  useEffect(() => {
-    if (setPreferencesMutation.isSuccess || toggleAltSpeedMutation.isSuccess) {
-      emitSettingsSavedInvalidation();
-    }
-  }, [toggleAltSpeedMutation.isSuccess, setPreferencesMutation.isSuccess]);
 
   const handleRemoteRetry = useCallback(() => {
     setPreferencesMutation.reset();
