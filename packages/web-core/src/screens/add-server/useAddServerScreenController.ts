@@ -200,19 +200,16 @@ export function useAddServerScreenController({
 
     try {
       const trimmedUrl = url.trim();
-      const normalizeInput = trimmedUrl.includes('://')
-        ? { url: trimmedUrl }
-        : { url: trimmedUrl, defaultScheme: '' };
-      const { normalized } = await bridgeServers.normalizeServerUrl(normalizeInput);
-      const finalUrl = normalized;
+      const { normalized } = await bridgeServers.normalizeServerUrl({ url: trimmedUrl, defaultScheme: '' });
 
-      if (finalUrl !== url) {
-        setUrlState(finalUrl);
+      if (normalized !== url) {
+        setUrlState(normalized);
       }
 
+      // The repository strips one trailing /api/v2. Don't strip it twice on add.
       const newServer = await addServer(
         name.trim(),
-        finalUrl,
+        trimmedUrl,
         useApiKey ? '' : username.trim(),
         useApiKey ? '' : password,
         rememberPassword,

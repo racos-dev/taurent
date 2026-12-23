@@ -1,4 +1,4 @@
-import { normalizeServerUrl } from '@taurent/shared/utils/server-url';
+import { validateUrl } from '../screens/add-server/normalizeUrl';
 import type { ServerManagerContextType } from './ServerManagerContextType';
 
 export function buildSavedServerUpdate(draft: {
@@ -12,16 +12,8 @@ export function buildSavedServerUpdate(draft: {
 }): Parameters<ServerManagerContextType['updateServer']>[1] | null {
   const name = draft.name.trim();
   const username = draft.useApiKey ? '' : draft.username.trim();
-  let url = draft.url.trim();
-  if (url.includes('://')) {
-    url = normalizeServerUrl(url);
-  } else {
-    // Preserve scheme-less addresses for the backend's connection fallback.
-    while (url.endsWith('/')) url = url.slice(0, -1);
-    url = url.replace(/\/api\/v2$/, '');
-  }
-
-  if (!name || !url || (!draft.useApiKey && !username)) return null;
+  const url = draft.url.trim();
+  if (!name || validateUrl(url) || (!draft.useApiKey && !username)) return null;
 
   const profile = { name, url, username, allowInvalidCerts: draft.allowInvalidCerts };
   if (draft.useApiKey) {

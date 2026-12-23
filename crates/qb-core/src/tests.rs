@@ -309,6 +309,14 @@ fn normalize_server_url_preserves_existing_protocol() {
         normalize_server_url("https://qb.example.com", "https://"),
         "https://qb.example.com"
     );
+    assert_eq!(
+        normalize_server_url(" HTTP://host/// ", "https://"),
+        "HTTP://host"
+    );
+    assert_eq!(
+        normalize_server_url("custom://host", "https://"),
+        "custom://host"
+    );
 }
 
 #[test]
@@ -474,8 +482,12 @@ fn normalize_server_url_strips_api_v2_suffix() {
         "http://localhost:8080"
     );
     assert_eq!(
-        normalize_server_url("https://qb.example.com/api/v2", "https://"),
-        "https://qb.example.com"
+        normalize_server_url("https://qb.example.com/proxy///api/v2///", "https://"),
+        "https://qb.example.com/proxy"
+    );
+    assert_eq!(
+        normalize_server_url("host/api/v2/api/v2/", ""),
+        "host/api/v2"
     );
 }
 
@@ -486,6 +498,10 @@ fn normalize_server_url_strips_api_v2_from_unschemed_url() {
         normalize_server_url("localhost:8080/api/v2", "https://"),
         "https://localhost:8080"
     );
+    assert_eq!(
+        normalize_server_url(" localhost:8080///api/v2/// ", ""),
+        "localhost:8080"
+    );
 }
 
 #[test]
@@ -493,7 +509,7 @@ fn normalize_server_url_does_not_strip_partial_api_v2() {
     use crate::client::normalize_server_url;
     // Only exact /api/v2 suffix should be stripped, not partial matches
     assert_eq!(
-        normalize_server_url("http://localhost:8080/api/v2/sync", "https://"),
+        normalize_server_url("http://localhost:8080/api/v2/sync///", "https://"),
         "http://localhost:8080/api/v2/sync"
     );
 }
