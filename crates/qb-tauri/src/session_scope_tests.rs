@@ -12,7 +12,9 @@ use tauri::{Listener, Manager};
 
 use crate::client::{capture_request_context, qb_sync_maindata_with_request};
 use crate::commands::servers::get_active_server;
-use crate::commands::torrents::{delete_torrents, set_sequential_download, set_share_limits};
+use crate::commands::torrents::{
+    add_torrent_options, delete_torrents, set_sequential_download, set_share_limits,
+};
 use crate::server_repo::{self, ServerRepoStateHandle};
 use crate::session::{
     create_session_state, get_session_snapshot, session_connect_by_id, session_disconnect,
@@ -602,6 +604,83 @@ async fn clone_rss_rule_checks_the_wire_result_on_the_captured_session() {
         } else {
             assert!(result.unwrap_err().contains(error));
             assert!(s.events.lock().unwrap().is_empty());
+        }
+    }
+}
+
+#[tokio::test]
+async fn empty_add_skips_the_request_and_refresh() {
+    let s = sessions(200, "Ok.");
+    let options = serde_json::from_value(serde_json::json!({
+        "urls": " \n\t\r\n", "torrent_files": []
+    }))
+    .unwrap();
+    assert!(
+        add_torrent_options(s.app.state(), s.app.handle().clone(), options)
+            .await
+            .is_err()
+    );
+    assert!(s.a.lock().unwrap().is_empty());
+    assert!(s.events.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn failed_add_refreshes_the_captured_session() {
+    for (status, body) in [(200, r#"{"success_count":1,"failure_count":0}"#), (415, "")] {
+        let s = sessions(status, body);
+        let options = serde_json::from_value(serde_json::json!({
+            "urls": "magnet:?xt=a\nmagnet:?xt=b"
+        }))
+        .unwrap();
+        assert!(
+            add_torrent_options(s.app.state(), s.app.handle().clone(), options)
+                .await
+                .is_err()
+        );
+        assert_eq!(*s.a.lock().unwrap(), ["POST /api/v2/torrents/add HTTP/1.1"]);
+        assert_eq!(
+            *s.events.lock().unwrap(),
+            [r#"{"session_generation":1,"server_id":"a","resource":"torrents"}"#]
+        );
+    }
+}
+
+#[tokio::test]
+async fn add_deletes_source_files_only_when_every_file_is_confirmed() {
+    // (status, body, files, command succeeds, files deleted)
+    for (status, body, count, ok, deleted) in [
+        (200, "Ok.", 1, true, true),
+        (200, "Ok.", 2, true, false),
+        (200, "Fails.", 1, false, false),
+        (
+            200,
+            r#"{"success_count":1,"failure_count":1}"#,
+            2,
+            false,
+            false,
+        ),
+        (415, "", 2, false, false),
+    ] {
+        let s = sessions(status, body);
+        let files: Vec<_> = (0..count)
+            .map(|_| {
+                std::env::temp_dir().join(format!("taurent-add-{}.torrent", uuid::Uuid::new_v4()))
+            })
+            .collect();
+        for file in &files {
+            std::fs::write(file, b"torrent").unwrap();
+        }
+        let options = serde_json::from_value(serde_json::json!({
+            "torrent_files": files, "delete_source_files_after_add": true
+        }))
+        .unwrap();
+
+        let result = add_torrent_options(s.app.state(), s.app.handle().clone(), options).await;
+
+        assert_eq!(result.is_ok(), ok, "{status} {body}");
+        for file in &files {
+            assert_eq!(!file.exists(), deleted, "{status} {body}");
+            let _ = std::fs::remove_file(file);
         }
     }
 }

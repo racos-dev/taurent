@@ -108,27 +108,31 @@ pub struct AddTorrentOptions {
     pub add_to_top: Option<bool>,
 }
 
-fn add_response_allows_source_deletion(
+/// Returns whether every entry was confirmed, so source files can be removed.
+fn validate_add_response(
     response: &serde_json::Value,
-    expected_file_count: usize,
-) -> bool {
-    let Some(result) = response.as_object() else {
-        // Older qBittorrent versions return an empty body or "Ok." on success.
-        return true;
+    total_entries: usize,
+) -> Result<bool, String> {
+    if torrent_action_succeeded(response) {
+        // Legacy success only guarantees that at least one entry was added.
+        return Ok(total_entries == 1);
+    }
+
+    const UNCONFIRMED: &str =
+        "Could not confirm the add result. Check the torrent list before retrying.";
+    let success = response["success_count"].as_u64().ok_or(UNCONFIRMED)?;
+    let failure = response["failure_count"].as_u64().ok_or(UNCONFIRMED)?;
+    let pending = match response.get("pending_count") {
+        Some(value) => value.as_u64().ok_or(UNCONFIRMED)?,
+        None => 0,
     };
 
-    let failure_count = result
-        .get("failure_count")
-        .and_then(serde_json::Value::as_u64);
-    let success_count = result
-        .get("success_count")
-        .and_then(serde_json::Value::as_u64);
-
-    match (success_count, failure_count) {
-        (Some(success), Some(0)) => success >= expected_file_count as u64,
-        (Some(_), Some(_)) => false,
-        _ => true,
+    if failure > 0 || success.saturating_add(pending) < total_entries as u64 {
+        return Err(
+            "Failed to add some or all torrents. Check the torrent list before retrying.".into(),
+        );
     }
+    Ok(pending == 0)
 }
 
 fn delete_uploaded_torrent_sources(file_paths: &[String]) {
@@ -284,134 +288,83 @@ pub async fn get_torrent_files(
 
 /// Add torrent using options struct.
 #[tauri::command]
-pub async fn add_torrent_options(
+pub async fn add_torrent_options<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     options: AddTorrentOptions,
 ) -> Result<OperationResponse, String> {
+    let file_paths = options.torrent_files.as_deref().unwrap_or_default();
+    let urls_list = split_tags(options.urls.as_deref().unwrap_or_default());
+    // qBittorrent treats every non-blank line of the `urls` field as one entry.
+    let url_entries = urls_list
+        .iter()
+        .flat_map(|urls| urls.lines())
+        .filter(|url| !url.trim().is_empty())
+        .count();
+    let total_entries = file_paths.len() + url_entries;
+    if total_entries == 0 {
+        return Err("Please provide a torrent file or URL.".into());
+    }
+
     let request = capture_request_context(&state)?;
     let gen = request.session_generation;
     let server_id = request.server_id.clone();
+    let tags_list = split_tags(options.tags.as_deref().unwrap_or_default());
+    let fields = build_add_torrent_options(
+        &urls_list,
+        options.savepath.as_deref(),
+        None,
+        options.category.as_deref(),
+        Some(&tags_list),
+        options.skip_checking,
+        options.paused,
+        options.root_folder,
+        options.rename.as_deref(),
+        options.up_limit,
+        options.dl_limit,
+        options.ratio_limit,
+        options.seeding_time_limit,
+        options.auto_tmm,
+        options.first_last_piece_prio,
+        options.sequential_download,
+        options.content_layout.as_deref(),
+        options.stop_condition.as_deref(),
+        options.add_to_top,
+    );
 
-    if let Some(file_paths) = &options.torrent_files {
-        if !file_paths.is_empty() {
-            let path = "/api/v2/torrents/add";
-
-            // Parse urls from comma-separated string
-            let urls_str = options.urls.as_deref().unwrap_or_default();
-            let urls_list = split_tags(urls_str);
-
-            // Parse tags from comma-separated string
-            let tags_str = options.tags.as_deref().unwrap_or_default();
-            let tags_list = split_tags(tags_str);
-
-            let fields = build_add_torrent_options(
-                &urls_list,
-                options.savepath.as_deref(),
-                None,
-                options.category.as_deref(),
-                if tags_list.is_empty() {
-                    None
-                } else {
-                    Some(&tags_list)
-                },
-                options.skip_checking,
-                options.paused,
-                options.root_folder,
-                options.rename.as_deref(),
-                options.up_limit,
-                options.dl_limit,
-                options.ratio_limit,
-                options.seeding_time_limit,
-                options.auto_tmm,
-                options.first_last_piece_prio,
-                options.sequential_download,
-                options.content_layout.as_deref(),
-                options.stop_condition.as_deref(),
-                options.add_to_top,
-            );
-
-            let mut form = reqwest::multipart::Form::new();
-            for (key, value) in fields {
-                form = form.text(key, value);
-            }
-
-            for file_path in file_paths {
-                let file_bytes = std::fs::read(file_path)
-                    .map_err(|e| format!("Failed to read torrent file: {}", e.kind()))?;
-                let file_name = std::path::Path::new(file_path)
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("torrent.torrent")
-                    .to_string();
-                let part = reqwest::multipart::Part::bytes(file_bytes).file_name(file_name);
-                form = form.part("torrents", part);
-            }
-
-            let response = crate::client::qb_post_multipart(&request, path, form).await?;
-
-            if options.delete_source_files_after_add.unwrap_or(false)
-                && add_response_allows_source_deletion(&response, file_paths.len())
-            {
-                delete_uploaded_torrent_sources(file_paths);
-            }
-
-            emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
-
-            return Ok(OperationResponse {
-                session_generation: gen,
-                server_id,
-                success: true,
-            });
+    let path = "/api/v2/torrents/add";
+    let response = if file_paths.is_empty() {
+        let params: Vec<_> = fields
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        qb_post(&request, path, &params).await
+    } else {
+        let mut form = reqwest::multipart::Form::new();
+        for (key, value) in fields {
+            form = form.text(key, value);
         }
-    }
 
-    if let Some(urls) = &options.urls {
-        if !urls.is_empty() {
-            let path = "/api/v2/torrents/add";
-
-            // Parse urls from comma-separated string
-            let urls_list = split_tags(urls);
-
-            // Parse tags from comma-separated string
-            let tags_str = options.tags.as_deref().unwrap_or_default();
-            let tags_list = split_tags(tags_str);
-
-            let fields = build_add_torrent_options(
-                &urls_list,
-                options.savepath.as_deref(),
-                None,
-                options.category.as_deref(),
-                if tags_list.is_empty() {
-                    None
-                } else {
-                    Some(&tags_list)
-                },
-                options.skip_checking,
-                options.paused,
-                options.root_folder,
-                options.rename.as_deref(),
-                options.up_limit,
-                options.dl_limit,
-                options.ratio_limit,
-                options.seeding_time_limit,
-                options.auto_tmm,
-                options.first_last_piece_prio,
-                options.sequential_download,
-                options.content_layout.as_deref(),
-                options.stop_condition.as_deref(),
-                options.add_to_top,
-            );
-
-            let params: Vec<(&str, &str)> = fields
-                .iter()
-                .map(|(k, v)| (k.as_str(), v.as_str()))
-                .collect();
-
-            let _ = qb_post(&request, path, &params).await?;
-
-            emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
+        for file_path in file_paths {
+            let file_bytes = std::fs::read(file_path)
+                .map_err(|e| format!("Failed to read torrent file: {}", e.kind()))?;
+            let file_name = std::path::Path::new(file_path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("torrent.torrent")
+                .to_string();
+            let part = reqwest::multipart::Part::bytes(file_bytes).file_name(file_name);
+            form = form.part("torrents", part);
         }
+
+        crate::client::qb_post_multipart(&request, path, form).await
+    };
+
+    // A later entry can fail after earlier torrents were added, even on HTTP errors.
+    emit_resource_invalidated(&app, gen, server_id.clone(), "torrents".to_string());
+    let confirmed = validate_add_response(&response?, total_entries)?;
+    if confirmed && options.delete_source_files_after_add.unwrap_or(false) {
+        delete_uploaded_torrent_sources(file_paths);
     }
 
     Ok(OperationResponse {
@@ -1885,29 +1838,60 @@ pub async fn export_torrent(
 
 #[cfg(test)]
 mod tests {
-    use super::{add_response_allows_source_deletion, delete_uploaded_torrent_sources};
+    use super::{delete_uploaded_torrent_sources, validate_add_response};
     use serde_json::json;
 
     #[test]
-    fn source_deletion_accepts_legacy_success_responses() {
-        assert!(add_response_allows_source_deletion(&json!(null), 1));
-        assert!(add_response_allows_source_deletion(&json!("Ok."), 1));
+    fn legacy_add_success_only_confirms_a_single_entry() {
+        for response in [json!(null), json!(""), json!("Ok.")] {
+            assert_eq!(validate_add_response(&response, 1), Ok(true));
+            assert_eq!(validate_add_response(&response, 2), Ok(false));
+        }
     }
 
     #[test]
-    fn source_deletion_requires_all_structured_adds_to_succeed() {
-        assert!(add_response_allows_source_deletion(
-            &json!({"success_count": 2, "failure_count": 0}),
-            2,
-        ));
-        assert!(!add_response_allows_source_deletion(
-            &json!({"success_count": 1, "failure_count": 1}),
-            2,
-        ));
-        assert!(!add_response_allows_source_deletion(
-            &json!({"success_count": 1, "failure_count": 0}),
-            2,
-        ));
+    fn add_rejects_failures_and_unknown_responses() {
+        for response in [
+            json!("Fails."),
+            json!("unexpected"),
+            json!(true),
+            json!(1),
+            json!([]),
+        ] {
+            assert!(validate_add_response(&response, 1).is_err(), "{response}");
+        }
+    }
+
+    #[test]
+    fn add_rejects_missing_or_malformed_counters() {
+        for response in [
+            json!({"failure_count": 0}),
+            json!({"success_count": 1}),
+            json!({"success_count": "1", "failure_count": 0}),
+            json!({"success_count": 1, "failure_count": -1}),
+            json!({"success_count": 1, "failure_count": 0, "pending_count": null}),
+        ] {
+            assert!(validate_add_response(&response, 1).is_err(), "{response}");
+        }
+    }
+
+    #[test]
+    fn add_requires_every_entry_to_succeed_or_be_pending() {
+        let complete = json!({"success_count": 2, "failure_count": 0});
+        assert_eq!(validate_add_response(&complete, 2), Ok(true));
+        assert!(validate_add_response(&complete, 3).is_err());
+
+        let partial = json!({"success_count": 1, "failure_count": 1});
+        assert!(validate_add_response(&partial, 1).is_err());
+        assert!(validate_add_response(&partial, 2).is_err());
+        let empty = json!({"success_count": 0, "failure_count": 0});
+        assert!(validate_add_response(&empty, 1).is_err());
+
+        let pending = json!({"success_count": 1, "failure_count": 0, "pending_count": 1});
+        assert_eq!(validate_add_response(&pending, 2), Ok(false));
+        assert!(validate_add_response(&pending, 3).is_err());
+        let large = json!({"success_count": u64::MAX, "failure_count": 0, "pending_count": 1});
+        assert_eq!(validate_add_response(&large, 1), Ok(false));
     }
 
     #[test]
