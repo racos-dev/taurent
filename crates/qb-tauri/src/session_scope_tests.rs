@@ -633,27 +633,43 @@ async fn empty_add_skips_the_request_and_refresh() {
 
 #[tokio::test]
 async fn add_sends_renderer_options_in_url_and_multipart_bodies() {
-    // The bridge contract test asserts both adapters send exactly this payload.
-    const PAYLOAD: &str =
+    // The bridge contract tests assert the adapters and mapper produce these payloads.
+    const PAYLOADS: &str =
         include_str!("../../../packages/bridge/src/testing/fixtures/add-torrent-options.json");
-    const EXPECTED: [(&str, &str); 10] = [
-        ("upLimit", "0"),
-        ("dlLimit", "0"),
-        ("ratioLimit", "0"),
-        ("seedingTimeLimit", "0"),
-        ("autoTMM", "false"),
-        ("sequentialDownload", "false"),
-        ("firstLastPiecePrio", "false"),
-        ("contentLayout", "NoSubfolder"),
-        ("stopCondition", "FilesChecked"),
-        ("addToTopOfQueue", "false"),
+    const EXPECTED: [[(&str, &str); 10]; 2] = [
+        [
+            ("upLimit", "0"),
+            ("dlLimit", "0"),
+            ("ratioLimit", "0"),
+            ("seedingTimeLimit", "0"),
+            ("autoTMM", "false"),
+            ("sequentialDownload", "false"),
+            ("firstLastPiecePrio", "false"),
+            ("contentLayout", "NoSubfolder"),
+            ("stopCondition", "FilesChecked"),
+            ("addToTopOfQueue", "false"),
+        ],
+        [
+            ("upLimit", "10"),
+            ("dlLimit", "20"),
+            ("ratioLimit", "30"),
+            ("seedingTimeLimit", "40"),
+            ("autoTMM", "true"),
+            ("sequentialDownload", "false"),
+            ("firstLastPiecePrio", "true"),
+            ("contentLayout", "Subfolder"),
+            ("stopCondition", "MetadataReceived"),
+            ("addToTopOfQueue", "true"),
+        ],
     ];
     let file = std::env::temp_dir().join(format!("taurent-add-{}.torrent", uuid::Uuid::new_v4()));
     std::fs::write(&file, b"torrent").unwrap();
 
-    for multipart in [false, true] {
+    let payloads: [serde_json::Value; 2] = serde_json::from_str(PAYLOADS).unwrap();
+
+    for (case, multipart) in [(0, false), (0, true), (1, false), (1, true)] {
+        let (mut payload, expected) = (payloads[case].clone(), EXPECTED[case]);
         let s = sessions(200, "Ok.");
-        let mut payload: serde_json::Value = serde_json::from_str(PAYLOAD).unwrap();
         if multipart {
             payload["torrent_files"] = serde_json::json!([file]);
         } else {
@@ -666,7 +682,7 @@ async fn add_sends_renderer_options_in_url_and_multipart_bodies() {
             .unwrap();
 
         let request = s.a.lock().unwrap()[0].clone();
-        for (key, value) in EXPECTED {
+        for (key, value) in expected {
             let field = if multipart {
                 format!("name=\"{key}\"\r\n\r\n{value}\r\n")
             } else {

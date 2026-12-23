@@ -9,11 +9,13 @@ import { createDesktopBridge } from './adapters/desktop';
 import { createMobileTauriBridge } from './adapters/mobile-tauri';
 import { createSessionHelpers, toNativeAddTorrentOptions } from './sharedBridge';
 // Also deserialized by Rust in crates/qb-tauri/src/session_scope_tests.rs.
-import nativeAddOptions from './testing/fixtures/add-torrent-options.json';
+import nativeAddPayloads from './testing/fixtures/add-torrent-options.json';
 import type { Transport } from './transport/transport';
 import type { AddTorrentOptions } from './types';
 import type { NativeMenuState, NativeUiAction } from './contracts/interfaces';
 import type { Torrent, TorrentFile, TorrentProperties, Tracker } from '@taurent/shared/types/qbittorrent';
+
+const [nativeAddOptions, nativeDistinctAddOptions] = nativeAddPayloads;
 
 // False and zero values must survive the mapping.
 const addOptions: AddTorrentOptions = {
@@ -68,6 +70,23 @@ describe('bridge contract coverage', () => {
       ['get_session_status'],
       ['session_health_check'],
     ]);
+  });
+
+  it('maps each add option to its own field', () => {
+    expect(
+      toNativeAddTorrentOptions({
+        up_limit: 10,
+        dl_limit: 20,
+        ratio_limit: 30,
+        seeding_time_limit: 40,
+        auto_tmm: true,
+        sequential_download: false,
+        first_last_piece_prio: true,
+        content_layout: 'Subfolder',
+        stop_condition: 'metadata',
+        add_to_top: true,
+      }),
+    ).toEqual(nativeDistinctAddOptions);
   });
 
   it('sends stop conditions as the values qBittorrent parses', () => {

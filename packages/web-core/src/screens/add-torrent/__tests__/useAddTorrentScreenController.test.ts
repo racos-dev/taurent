@@ -295,7 +295,7 @@ describe('option preservation across submit', () => {
   });
 
   it('preserves autoTMM across submit', async () => {
-    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    const { result, addByUrl } = renderController({ mode: 'magnet', desktopUnifiedMode: true });
     act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
     act(() => result.current.setAutoTMM(true));
     await act(async () => { await result.current.handleSubmit(); });
@@ -303,7 +303,7 @@ describe('option preservation across submit', () => {
   });
 
   it('preserves firstLastPiecePrio across submit', async () => {
-    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    const { result, addByUrl } = renderController({ mode: 'magnet', desktopUnifiedMode: true });
     act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
     act(() => result.current.setFirstLastPiecePrio(true));
     await act(async () => { await result.current.handleSubmit(); });
@@ -311,7 +311,7 @@ describe('option preservation across submit', () => {
   });
 
   it('preserves contentLayout across submit', async () => {
-    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    const { result, addByUrl } = renderController({ mode: 'magnet', desktopUnifiedMode: true });
     act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
     act(() => result.current.setContentLayout('NoSubfolder'));
     await act(async () => { await result.current.handleSubmit(); });
@@ -319,7 +319,7 @@ describe('option preservation across submit', () => {
   });
 
   it('preserves stopCondition across submit', async () => {
-    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    const { result, addByUrl } = renderController({ mode: 'magnet', desktopUnifiedMode: true });
     act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
     act(() => result.current.setStopCondition('metadata'));
     await act(async () => { await result.current.handleSubmit(); });
@@ -327,11 +327,21 @@ describe('option preservation across submit', () => {
   });
 
   it('preserves addToTop across submit', async () => {
-    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    const { result, addByUrl } = renderController({ mode: 'magnet', desktopUnifiedMode: true });
     act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
     act(() => result.current.setAddToTop(true));
     await act(async () => { await result.current.handleSubmit(); });
     expect(addByUrl).toHaveBeenCalledWith('magnet:?xt=urn:btih:abc', expect.objectContaining({ add_to_top: true }));
+  });
+
+  it('omits options the mobile form does not show', async () => {
+    const { result, addByUrl } = renderController({ mode: 'magnet' });
+    act(() => result.current.setMagnetUri('magnet:?xt=urn:btih:abc'));
+    await act(async () => { await result.current.handleSubmit(); });
+    const sent = addByUrl.mock.calls[0][1];
+    for (const key of ['auto_tmm', 'first_last_piece_prio', 'content_layout', 'stop_condition', 'add_to_top']) {
+      expect(sent).not.toHaveProperty(key);
+    }
   });
 });
 

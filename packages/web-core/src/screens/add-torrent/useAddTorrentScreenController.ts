@@ -247,12 +247,15 @@ export function useAddTorrentScreenController({
     rename: rename || undefined,
     up_limit: upLimit ?? undefined,
     dl_limit: dlLimit ?? undefined,
-    auto_tmm: autoTMM,
-    first_last_piece_prio: firstLastPiecePrio,
-    content_layout: contentLayout,
-    stop_condition: stopCondition,
-    add_to_top: addToTop,
-  }), [savePath, category, selectedTags, sequentialDownload, skipChecking, paused, rootFolder, rename, upLimit, dlLimit, autoTMM, firstLastPiecePrio, contentLayout, stopCondition, addToTop]);
+    // Only the desktop form shows these; omitting them keeps the server defaults.
+    ...(desktopUnifiedMode && {
+      auto_tmm: autoTMM,
+      first_last_piece_prio: firstLastPiecePrio,
+      content_layout: contentLayout,
+      stop_condition: stopCondition,
+      add_to_top: addToTop,
+    }),
+  }), [desktopUnifiedMode, savePath, category, selectedTags, sequentialDownload, skipChecking, paused, rootFolder, rename, upLimit, dlLimit, autoTMM, firstLastPiecePrio, contentLayout, stopCondition, addToTop]);
 
   // ─── Validation ─────────────────────────────────────────────────────────
   /**
