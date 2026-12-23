@@ -7,7 +7,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 
 import { createDesktopBridge } from './adapters/desktop';
 import { createMobileTauriBridge } from './adapters/mobile-tauri';
-import { createSessionHelpers } from './sharedBridge';
+import { createSessionHelpers, toNativeAddTorrentOptions } from './sharedBridge';
 // Also deserialized by Rust in crates/qb-tauri/src/session_scope_tests.rs.
 import nativeAddOptions from './testing/fixtures/add-torrent-options.json';
 import type { Transport } from './transport/transport';
@@ -68,6 +68,17 @@ describe('bridge contract coverage', () => {
       ['get_session_status'],
       ['session_health_check'],
     ]);
+  });
+
+  it('sends stop conditions as the values qBittorrent parses', () => {
+    for (const [stop_condition, expected] of [
+      ['none', 'None'],
+      ['metadata', 'MetadataReceived'],
+      ['files', 'FilesChecked'],
+    ] as const) {
+      expect(toNativeAddTorrentOptions({ stop_condition }).stopCondition).toBe(expected);
+    }
+    expect(toNativeAddTorrentOptions({}).stopCondition).toBeUndefined();
   });
 
   it('passes the deletion target and opening session through both adapters', async () => {

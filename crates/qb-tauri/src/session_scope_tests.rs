@@ -645,8 +645,8 @@ async fn add_sends_renderer_options_in_url_and_multipart_bodies() {
         ("sequentialDownload", "false"),
         ("firstLastPiecePrio", "false"),
         ("contentLayout", "NoSubfolder"),
-        ("stopCondition", "files"),
-        ("addToTop", "false"),
+        ("stopCondition", "FilesChecked"),
+        ("addToTopOfQueue", "false"),
     ];
     let file = std::env::temp_dir().join(format!("taurent-add-{}.torrent", uuid::Uuid::new_v4()));
     std::fs::write(&file, b"torrent").unwrap();

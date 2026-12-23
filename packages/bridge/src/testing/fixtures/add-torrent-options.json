@@ -7,6 +7,6 @@
   "sequentialDownload": false,
   "firstLastPiecePrio": false,
   "contentLayout": "NoSubfolder",
-  "stopCondition": "files",
+  "stopCondition": "FilesChecked",
   "addToTop": false
 }
