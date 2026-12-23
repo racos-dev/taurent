@@ -8,16 +8,16 @@ use reqwest::{
 use crate::error::{BackendError, BackendResult};
 
 pub fn normalize_server_url(server_url: &str, default_scheme: &str) -> String {
-    let mut result = if server_url.starts_with("http://") || server_url.starts_with("https://") {
-        server_url.trim_end_matches('/').to_string()
+    let url = server_url.trim().trim_end_matches('/');
+    let url = url
+        .strip_suffix("/api/v2")
+        .unwrap_or(url)
+        .trim_end_matches('/');
+    if server_url.contains("://") {
+        url.to_owned()
     } else {
-        format!("{}{}", default_scheme, server_url.trim_end_matches('/'))
-    };
-    // Strip /api/v2 suffix (only trailing occurrence)
-    if result.ends_with("/api/v2") {
-        result.truncate(result.len() - 7);
+        format!("{default_scheme}{url}")
     }
-    result
 }
 
 /// Validate that a server URL has a proper http or https scheme.

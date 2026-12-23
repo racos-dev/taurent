@@ -54,7 +54,7 @@ describe('useAddServerScreenController', () => {
     const addServer = vi.fn().mockResolvedValue({ id: 'server-1' });
     const onSuccess = vi.fn().mockRejectedValue(new Error('auth error: invalid credentials'));
     const bridgeServers = {
-      normalizeServerUrl: vi.fn().mockResolvedValue({ normalized: 'http://localhost:8080' }),
+      normalizeServerUrl: vi.fn().mockResolvedValue({ normalized: 'localhost:8080/api/v2' }),
     };
     const removeServer = vi.fn().mockRejectedValue(new Error('cleanup failed'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -62,9 +62,10 @@ describe('useAddServerScreenController', () => {
       useAddServerScreenController({ addServer, removeServer, onSuccess, bridgeServers }),
     );
 
+    const url = 'localhost:8080/api/v2/api/v2/';
     act(() => {
       result.current.setName('Local qBittorrent');
-      result.current.setUrl('localhost:8080');
+      result.current.setUrl(` ${url} `);
       result.current.setUsername('admin');
       result.current.setPassword('adminadmin');
     });
@@ -73,11 +74,13 @@ describe('useAddServerScreenController', () => {
       await result.current.handleSubmit();
     });
 
+    expect(bridgeServers.normalizeServerUrl).toHaveBeenCalledWith({ url, defaultScheme: '' });
+    expect(addServer.mock.calls[0][1]).toBe(url);
     expect(removeServer).toHaveBeenCalledWith('server-1');
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
     expect(result.current.name).toBe('Local qBittorrent');
-    expect(result.current.url).toBe('http://localhost:8080');
+    expect(result.current.url).toBe('localhost:8080/api/v2');
     expect(result.current.username).toBe('admin');
     expect(result.current.password).toBe('adminadmin');
     expect(result.current.error).toBe('invalid credentials');

@@ -193,7 +193,7 @@ test.describe('mobile settings screen in shell', () => {
 
     await save.click();
     await expect(page.getByRole('button', { name: /Edited Server/ })).toBeVisible();
-    await expect(page.getByText('https://edited.example:9443')).toBeVisible();
+    await expect(page.getByText('https://edited.example:9443', { exact: true })).toBeVisible();
     await expect(page.getByText('edited-user')).toBeVisible();
 
     await expect
@@ -204,7 +204,7 @@ test.describe('mobile settings screen in shell', () => {
       .toEqual({
         id: 'mock-server-id',
         name: 'Edited Server',
-        url: 'https://edited.example:9443',
+        url: 'https://edited.example:9443/api/v2/',
         username: 'edited-user',
         password: 'edited-password',
         api_key: null,

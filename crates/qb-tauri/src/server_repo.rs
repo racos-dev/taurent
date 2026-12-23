@@ -321,17 +321,13 @@ fn delete_credentials<R: Runtime>(app: &AppHandle<R>, server_id: &str) -> Result
 
 // === Repository Operations ===
 
-fn normalize_stored_server_url(url: &str) -> String {
-    let trimmed = url.trim();
-    if trimmed.contains("://") {
-        normalize_server_url(trimmed, "https://")
-    } else {
-        let without_trailing_slash = trimmed.trim_end_matches('/');
-        without_trailing_slash
-            .strip_suffix("/api/v2")
-            .unwrap_or(without_trailing_slash)
-            .to_string()
+fn validated_server_url(url: &str) -> Result<String, String> {
+    // Leave the scheme unset when omitted so login can try HTTP after HTTPS.
+    let url = normalize_server_url(url, "");
+    if url.is_empty() {
+        return Err("Server URL is required".into());
     }
+    Ok(url)
 }
 
 /// Returns the credential status that can be determined without accessing
@@ -419,8 +415,7 @@ pub fn add_server<R: Runtime>(
         uuid::Uuid::new_v4().to_string().replace("-", "")
     );
 
-    // Normalize URL before storing to ensure consistent format
-    let normalized_url = normalize_stored_server_url(&input.url);
+    let normalized_url = validated_server_url(&input.url)?;
 
     let creds = AuthCredentials {
         api_key: input
@@ -477,11 +472,8 @@ pub fn update_server<R: Runtime>(
 ) -> Result<SavedServerSummary, String> {
     // Get server ID first (before any mutable borrow) so we can derive credential status.
     let server_id = input.id.clone();
-    let _meta = repo
-        .servers
-        .get(&server_id)
-        .ok_or("Server not found")?
-        .clone();
+    repo.servers.get(&server_id).ok_or("Server not found")?;
+    let normalized_url = input.url.as_deref().map(validated_server_url).transpose()?;
 
     // Compute credential status before any mutation (avoids borrow conflict)
     let (credential_status, credential_warning) =
@@ -504,8 +496,8 @@ pub fn update_server<R: Runtime>(
         if let Some(name) = input.name {
             meta_mut.name = name;
         }
-        if let Some(url) = input.url {
-            meta_mut.url = normalize_stored_server_url(&url);
+        if let Some(url) = normalized_url {
+            meta_mut.url = url;
         }
         if let Some(username) = input.username {
             meta_mut.username = username;
@@ -621,10 +613,7 @@ fn apply_authenticated_server_metadata(
     make_active: bool,
 ) -> Result<(String, Option<String>), String> {
     let meta = repo.servers.get_mut(server_id).ok_or("Server not found")?;
-    let original_url = std::mem::replace(
-        &mut meta.url,
-        normalize_stored_server_url(authenticated_url),
-    );
+    let original_url = std::mem::replace(&mut meta.url, validated_server_url(authenticated_url)?);
     let original_active = repo.active_server_id.clone();
     if make_active {
         repo.active_server_id = Some(server_id.to_string());
@@ -695,6 +684,43 @@ mod tests {
             ]),
             active_server_id: Some("current".to_string()),
             transient_credentials: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn saved_urls_preserve_scheme_choice_and_reject_empty_changes() {
+        let app = tauri::test::mock_app();
+        let mut repo = ServerRepositoryState::default();
+        let input = |url: &str| AddServerInput {
+            name: "Local".into(),
+            url: url.into(),
+            username: "admin".into(),
+            password: String::new(),
+            api_key: None,
+            remember_password: false,
+            allow_invalid_certs: false,
+        };
+        assert!(add_server(app.handle(), &mut repo, input(" /// ")).is_err());
+        assert!(repo.servers.is_empty());
+        assert!(repo.transient_credentials.is_empty());
+
+        for base in ["localhost:8080", "HTTP://localhost:8080"] {
+            let saved = add_server(
+                app.handle(),
+                &mut repo,
+                input(&format!(" {base}///api/v2/// ")),
+            )
+            .unwrap();
+            assert_eq!(saved.url, base);
+            let update = serde_json::from_value(serde_json::json!({
+                "id": saved.id, "name": "Changed", "url": "/api/v2/", "allow_invalid_certs": true
+            }))
+            .unwrap();
+            assert!(update_server(app.handle(), &mut repo, update).is_err());
+            let meta = &repo.servers[&saved.id];
+            assert_eq!(meta.url, base);
+            assert_eq!(meta.name, "Local");
+            assert!(!meta.allow_invalid_certs);
         }
     }
 

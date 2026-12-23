@@ -550,3 +550,15 @@ pub fn get_session_snapshot(state: State<'_, SessionStateHandle>) -> SessionSnap
     let session = state.lock().unwrap();
     SessionSnapshot::from(session.get_state())
 }
+
+#[test]
+fn only_scheme_less_login_urls_allow_http_fallback() {
+    let (url, fallback) = parse_login_url("localhost:8080///api/v2/").unwrap();
+    assert_eq!(url.as_str(), "https://localhost:8080/");
+    assert!(fallback);
+    for scheme in ["HTTP", "https"] {
+        let (url, fallback) = parse_login_url(&format!("{scheme}://localhost:8080")).unwrap();
+        assert_eq!(url.scheme(), scheme.to_ascii_lowercase());
+        assert!(!fallback);
+    }
+}
