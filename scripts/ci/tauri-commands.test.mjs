@@ -6,8 +6,7 @@ import test from 'node:test';
 // hand-maintained inventory. Shared command names are never listed here.
 const platformOnly = {
   desktop: [
-    'add_peers', 'add_torrent_options', 'add_torrent_tags', 'remove_torrent_tags',
-    'set_torrent_category', 'save_torrent_file', 'transfer_rss_rules',
+    'add_peers', 'save_torrent_file', 'transfer_rss_rules',
     'get_path_mappings', 'set_path_mappings', 'resolve_local_path', 'open_local_path',
     'reveal_local_item', 'sync_menu_state', 'sync_native_ui_labels',
     'exit_app', 'get_pending_torrent_files', 'get_pending_native_ui_actions',
@@ -17,9 +16,7 @@ const platformOnly = {
     // This gap was known as of #228. Whether it is intentional remains unconfirmed.
     'session_health_check', 'get_torrent_download_limit', 'get_torrent_upload_limit',
   ],
-  mobile: [
-    'add_torrent', 'set_category', 'add_tags', 'remove_tags',
-  ],
+  mobile: [],
 };
 
 const platforms = Object.keys(platformOnly);

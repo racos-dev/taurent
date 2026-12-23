@@ -1,5 +1,3 @@
-mod torrents;
-
 use qb_tauri::app_builder::{add_mobile_plugins, add_shared_plugins, MOBILE_SERVER_STORE_FILE};
 use qb_tauri::commands::app as qb_app;
 use qb_tauri::commands::categories;
@@ -13,8 +11,6 @@ use qb_tauri::session::create_session_state;
 use qb_tauri::sync::{create_sync_manager_registry, setup_sync_lifecycle};
 use tauri::{Emitter, Manager};
 use tauri_plugin_deep_link::DeepLinkExt;
-
-use torrents::{add_tags, add_torrent, remove_tags, set_category};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -102,6 +98,7 @@ pub fn run() {
             qb_torrents::recheck_torrents,
             qb_torrents::reannounce_torrents,
             qb_torrents::set_force_start,
+            qb_torrents::set_torrent_category,
             qb_torrents::set_torrent_download_limit,
             qb_torrents::set_torrent_upload_limit,
             qb_torrents::set_file_priority,
@@ -123,7 +120,7 @@ pub fn run() {
             qb_torrents::get_torrent_properties,
             qb_torrents::get_torrent_trackers,
             qb_torrents::get_torrent_files,
-            add_torrent,
+            qb_torrents::add_torrent_options,
             qb_tauri::magnet_links::get_pending_magnet_links,
             qb_tauri::commands::sync::get_maindata_snapshot,
             qb_tauri::commands::sync::get_maindata_sync_status,
@@ -139,6 +136,8 @@ pub fn run() {
             categories::remove_categories,
             tags::create_tags,
             tags::delete_tags,
+            tags::add_torrent_tags,
+            tags::remove_torrent_tags,
             preferences::set_preferences,
             qb_app::get_rss_items,
             qb_app::get_rss_rules,
@@ -184,10 +183,6 @@ pub fn run() {
             qb_torrents::update_search_plugins,
             qb_torrents::sync_torrent_peers,
             qb_torrents::get_torrent_webseeds,
-            // Mobile-specific commands (thin wrappers)
-            set_category,
-            add_tags,
-            remove_tags,
         ]);
 
     builder

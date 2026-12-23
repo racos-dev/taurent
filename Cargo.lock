@@ -4205,7 +4205,6 @@ name = "taurent-mobile"
 version = "1.0.0"
 dependencies = [
  "log",
- "qb-core",
  "qb-tauri",
  "serde",
  "serde_json",

@@ -11,14 +11,8 @@ import {
   createQbClientHelpers,
   createSyncHelpers,
   createWorkspaceViewHelpers,
-  toNativeAddTorrentOptions,
 } from '../sharedBridge';
-import type {
-  OperationResponse,
-  TorrentFilesResponse,
-  TorrentFilesEnvelope,
-  AddTorrentOptions,
-} from '../types';
+import type { TorrentFilesResponse, TorrentFilesEnvelope } from '../types';
 
 /**
  * Creates a mobile Tauri bridge adapter with an optional injected transport.
@@ -42,57 +36,17 @@ export function createMobileTauriBridge(transport?: Transport): MobileBridge {
     return response.files;
   }
 
-  async function addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_torrent', {
-      options: toNativeAddTorrentOptions(options),
-    });
-  }
-
-  async function createCategory(name: string, savePath?: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('create_category', { name, savePath: savePath ?? null });
-  }
-
-  async function setCategory(hashes: string[], category: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_category', { hashes, category });
-  }
-
-  async function addTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_tags', { hashes, tags: tags.join(',') });
-  }
-
-  async function removeTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_tags', { hashes, tags: tags.join(',') });
-  }
-
   // Return the adapter object
   return {
     capabilities: MOBILE_CAPABILITIES,
 
     ...session,
+    ...common,
 
     torrents: {
       ...common.torrents,
       getFiles: getTorrentFiles,
-      addTorrent,
-      setCategory,
-      addTags,
-      removeTags,
     },
-
-    transfer: common.transfer,
-
-    categories: {
-      ...common.categories,
-      createCategory,
-    },
-
-    tags: {
-      ...common.tags,
-      addTorrentTags: addTags,
-      removeTorrentTags: removeTags,
-    },
-
-    application: common.application,
 
     servers: {
       ...servers,
