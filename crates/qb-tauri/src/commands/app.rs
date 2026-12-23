@@ -1,13 +1,11 @@
 //! Shared RSS feed and rule commands.
 
+use super::OperationResponse;
 use crate::client::{qb_get_rss_items, qb_get_rss_rules};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
 use qb_core::{RssItemDto, RssRuleDto};
 use serde::{Deserialize, Serialize};
 use tauri::State;
-
-// Re-export OperationResponse from torrents for convenience
-pub use crate::commands::torrents::OperationResponse;
 
 // ============================================================================
 // RSS response envelopes (T142.2)

@@ -1,5 +1,6 @@
 //! Canonical shared transfer command group.
 
+use super::OperationResponse;
 use crate::client::{capture_request_context, qb_get, qb_post};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
 use qb_core::{parse_speed_limits, parse_transfer_info, SpeedLimitsDto, TransferInfoDto};
@@ -43,13 +44,6 @@ pub struct UploadLimitResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub limit: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OperationResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub success: bool,
 }
 
 // ============================================================================

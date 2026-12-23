@@ -4,6 +4,7 @@ use qb_core::dto::Categories;
 use qb_core::normalize::join_categories;
 use qb_core::parse_categories;
 
+use super::OperationResponse;
 use crate::client::{capture_request_context, qb_get, qb_post};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
 use serde::{Deserialize, Serialize};
@@ -18,13 +19,6 @@ pub struct CategoriesResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub categories: Categories,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OperationResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub success: bool,
 }
 
 // ============================================================================

@@ -3,6 +3,7 @@
 use qb_core::normalize::join_tags;
 use qb_core::parse_tags;
 
+use super::OperationResponse;
 use crate::client::{capture_request_context, qb_get, qb_post};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
 use serde::{Deserialize, Serialize};
@@ -17,13 +18,6 @@ pub struct TagsResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub tags: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OperationResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub success: bool,
 }
 
 // ============================================================================

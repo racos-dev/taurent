@@ -1,5 +1,6 @@
 //! Canonical shared torrents command group.
 
+use super::OperationResponse;
 use crate::client::{capture_request_context, qb_get, qb_post, SessionRequestContext};
 use crate::commands::transfer::{DownloadLimitResponse, UploadLimitResponse};
 use crate::session::{emit_resource_invalidated, SessionStateHandle};
@@ -62,13 +63,6 @@ pub struct TorrentFilesResponse {
     pub session_generation: u64,
     pub server_id: Option<String>,
     pub files: Vec<TorrentFileDto>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OperationResponse {
-    pub session_generation: u64,
-    pub server_id: Option<String>,
-    pub success: bool,
 }
 
 /// Options for adding a torrent (mobile flavor).
