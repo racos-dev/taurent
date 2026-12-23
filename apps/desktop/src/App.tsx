@@ -16,8 +16,6 @@ import { MainWindowLayout } from './windows/layout/MainWindowLayout';
 import { RootErrorBoundary } from './components/RootErrorBoundary';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { queryClient } from './queryClient';
-import { SearchFocusProvider } from './contexts/SearchFocusProvider';
-import { useFocusSearch } from './contexts/useSearchFocusHooks';
 import { mark } from '@taurent/shared/utils/perfAudit';
 import { Toaster } from '@taurent/web-ui/components/shared/Toast/Toaster';
 import { toast } from '@taurent/web-ui/components/shared/Toast/toast';
@@ -45,8 +43,7 @@ function LazyContent({ kind, children }: { kind: LazyContentKind; children: Reac
 }
 
 function ProtectedLayout() {
-  const focusSearch = useFocusSearch();
-  useKeyboardShortcuts({ onFocusSearch: focusSearch });
+  useKeyboardShortcuts();
   useTorrentFileOpen();
   useMagnetLinkOpen();
   return (
@@ -182,16 +179,14 @@ function AppContent() {
   return (
     <ExternalLinkProvider onNavigate={url => void openUrl(url)}>
       <LocalizationProvider>
-        <SearchFocusProvider>
-          <ThemeProvider defaultTheme="catppuccin">
-            <ServerManagerProvider>
-              <QBClientProvider>
-                <AppNotifications />
-                <RouterProvider router={router} />
-              </QBClientProvider>
-            </ServerManagerProvider>
-          </ThemeProvider>
-        </SearchFocusProvider>
+        <ThemeProvider defaultTheme="catppuccin">
+          <ServerManagerProvider>
+            <QBClientProvider>
+              <AppNotifications />
+              <RouterProvider router={router} />
+            </QBClientProvider>
+          </ServerManagerProvider>
+        </ThemeProvider>
       </LocalizationProvider>
     </ExternalLinkProvider>
   );
