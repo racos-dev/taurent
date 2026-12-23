@@ -23,8 +23,6 @@ import type {
   TorrentFilesResponse,
   TorrentFilesEnvelope,
   AddTorrentOptions,
-  DownloadLimitResponse,
-  UploadLimitResponse,
   PathMapping,
 } from '../types';
 import { DESKTOP_CAPABILITIES } from '../contracts/capabilities';
@@ -79,22 +77,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
 
   async function cmdAddPeers(hashes: string[], peers: string[]): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('add_peers', { hashes, peers });
-  }
-
-  async function cmdGetDownloadLimit(): Promise<DownloadLimitResponse> {
-    return t.invoke('get_download_limit');
-  }
-
-  async function cmdSetDownloadLimit(limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_download_limit', { limit });
-  }
-
-  async function cmdGetUploadLimit(): Promise<UploadLimitResponse> {
-    return t.invoke('get_upload_limit');
-  }
-
-  async function cmdSetUploadLimit(limit: number): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_upload_limit', { limit });
   }
 
   async function cmdCreateCategory(category: string, savePath: string): Promise<OperationResponse> {
@@ -162,13 +144,7 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
       addPeers: cmdAddPeers,
     },
 
-    transfer: {
-      ...common.transfer,
-      getDownloadLimit: cmdGetDownloadLimit,
-      setDownloadLimit: cmdSetDownloadLimit,
-      getUploadLimit: cmdGetUploadLimit,
-      setUploadLimit: cmdSetUploadLimit,
-    },
+    transfer: common.transfer,
 
     categories: {
       ...common.categories,

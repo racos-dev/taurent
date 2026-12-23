@@ -72,6 +72,8 @@ fn record_responses(
                 || entry.starts_with("POST /api/v2/rss/cloneRule ")
                 || entry.starts_with("POST /api/v2/rss/importRules ")
                 || entry.starts_with("POST /api/v2/transfer/setSpeedLimits ")
+                || entry.starts_with("POST /api/v2/transfer/setDownloadLimit ")
+                || entry.starts_with("POST /api/v2/transfer/setUploadLimit ")
             {
                 entry.push(' ');
                 entry.push_str(&String::from_utf8(form).unwrap());
@@ -1229,6 +1231,29 @@ async fn session_pause_posts_once_and_reports_failures() {
             assert!(s.b.lock().unwrap().is_empty());
         }
     }
+}
+
+#[tokio::test]
+async fn global_limits_post_only_the_requested_transfer_limit() {
+    let s = sessions(200, "");
+    crate::commands::transfer::set_download_limit(s.app.state(), s.app.handle().clone(), 1024)
+        .await
+        .unwrap();
+    assert_eq!(
+        *s.a.lock().unwrap(),
+        ["POST /api/v2/transfer/setDownloadLimit HTTP/1.1 limit=1024"]
+    );
+    assert!(s.b.lock().unwrap().is_empty());
+
+    let s = sessions(200, "");
+    crate::commands::transfer::set_upload_limit(s.app.state(), s.app.handle().clone(), 2048)
+        .await
+        .unwrap();
+    assert_eq!(
+        *s.a.lock().unwrap(),
+        ["POST /api/v2/transfer/setUploadLimit HTTP/1.1 limit=2048"]
+    );
+    assert!(s.b.lock().unwrap().is_empty());
 }
 
 const SPEED_LIMITS: qb_core::SpeedLimitsDto = qb_core::SpeedLimitsDto {

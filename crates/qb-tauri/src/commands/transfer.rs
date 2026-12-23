@@ -227,9 +227,9 @@ pub async fn get_download_limit(
 }
 
 #[tauri::command]
-pub async fn set_download_limit(
+pub async fn set_download_limit<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     limit: i64,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
@@ -270,48 +270,10 @@ pub async fn get_upload_limit(
     })
 }
 
-/// Get global download limit (mobile bridge compatibility — maps to /api/v2/transfer/downloadLimit).
 #[tauri::command]
-pub async fn get_global_download_limit(
+pub async fn set_upload_limit<R: tauri::Runtime>(
     state: State<'_, SessionStateHandle>,
-) -> Result<DownloadLimitResponse, String> {
-    let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
-
-    let response = qb_get(&request, "/api/v2/transfer/downloadLimit").await?;
-    let limit = response.as_i64().unwrap_or(0);
-
-    Ok(DownloadLimitResponse {
-        session_generation: gen,
-        server_id,
-        limit,
-    })
-}
-
-/// Get global upload limit (mobile bridge compatibility — maps to /api/v2/transfer/uploadLimit).
-#[tauri::command]
-pub async fn get_global_upload_limit(
-    state: State<'_, SessionStateHandle>,
-) -> Result<UploadLimitResponse, String> {
-    let request = capture_request_context(&state)?;
-    let gen = request.session_generation;
-    let server_id = request.server_id.clone();
-
-    let response = qb_get(&request, "/api/v2/transfer/uploadLimit").await?;
-    let limit = response.as_i64().unwrap_or(0);
-
-    Ok(UploadLimitResponse {
-        session_generation: gen,
-        server_id,
-        limit,
-    })
-}
-
-#[tauri::command]
-pub async fn set_upload_limit(
-    state: State<'_, SessionStateHandle>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<R>,
     limit: i64,
 ) -> Result<OperationResponse, String> {
     let request = capture_request_context(&state)?;
