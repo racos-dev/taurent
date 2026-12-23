@@ -305,6 +305,11 @@ export function useTorrentDetailController({
       .catch((error) => {
         console.error('Failed to add peers:', error);
       });
+        closeAddPeers();
+      })
+      .catch((error) => {
+        console.error('Failed to add peers:', error);
+      });
   }, [hash, newPeers, addPeersMutation, closeAddPeers]);
 
   // ─── Dialog helpers ───────────────────────────────────────────────────────
