@@ -163,7 +163,7 @@ export type {
   ProgressBarWebProps,
 } from './components/primitives/ProgressBar';
 export { ServerOverviewSettingsPanel } from './components/settings/ServerOverviewSettingsPanel';
-export type { ServerOverviewSettingsPanelProps } from './components/settings/ServerOverviewSettingsPanel';
+export type { ServerEditDraft, ServerOverviewSettingsPanelProps } from './components/settings/ServerOverviewSettingsPanel';
 export { AuthLoadingScreen } from './components/server-setup/AuthLoadingScreen';
 export type { AuthLoadingScreenProps } from './components/server-setup/AuthLoadingScreen';
 export { HomeScreenBody } from './screens/HomeScreen';
