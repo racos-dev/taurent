@@ -211,7 +211,7 @@ export { TabBar } from './components/primitives/TabBar';
 export type { TabBarProps, TabBarVariant, TabItem } from './components/primitives/TabBar';
 export { SearchBar } from './components/primitives/SearchBar';
 export type { SearchBarProps } from './components/primitives/SearchBar';
-export { Tooltip, useTooltip } from './components/Tooltip';
+export { Tooltip } from './components/Tooltip';
 export {
   ControlDensityProvider,
   useControlDensity,

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -31,6 +32,22 @@ export function MainToolbar() {
   const { commands } = useTransferCommandList();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
+  const tooltipProps = { activeTooltip, setActiveTooltip };
+
+  useEffect(() => {
+    const dismiss = () => setActiveTooltip(null);
+    const handleVisibilityChange = () => {
+      if (document.hidden) dismiss();
+    };
+    window.addEventListener('blur', dismiss);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', dismiss);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   const searchQuery = useTorrentStore((state) => state.filters.search);
   const setSearchFilter = useTorrentStore((state) => state.setSearchFilter);
@@ -74,6 +91,7 @@ export function MainToolbar() {
       {/* Left section - Torrent actions */}
       <div className="flex items-center">
         <ToolbarButton
+          {...tooltipProps}
           icon={Plus}
           tooltip={t('toolbar.addTorrent')}
           dataTestId="toolbar-add"
@@ -83,6 +101,7 @@ export function MainToolbar() {
         <div aria-hidden="true" className={separatorClassName} />
 
         <ToolbarButton
+          {...tooltipProps}
           icon={Trash2}
           tooltip={t('toolbar.removeSelected')}
           shortcut={deleteCmd?.shortcut}
@@ -91,6 +110,7 @@ export function MainToolbar() {
           onClick={deleteCmd?.onClick}
         />
         <ToolbarButton
+          {...tooltipProps}
           icon={Play}
           tooltip={t('toolbar.resumeSelected')}
           shortcut={resumeCmd?.shortcut}
@@ -99,6 +119,7 @@ export function MainToolbar() {
           onClick={resumeCmd?.onClick}
         />
         <ToolbarButton
+          {...tooltipProps}
           icon={Pause}
           tooltip={t('toolbar.pauseSelected')}
           shortcut={pauseCmd?.shortcut}
@@ -107,6 +128,7 @@ export function MainToolbar() {
           onClick={pauseCmd?.onClick}
         />
         <ToolbarButton
+          {...tooltipProps}
           icon={Rocket}
           tooltip={t('toolbar.forceStartSelected')}
           dataTestId="toolbar-force-start"
@@ -117,6 +139,7 @@ export function MainToolbar() {
         {queueingEnabled && (
           <>
             <ToolbarButton
+              {...tooltipProps}
               icon={ArrowUp}
               tooltip={t('toolbar.queueUp')}
               dataTestId="toolbar-queue-up"
@@ -124,6 +147,7 @@ export function MainToolbar() {
               onClick={queueUpCmd?.onClick}
             />
             <ToolbarButton
+              {...tooltipProps}
               icon={ArrowDown}
               tooltip={t('toolbar.queueDown')}
               dataTestId="toolbar-queue-down"
@@ -131,6 +155,7 @@ export function MainToolbar() {
               onClick={queueDownCmd?.onClick}
             />
             <ToolbarButton
+              {...tooltipProps}
               icon={ArrowUpToLine}
               tooltip={t('toolbar.moveTop')}
               shortcut={moveTopCmd?.shortcut}
@@ -139,6 +164,7 @@ export function MainToolbar() {
               onClick={moveTopCmd?.onClick}
             />
             <ToolbarButton
+              {...tooltipProps}
               icon={ArrowDownToLine}
               tooltip={t('toolbar.moveBottom')}
               shortcut={moveBottomCmd?.shortcut}
@@ -152,6 +178,7 @@ export function MainToolbar() {
         <div aria-hidden="true" className={separatorClassName} />
 
         <ToolbarButton
+          {...tooltipProps}
           icon={PanelLeft}
           tooltip={t(sidebarVisible ? 'toolbar.hideSidebar' : 'toolbar.showSidebar')}
           ariaLabel={t('toolbar.toggleSidebar')}
@@ -160,6 +187,7 @@ export function MainToolbar() {
         />
 
         <ToolbarButton
+          {...tooltipProps}
           icon={Settings}
           tooltip={t('toolbar.settings')}
           dataTestId="toolbar-settings"
@@ -168,6 +196,7 @@ export function MainToolbar() {
 
         {isMacPlatform && (
           <ToolbarButton
+            {...tooltipProps}
             icon={PanelTop}
             tooltip={t(inWindowMenuBarVisible ? 'toolbar.hideMenuBar' : 'toolbar.showMenuBar')}
             dataTestId="toolbar-toggle-menubar"
