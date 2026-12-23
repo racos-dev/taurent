@@ -71,8 +71,26 @@ export function createSessionHelpers(t: Transport): SessionHelpers {
 }
 
 export function createCommonCommandHelpers(t: Transport) {
+  function addTorrentTags(hashes: string[], tags: string[]) {
+    return t.invoke<OperationResponse>('add_torrent_tags', { hashes, tags });
+  }
+
+  function removeTorrentTags(hashes: string[], tags: string[]) {
+    return t.invoke<OperationResponse>('remove_torrent_tags', { hashes, tags });
+  }
+
   return {
     torrents: {
+      addTags: addTorrentTags,
+      removeTags: removeTorrentTags,
+      async addTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('add_torrent_options', {
+          options: toNativeAddTorrentOptions(options),
+        });
+      },
+      async setCategory(hashes: string[], category: string): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('set_torrent_category', { hashes, category });
+      },
       async getList(params?: TorrentListParams): Promise<TorrentListResponse> {
         return t.invoke<TorrentListResponse>('get_torrent_list', {
           query: {
@@ -235,6 +253,9 @@ export function createCommonCommandHelpers(t: Transport) {
       async getCategories(): Promise<CategoriesResponse> {
         return t.invoke('get_categories');
       },
+      async createCategory(category: string, savePath = ''): Promise<OperationResponse> {
+        return t.invoke<OperationResponse>('create_category', { category, savePath });
+      },
       async editCategory(category: string, savePath: string): Promise<OperationResponse> {
         return t.invoke<OperationResponse>('edit_category', { category, savePath });
       },
@@ -243,6 +264,8 @@ export function createCommonCommandHelpers(t: Transport) {
       },
     },
     tags: {
+      addTorrentTags,
+      removeTorrentTags,
       async getTags(): Promise<TagsResponse> {
         return t.invoke('get_tags');
       },

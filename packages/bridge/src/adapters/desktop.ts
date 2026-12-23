@@ -22,7 +22,6 @@ import type {
   OperationResponse,
   TorrentFilesResponse,
   TorrentFilesEnvelope,
-  AddTorrentOptions,
   PathMapping,
 } from '../types';
 import { DESKTOP_CAPABILITIES } from '../contracts/capabilities';
@@ -33,7 +32,6 @@ import {
   createQbClientHelpers,
   createSyncHelpers,
   createWorkspaceViewHelpers,
-  toNativeAddTorrentOptions,
 } from '../sharedBridge';
 
 /**
@@ -53,34 +51,12 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
   const sync = createSyncHelpers(t);
   const workspaceView = createWorkspaceViewHelpers(t);
 
-  async function cmdSetTorrentCategory(hashes: string[], category: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('set_torrent_category', { hashes, category });
-  }
-
-  async function cmdAddTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_torrent_tags', { hashes, tags });
-  }
-
-  async function cmdRemoveTorrentTags(hashes: string[], tags: string[]): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('remove_torrent_tags', { hashes, tags });
-  }
-
   async function cmdGetTorrentFiles(hash: string): Promise<TorrentFilesEnvelope> {
     return t.invoke<TorrentFilesEnvelope>('get_torrent_files', { hash });
   }
 
-  async function cmdAddTorrent(options: AddTorrentOptions): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('add_torrent_options', {
-      options: toNativeAddTorrentOptions(options),
-    });
-  }
-
   async function cmdAddPeers(hashes: string[], peers: string[]): Promise<OperationResponse> {
     return t.invoke<OperationResponse>('add_peers', { hashes, peers });
-  }
-
-  async function cmdCreateCategory(category: string, savePath: string): Promise<OperationResponse> {
-    return t.invoke<OperationResponse>('create_category', { category, savePath });
   }
 
   async function getPathMappings(serverId: string): Promise<PathMapping[]> {
@@ -96,6 +72,7 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     capabilities: DESKTOP_CAPABILITIES,
 
     ...session,
+    ...common,
 
     async checkForUpdate(): Promise<AppUpdateInfo | null> {
       const updater = await import('../desktop/updater');
@@ -115,9 +92,6 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
     torrents: {
       ...common.torrents,
       saveFile: (download) => t.invoke<boolean>('save_torrent_file', { download }),
-      setCategory: cmdSetTorrentCategory,
-      addTags: cmdAddTorrentTags,
-      removeTags: cmdRemoveTorrentTags,
       async getFiles(hash: string): Promise<TorrentFilesResponse> {
         try {
           const response = await cmdGetTorrentFiles(hash);
@@ -140,24 +114,8 @@ export function createDesktopBridge(transport?: Transport): DesktopBridge {
           throw err;
         }
       },
-      addTorrent: cmdAddTorrent,
       addPeers: cmdAddPeers,
     },
-
-    transfer: common.transfer,
-
-    categories: {
-      ...common.categories,
-      createCategory: cmdCreateCategory,
-    },
-
-    tags: {
-      ...common.tags,
-      addTorrentTags: cmdAddTorrentTags,
-      removeTorrentTags: cmdRemoveTorrentTags,
-    },
-
-    application: common.application,
 
     qBClient: {
       ...qb,

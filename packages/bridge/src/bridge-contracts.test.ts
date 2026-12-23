@@ -269,19 +269,14 @@ describe('bridge contract coverage', () => {
     expect(transport.invoke).toHaveBeenCalledWith('reveal_local_item', { path: '/some/path' });
   });
 
-  it('covers mobile bridge payload shapes and probe wiring', async () => {
-    const transport = createMockTransport((cmd, args) => {
-      switch (cmd) {
-        case 'add_torrent':
-          return { success: true };
-        case 'sync_torrent_peers':
-          // Rust owns the validation boundary; bridge returns parsed shape directly.
-          return { rid: 5, full_update: false, peers: {}, peers_removed: [] };
-        default:
-          return { ok: true, echoed: args };
-      }
-    });
-    const bridge = createMobileTauriBridge(transport.transport);
+  it.each([
+    ['desktop', createDesktopBridge],
+    ['mobile', createMobileTauriBridge],
+  ] as const)('%s sends canonical add, category and tag payloads', async (_name, create) => {
+    const { transport, invoke } = createMockTransport();
+    const bridge = create(transport);
+    const hashes = ['hash-1', 'hash-2'];
+    const tags = ['tag-a', 'tag-b'];
 
     await bridge.torrents.addTorrent({
       urls: 'magnet:?xt=urn:btih:abc',
@@ -290,8 +285,41 @@ describe('bridge contract coverage', () => {
       skip_checking: true,
       ...addOptions,
     });
-    await bridge.torrents.addTags(['hash-1'], ['tag-a', 'tag-b']);
-    await bridge.torrents.removeTags(['hash-1'], ['tag-a', 'tag-b']);
+    await bridge.categories.createCategory('movies', '/downloads/movies');
+    await bridge.categories.createCategory('music');
+    await bridge.torrents.setCategory(hashes, 'movies');
+    await bridge.torrents.addTags(hashes, tags);
+    await bridge.torrents.removeTags(hashes, tags);
+    await bridge.tags.addTorrentTags(hashes, tags);
+    await bridge.tags.removeTorrentTags(hashes, tags);
+
+    expect(invoke.mock.calls).toEqual([
+      ['add_torrent_options', {
+        options: {
+          urls: 'magnet:?xt=urn:btih:abc',
+          torrent_files: ['movie.torrent'],
+          savepath: '/downloads',
+          skip_checking: true,
+          ...nativeAddOptions,
+        },
+      }],
+      ['create_category', { category: 'movies', savePath: '/downloads/movies' }],
+      ['create_category', { category: 'music', savePath: '' }],
+      ['set_torrent_category', { hashes, category: 'movies' }],
+      ['add_torrent_tags', { hashes, tags }],
+      ['remove_torrent_tags', { hashes, tags }],
+      ['add_torrent_tags', { hashes, tags }],
+      ['remove_torrent_tags', { hashes, tags }],
+    ]);
+  });
+
+  it('covers mobile peer sync and probe wiring', async () => {
+    const { transport, invoke } = createMockTransport((cmd) => {
+      if (cmd === 'sync_torrent_peers') return { rid: 5, full_update: false, peers: {}, peers_removed: [] };
+      return true;
+    });
+    const bridge = createMobileTauriBridge(transport);
+
     // Rust validation is now the canonical boundary; bridge returns parsed shape directly.
     const peers = await bridge.torrents.syncTorrentPeers('hash-1');
     expect(peers).toMatchObject({ rid: 5, full_update: false });
@@ -300,24 +328,7 @@ describe('bridge contract coverage', () => {
     }
 
     await bridge.sessionHealthCheck();
-
-    expect(transport.invoke).toHaveBeenCalledWith('add_torrent', {
-      options: {
-        urls: 'magnet:?xt=urn:btih:abc',
-        torrent_files: ['movie.torrent'],
-        savepath: '/downloads',
-        skip_checking: true,
-        ...nativeAddOptions,
-      },
-    });
-    expect(transport.invoke).toHaveBeenCalledWith('add_tags', {
-      hashes: ['hash-1'],
-      tags: 'tag-a,tag-b',
-    });
-    expect(transport.invoke).toHaveBeenCalledWith('remove_tags', {
-      hashes: ['hash-1'],
-      tags: 'tag-a,tag-b',
-    });
+    expect(invoke).toHaveBeenCalledWith('session_health_check');
   });
 
   it('covers desktop bridge Rust-owned sync commands', async () => {

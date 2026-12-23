@@ -88,6 +88,9 @@ export interface TorrentBridgeBase {
   getProperties(hash: string): Promise<TorrentPropertiesResponse>;
   getTrackers(hash: string): Promise<TorrentTrackersResponse>;
   getFiles(hash: string): Promise<TorrentFilesResponse>;
+  setCategory(hashes: string[], category: string): Promise<OperationResponse>;
+  addTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
+  removeTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
   addTorrent(options: AddTorrentOptions): Promise<OperationResponse>;
   setShareLimits(input: SetShareLimitsInput): Promise<OperationResponse>;
   addTrackers(hash: string, urls: string): Promise<OperationResponse>;
@@ -111,15 +114,12 @@ export interface DesktopTorrentBridge extends TorrentBridgeBase {
     sessionGeneration: number;
     downloadId: string;
   }): Promise<boolean>;
-  setCategory(hashes: string[], category: string): Promise<OperationResponse>;
   setName(hash: string, name: string): Promise<OperationResponse>;
   setLocation(hashes: string[], location: string): Promise<OperationResponse>;
   increasePriority(hashes: string[]): Promise<OperationResponse>;
   decreasePriority(hashes: string[]): Promise<OperationResponse>;
   topPriority(hashes: string[]): Promise<OperationResponse>;
   bottomPriority(hashes: string[]): Promise<OperationResponse>;
-  addTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
-  removeTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
   setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse>;
   setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse>;
   setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse>;
@@ -157,7 +157,7 @@ export interface TransferBridge {
 // Categories bridge
 export interface CategoriesBridge {
   getCategories(): Promise<CategoriesResponse>;
-  createCategory(category: string, savePath: string): Promise<OperationResponse>;
+  createCategory(category: string, savePath?: string): Promise<OperationResponse>;
   editCategory(category: string, savePath: string): Promise<OperationResponse>;
   removeCategories(categories: string[]): Promise<OperationResponse>;
 }
@@ -467,9 +467,6 @@ export interface MobileTorrentBridge extends TorrentBridgeBase {
   setDownloadLimit(hashes: string[], limit: number): Promise<OperationResponse>;
   setUploadLimit(hashes: string[], limit: number): Promise<OperationResponse>;
   setFilePriority(hash: string, ids: number[], priority: number): Promise<OperationResponse>;
-  setCategory(hashes: string[], category: string): Promise<OperationResponse>;
-  addTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
-  removeTags(hashes: string[], tags: string[]): Promise<OperationResponse>;
   setName(hash: string, name: string): Promise<OperationResponse>;
   setLocation(hashes: string[], location: string): Promise<OperationResponse>;
   increasePriority(hashes: string[]): Promise<OperationResponse>;
