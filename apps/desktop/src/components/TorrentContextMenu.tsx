@@ -125,26 +125,16 @@ export function TorrentContextMenu({
         value: targetTorrent.save_path ?? '',
         hashes: selectionHashes,
       });
-    } else if (type === 'limitDownload') {
-      void BridgeAdapter.torrents.getDownloadLimit(selectionHashes).then((result) => {
-        const raw = (result as { limit?: number })?.limit;
-        const value = typeof raw === 'number' ? raw : 0;
-        void openTorrentNumericDialogWindow({
-          type: 'download',
-          value,
-          hashes: selectionHashes,
-        });
-      });
-    } else if (type === 'limitUpload') {
-      void BridgeAdapter.torrents.getUploadLimit(selectionHashes).then((result) => {
-        const raw = (result as { limit?: number })?.limit;
-        const value = typeof raw === 'number' ? raw : 0;
-        void openTorrentNumericDialogWindow({
-          type: 'upload',
-          value,
-          hashes: selectionHashes,
-        });
-      });
+    } else if (type === 'limitDownload' || type === 'limitUpload') {
+      const download = type === 'limitDownload';
+      const read = download
+        ? BridgeAdapter.torrents.getDownloadLimit(selectionHashes)
+        : BridgeAdapter.torrents.getUploadLimit(selectionHashes);
+      void read.then(({ limit }) => openTorrentNumericDialogWindow({
+        type: download ? 'download' : 'upload',
+        value: limit,
+        hashes: selectionHashes,
+      })).catch((err) => { toast.error(formatError(err, 'torrent-action')); });
     } else if (type === 'shareLimits') {
       void openTorrentShareLimitsDialogWindow({
         torrents: selectedTorrents,
@@ -159,7 +149,7 @@ export function TorrentContextMenu({
 
     // Close menu after opening window
     onClose();
-  }, [selectionHashes, selectedTorrents, sessionGeneration, targetTorrent, onClose]);
+  }, [selectionHashes, selectedTorrents, sessionGeneration, targetTorrent, onClose, formatError]);
 
   const handleAction = useCallback((action?: () => void) => {
     action?.();

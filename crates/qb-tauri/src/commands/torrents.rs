@@ -10,8 +10,9 @@ use qb_core::share_limits::{ShareLimitAction, ShareLimitsPatch};
 use qb_core::{
     parse_search_plugins, parse_search_results, parse_search_start_id, parse_search_statuses,
     parse_sync_torrent_peers, parse_torrent_files, parse_torrent_list, parse_torrent_properties,
-    parse_torrent_trackers, parse_webseeds, SearchPluginDto, SearchResultsDto, SearchStatusDto,
-    TorrentDto, TorrentFileDto, TorrentPropertiesDto, TrackerDto, WebSeedDto,
+    parse_torrent_speed_limit, parse_torrent_trackers, parse_webseeds, SearchPluginDto,
+    SearchResultsDto, SearchStatusDto, TorrentDto, TorrentFileDto, TorrentPropertiesDto,
+    TrackerDto, WebSeedDto,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -583,7 +584,7 @@ pub async fn get_torrent_download_limit(
         urlencoding::encode(&hashes_param)
     );
     let response = qb_get(&request, &path).await?;
-    let limit = response.as_i64().unwrap_or(0);
+    let limit = parse_torrent_speed_limit(&response, &hashes).map_err(|e| e.to_string())?;
 
     Ok(DownloadLimitResponse {
         session_generation: gen,
@@ -607,7 +608,7 @@ pub async fn get_torrent_upload_limit(
         urlencoding::encode(&hashes_param)
     );
     let response = qb_get(&request, &path).await?;
-    let limit = response.as_i64().unwrap_or(0);
+    let limit = parse_torrent_speed_limit(&response, &hashes).map_err(|e| e.to_string())?;
 
     Ok(UploadLimitResponse {
         session_generation: gen,

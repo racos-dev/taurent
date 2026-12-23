@@ -9,9 +9,6 @@ import { setSpeedLimitsViaTransfer, useSpeedLimits } from '@taurent/web-core/hoo
 import type { QueryScope } from '@taurent/web-core/query';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
-type TransferLimitDialogDirection = 'download' | 'upload';
-type TransferLimitDialogMode = 'single' | 'combined';
-
 export function TransferLimitDialogScreen() {
   const { t } = useTaurentTranslation('desktop');
   const { t: tDialogs } = useTaurentTranslation('dialogs');
@@ -20,84 +17,73 @@ export function TransferLimitDialogScreen() {
   const [searchParams] = useSearchParams();
   const { serverId, sessionGeneration, isConnected, capabilities } = useQBClient();
 
-  const mode = (searchParams.get('mode') ?? 'single') as TransferLimitDialogMode;
-  const direction = (searchParams.get('direction') ?? 'download') as TransferLimitDialogDirection;
+  const mode = searchParams.get('mode') === 'combined' ? 'combined' : 'single';
+  const direction = searchParams.get('direction') === 'upload' ? 'upload' : 'download';
   // Value comes in as bytes per second from the single-direction opener.
   const initialValue = Number(searchParams.get('value') ?? '0');
   const isAltSpeed = searchParams.get('isAltSpeed') === '1';
   const editsAllLimits = mode === 'combined' && capabilities.supportsSpeedLimitsApi;
 
-  const [dlValue, setDlValue] = useState(initialValue);
-  const [upValue, setUpValue] = useState(initialValue);
+  const [singleValue, setSingleValue] = useState(initialValue);
+  const [read, setRead] = useState<{
+    serverId: string | null;
+    sessionGeneration: number;
+    limits: { download: number; upload: number } | null;
+  }>();
+  const combinedLimits = isConnected && read?.serverId === serverId && read.sessionGeneration === sessionGeneration
+    ? read.limits : undefined;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<unknown | null>(null);
-  const dlInputRef = useRef<HTMLInputElement>(null);
-  const upInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch live global limits when opening in combined mode
   useEffect(() => {
-    if (mode !== 'combined' || editsAllLimits) return;
+    if (mode !== 'combined' || editsAllLimits || !isConnected) return;
     let cancelled = false;
     async function loadLimits() {
       try {
-        const [dlLimit, upLimit] = await Promise.all([
+        const [dl, up] = await Promise.all([
           BridgeAdapter.transfer.getDownloadLimit(),
           BridgeAdapter.transfer.getUploadLimit(),
         ]);
         if (cancelled) return;
-        setDlValue(dlLimit.limit);
-        setUpValue(upLimit.limit);
+        setRead({ serverId, sessionGeneration, limits: { download: dl.limit, upload: up.limit } });
       } catch {
-        // Keep defaults (0 = unlimited) on error
+        if (!cancelled) setRead({ serverId, sessionGeneration, limits: null });
       }
     }
     void loadLimits();
     return () => {
       cancelled = true;
     };
-  }, [mode, editsAllLimits]);
+  }, [mode, editsAllLimits, isConnected, serverId, sessionGeneration]);
+
+  const title = mode === 'combined'
+    ? t('windows.globalSpeedLimits')
+    : isAltSpeed
+      ? direction === 'download' ? t('windows.altDownloadLimit') : t('windows.altUploadLimit')
+      : direction === 'download' ? t('windows.downloadLimit') : t('windows.uploadLimit');
 
   useEffect(() => {
-    const title =
-      mode === 'combined'
-        ? t('windows.globalSpeedLimits')
-        : isAltSpeed
-          ? direction === 'download' ? t('windows.altDownloadLimit') : t('windows.altUploadLimit')
-          : direction === 'download' ? t('windows.downloadLimit') : t('windows.uploadLimit');
     void getCurrentWindow().setTitle(title);
-  }, [mode, direction, isAltSpeed, t]);
+  }, [title]);
 
-  // Focus and select in single-direction mode; focus download in combined mode
   useEffect(() => {
     if (mode === 'single') {
+      setSingleValue(initialValue);
+      setError(null);
       setTimeout(() => {
         inputRef.current?.focus();
         setTimeout(() => inputRef.current?.select(), 0);
       }, 0);
-    } else {
-      setTimeout(() => dlInputRef.current?.focus(), 0);
-    }
-  }, [mode, direction, isAltSpeed]);
-
-  // Redirect single-direction to existing ref pattern
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (mode === 'single') {
-      setDlValue(initialValue);
-      setError(null);
     }
   }, [initialValue, direction, isAltSpeed, mode]);
 
   async function handleSubmit() {
+    const limits = mode === 'combined' ? combinedLimits : { [direction]: singleValue };
+    if (!limits || isSubmitting) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      // Combined mode always edits the normal limits; single mode reuses dlValue for either direction.
-      const limits =
-        mode === 'combined'
-          ? { download: dlValue, upload: upValue }
-          : direction === 'download' ? { download: dlValue } : { upload: dlValue };
       await setSpeedLimitsViaTransfer(limits, mode !== 'combined' && isAltSpeed, {
         setDownloadLimit: (limit) => BridgeAdapter.transfer.setDownloadLimit(limit),
         setUploadLimit: (limit) => BridgeAdapter.transfer.setUploadLimit(limit),
@@ -114,11 +100,6 @@ export function TransferLimitDialogScreen() {
   function handleCancel() {
     void dismissDialogWindow();
   }
-
-  // Single-direction title (unchanged from before)
-  const title = isAltSpeed
-    ? direction === 'download' ? t('windows.altDownloadLimit') : t('windows.altUploadLimit')
-    : direction === 'download' ? t('windows.downloadLimit') : t('windows.uploadLimit');
 
   if (editsAllLimits) {
     return (
@@ -137,48 +118,32 @@ export function TransferLimitDialogScreen() {
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <p className="text-xs text-text-secondary">{tDialogs('desktop.zeroUnlimited')}</p>
 
-          {/* Download limit */}
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">{tDialogs('desktop.downloadLimit')}</label>
-            <NumberInput
-              ref={dlInputRef}
-              min={0}
-              value={dlValue}
-              unitMode="bytes-per-second"
-              unitDefault="kb"
-              onValueChange={(value) => {
-                setDlValue(value);
-                setError(null);
-              }}
-              className="w-full"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleSubmit();
-                if (e.key === 'Escape') handleCancel();
-              }}
-            />
-          </div>
-
-          {/* Upload limit */}
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">{tDialogs('desktop.uploadLimit')}</label>
-            <NumberInput
-              ref={upInputRef}
-              min={0}
-              value={upValue}
-              unitMode="bytes-per-second"
-              unitDefault="kb"
-              onValueChange={(value) => {
-                setUpValue(value);
-                setError(null);
-              }}
-              className="w-full"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleSubmit();
-                if (e.key === 'Escape') handleCancel();
-              }}
-            />
-          </div>
+          {combinedLimits === undefined && <p className="text-xs text-text-secondary">{tCommon('actions.working')}</p>}
+          {combinedLimits === null && <p className="text-xs text-error">{tDialogs('speedLimits.loadFailed')}</p>}
+          {combinedLimits && (['download', 'upload'] as const).map((key) => (
+            <div key={key} className="flex flex-col gap-1">
+              <label htmlFor={key} className="text-xs font-medium text-text-secondary">
+                {tDialogs(key === 'download' ? 'desktop.downloadLimit' : 'desktop.uploadLimit')}
+              </label>
+              <NumberInput
+                id={key}
+                min={0}
+                value={combinedLimits[key]}
+                unitMode="bytes-per-second"
+                unitDefault="kb"
+                onValueChange={(value) => {
+                  setRead({ serverId, sessionGeneration, limits: { ...combinedLimits, [key]: value } });
+                  setError(null);
+                }}
+                className="w-full"
+                autoFocus={key === 'download'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleSubmit();
+                  if (e.key === 'Escape') handleCancel();
+                }}
+              />
+            </div>
+          ))}
 
           {error !== null && (
             <p className="max-h-16 overflow-y-auto break-words whitespace-pre-wrap text-xs text-error">
@@ -194,7 +159,7 @@ export function TransferLimitDialogScreen() {
               label: isSubmitting ? tCommon('actions.saving') : tCommon('actions.set'),
               onClick: () => void handleSubmit(),
               variant: 'primary',
-              disabled: isSubmitting,
+              disabled: !combinedLimits || isSubmitting,
             },
           ]}
           stretch={false}
@@ -215,11 +180,11 @@ export function TransferLimitDialogScreen() {
         <NumberInput
           ref={inputRef}
           min={0}
-          value={dlValue}
+          value={singleValue}
           unitMode="bytes-per-second"
           unitDefault="kb"
           onValueChange={(value) => {
-            setDlValue(value);
+            setSingleValue(value);
             setError(null);
           }}
           className="w-full"
