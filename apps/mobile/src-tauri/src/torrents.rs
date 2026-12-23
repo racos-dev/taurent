@@ -7,10 +7,8 @@
 //! add_tags/remove_tags are thin wrappers over the canonical commands.
 
 use qb_core::normalize::split_tags;
-use qb_tauri::commands::tags::{self, OperationResponse as TagOperationResponse};
-use qb_tauri::commands::torrents::{
-    self, AddTorrentOptions, OperationResponse as TorrentOperationResponse,
-};
+use qb_tauri::commands::torrents::{self, AddTorrentOptions};
+use qb_tauri::commands::{tags, OperationResponse};
 use qb_tauri::session::SessionStateHandle;
 use tauri::{AppHandle, State};
 
@@ -21,7 +19,7 @@ pub async fn add_torrent(
     state: State<'_, SessionStateHandle>,
     app: AppHandle,
     options: AddTorrentOptions,
-) -> Result<TorrentOperationResponse, String> {
+) -> Result<OperationResponse, String> {
     torrents::add_torrent_options(state, app, options).await
 }
 
@@ -33,7 +31,7 @@ pub async fn set_category(
     app: AppHandle,
     hashes: Vec<String>,
     category: String,
-) -> Result<TorrentOperationResponse, String> {
+) -> Result<OperationResponse, String> {
     torrents::set_torrent_category(state, app, hashes, category).await
 }
 
@@ -46,7 +44,7 @@ pub async fn add_tags(
     app: AppHandle,
     hashes: Vec<String>,
     tags: String,
-) -> Result<TagOperationResponse, String> {
+) -> Result<OperationResponse, String> {
     let tag_vec = split_tags(&tags);
     tags::add_torrent_tags(state, app, hashes, tag_vec).await
 }
@@ -60,7 +58,7 @@ pub async fn remove_tags(
     app: AppHandle,
     hashes: Vec<String>,
     tags: String,
-) -> Result<TagOperationResponse, String> {
+) -> Result<OperationResponse, String> {
     let tag_vec = split_tags(&tags);
     tags::remove_torrent_tags(state, app, hashes, tag_vec).await
 }
