@@ -113,7 +113,7 @@ export function newMockServer(count: number, input: AddServerInput): SavedServer
   return {
     id: `mock-server-${count + 1}`,
     name: input.name,
-    url: input.url,
+    url: savedMockServerUrl(input.url),
     username: input.username,
     allow_invalid_certs: input.allow_invalid_certs ?? false,
     credential_status: input.remember_password === false ? 'session_only' : 'stored',
@@ -131,7 +131,7 @@ export function mergeMockServerUpdate(
     updated: {
       ...existing,
       name: input.name ?? existing.name,
-      url: input.url ?? existing.url,
+      url: input.url === undefined ? existing.url : savedMockServerUrl(input.url),
       username: input.username ?? existing.username,
       allow_invalid_certs: input.allow_invalid_certs ?? existing.allow_invalid_certs,
       ...(passwordProvided
@@ -144,12 +144,22 @@ export function mergeMockServerUpdate(
   };
 }
 
+function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 export function normalizeMockServerUrl(input: { url: string; defaultScheme?: string }): { normalized: string } {
-  const scheme = input.defaultScheme ?? 'http';
-  let end = input.url.length;
-  while (end > 0 && input.url[end - 1] === '/') end--;
-  const stripped = input.url.slice(0, end).replace(/\/api\/v2$/, '');
-  return { normalized: /^[a-z]+:\/\//.test(stripped) ? stripped : `${scheme}://${stripped}` };
+  const scheme = input.url.includes('://') ? '' : input.defaultScheme ?? 'https://';
+  const url = trimTrailingSlashes(input.url.trim()).replace(/\/api\/v2$/, '');
+  return { normalized: scheme + trimTrailingSlashes(url) };
+}
+
+function savedMockServerUrl(url: string): string {
+  const { normalized } = normalizeMockServerUrl({ url, defaultScheme: '' });
+  if (!normalized) throw new Error('Server URL is required');
+  return normalized;
 }
 
 export interface RecordedCall {
@@ -306,19 +316,19 @@ export function createMockSession() {
         const active = getActiveServer();
         return Promise.resolve(active ? cloneServer(active) : null);
       },
-      addServer(input: AddServerInput) {
+      async addServer(input: AddServerInput) {
         recordCall('servers.addServer', [input]);
         const server = newMockServer(state.servers.length, input);
         state.servers = [...state.servers, server];
         state.activeServerId ??= server.id;
-        return Promise.resolve(cloneServer(server));
+        return cloneServer(server);
       },
-      updateServer(input: UpdateServerInput) {
+      async updateServer(input: UpdateServerInput) {
         recordCall('servers.updateServer', [input]);
         const error = maybeFail('servers.updateServer');
-        if (error) return Promise.reject(error);
+        if (error) throw error;
         const existing = state.servers.find((server) => server.id === input.id);
-        if (!existing) return Promise.reject(new Error('Server not found'));
+        if (!existing) throw new Error('Server not found');
         const { updated, clearedCredentialError } = mergeMockServerUpdate(existing, input);
         state.servers = state.servers.map((server) => (server.id === input.id ? updated : server));
         if (clearedCredentialError) {
@@ -329,7 +339,7 @@ export function createMockSession() {
         if (state.snapshot.server_id === input.id && state.snapshot.status === 'connected') {
           updateSnapshot('connected', updated, null);
         }
-        return Promise.resolve(cloneServer(updated));
+        return cloneServer(updated);
       },
       removeServer(serverId: string) {
         recordCall('servers.removeServer', [serverId]);

@@ -50,7 +50,6 @@ export function MenuBar() {
   }, []);
   const addTorrentShortcut = isMacPlatform ? '⌘O' : 'Ctrl+O';
   const settingsShortcut = isMacPlatform ? '⌘,' : 'Ctrl+,';
-  const searchShortcut = isMacPlatform ? '⌘F' : 'Ctrl+F';
   const toggleSidebarShortcut = isMacPlatform ? '⌘B' : 'Ctrl+B';
   const toggleDetailsShortcut = isMacPlatform ? '⌘I' : 'Ctrl+I';
 
@@ -138,7 +137,7 @@ export function MenuBar() {
 
   // Tools menu: Search, RSS
   const toolsMenuItems: MenuItem[] = [
-    { label: t('menu.search'), shortcut: searchShortcut, onClick: openSearch },
+    { label: t('menu.search'), onClick: openSearch },
     { label: t('menu.rss'), onClick: openRSS },
     { separator: true },
     { label: t('menu.statistics'), onClick: openStatistics },

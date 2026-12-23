@@ -75,7 +75,17 @@ describe('shared mock session and server behavior', () => {
   it('builds deterministic snapshots and normalizes URLs', () => {
     expect(buildMockSnapshot('connected', DEFAULT_SERVER)).toEqual(buildMockSnapshot('connected', DEFAULT_SERVER));
     expect(buildMockSnapshot('disconnected', null).api_version).toBeNull();
-    expect(normalizeMockServerUrl({ url: 'host:8080/api/v2/' })).toEqual({ normalized: 'http://host:8080' });
+    expect(normalizeMockServerUrl({ url: 'host:8080/api/v2/' })).toEqual({ normalized: 'https://host:8080' });
+  });
+
+  it('normalizes saved URLs and rejects empty edits before changing the server', async () => {
+    const { servers } = createMockSession().api;
+    const saved = await servers.addServer({ name: 'Test', url: ' host:8080///api/v2/// ', username: 'admin', password: '' });
+    expect(saved.url).toBe('host:8080');
+    const updated = await servers.updateServer({ id: saved.id, url: 'HTTP://host/api/v2/sync///' });
+    expect(updated.url).toBe('HTTP://host/api/v2/sync');
+    await expect(servers.updateServer({ id: saved.id, url: '/api/v2/' })).rejects.toThrow('Server URL');
+    expect(await servers.listServers()).toEqual([updated]);
   });
 
   it('rejects updating a missing server and switches atomically', async () => {

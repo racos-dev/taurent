@@ -477,7 +477,7 @@ pub fn build_native_menu<R: tauri::Runtime>(
         .build()?;
 
     // --- Tools submenu ---
-    let tools_search = MenuItem::with_id(app, id::TOOLS_SEARCH, "Search…", true, Some("Cmd+F"))?;
+    let tools_search = MenuItem::with_id(app, id::TOOLS_SEARCH, "Search…", true, None::<&str>)?;
     let tools_rss = MenuItem::with_id(app, id::TOOLS_RSS, "RSS…", true, None::<&str>)?;
     let tools_statistics =
         MenuItem::with_id(app, id::TOOLS_STATISTICS, "Statistics…", true, None::<&str>)?;

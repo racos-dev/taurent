@@ -320,7 +320,7 @@ test.describe('desktop utility windows', () => {
     expect(call?.args[0]).toEqual({
       id: 'mock-server-id',
       name: 'Mock Server Updated',
-      url: 'http://updated.example:9090',
+      url: 'http://updated.example:9090/api/v2/',
       username: 'updated-user',
       allow_invalid_certs: false,
     });

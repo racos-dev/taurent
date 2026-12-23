@@ -5,20 +5,10 @@ import { useTransferCommandList } from '../torrents/useTransferCommandList';
 import { useTorrentSelectionStore } from '@/stores';
 import { openAddTorrentWindow } from '../../windows/dialogs/addTorrentWindow';
 
-interface KeyboardShortcutsOptions {
-  onFocusSearch?: () => void;
-}
-
-export function useKeyboardShortcuts(options: KeyboardShortcutsOptions = {}) {
+export function useKeyboardShortcuts() {
   const location = useLocation();
   const { commands } = useTransferCommandList();
-  const optionsRef = useRef(options);
   const locationRef = useRef(location.pathname);
-
-  // Keep optionsRef current without causing extra renders
-  useEffect(() => {
-    optionsRef.current = options;
-  }, [options]);
 
   useEffect(() => {
     locationRef.current = location.pathname;
@@ -35,7 +25,6 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions = {}) {
     }
 
     const modifierKey = e.ctrlKey || e.metaKey;
-    const { onFocusSearch } = optionsRef.current;
 
     const pauseCmd = commands.find((c) => c.id === 'pause');
     const resumeCmd = commands.find((c) => c.id === 'resume');
@@ -57,7 +46,7 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions = {}) {
           break;
         case 'f':
           e.preventDefault();
-          onFocusSearch?.();
+          document.getElementById('toolbar-search-input')?.focus();
           break;
         case 's':
           e.preventDefault();

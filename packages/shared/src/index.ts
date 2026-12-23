@@ -18,7 +18,6 @@ export * from './i18n';
 export * from './utils/sortTorrents';
 export * from './utils/maindata';
 export * from './utils/logger';
-export * from './utils/server-url';
 export * from './utils/torrentFilter';
 export * from './utils/deriveTrackerEntries';
 export * from './utils/formatters';

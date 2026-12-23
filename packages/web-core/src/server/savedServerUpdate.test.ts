@@ -28,18 +28,13 @@ describe('buildSavedServerUpdate', () => {
     })).toStrictEqual({ ...profile, username: '', apiKey: 'mock', rememberPassword: true });
   });
 
-  it.each([{ name: ' ' }, { username: ' ' }, { url: ' ' }, { url: '///' }, { url: '/api/v2/' }])(
-    'rejects missing required fields after normalization (%o)',
+  it.each([{ name: ' ' }, { username: ' ' }, { url: ' ' }, { url: 'https://' }, { url: 'file:///path' }])(
+    'rejects missing fields and invalid URLs (%o)',
     (fields) => expect(buildSavedServerUpdate({ ...draft, ...fields })).toBeNull(),
   );
 
-  it.each([
-    [' host:8080/// ', 'host:8080'],
-    ['host/proxy/api/v2///', 'host/proxy'],
-    ['host/api/v2/sync', 'host/api/v2/sync'],
-    [' https://host/proxy/api/v2/ ', 'https://host/proxy'],
-    ['http://host:8080/', 'http://host:8080'],
-  ])('normalizes %s without changing the scheme', (url, expected) => {
-    expect(buildSavedServerUpdate({ ...draft, url })?.url).toBe(expected);
-  });
+  it.each(['host:8080///', 'https://host/proxy/api/v2/'])(
+    'leaves normalization of %s to the repository',
+    (url) => expect(buildSavedServerUpdate({ ...draft, url: ` ${url} ` })?.url).toBe(url),
+  );
 });
