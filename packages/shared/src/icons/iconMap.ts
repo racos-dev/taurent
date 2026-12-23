@@ -163,11 +163,3 @@ export const iconMap: Record<AppIconName, LucideIcon | CustomIconKey> = {
   'x-circle': XCircle,
   'zap': Zap,
 };
-
-export function getIconComponent(name: AppIconName): LucideIcon {
-  const icon = iconMap[name];
-  if (isCustomIcon(icon)) {
-    return CUSTOM_ICONS[icon] as LucideIcon;
-  }
-  return icon;
-}

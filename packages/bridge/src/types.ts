@@ -654,11 +654,6 @@ export interface RSSRulesResponse {
   rules: RssRule[];
 }
 
-export interface SetCookiesInput {
-  url: string;
-  cookies: string;
-}
-
 /**
  * Write payload for creating or updating an RSS auto-download rule.
  * Server-owned/read-only fields (`lastMatch`, `previouslyMatchedEpisodes`) are excluded.

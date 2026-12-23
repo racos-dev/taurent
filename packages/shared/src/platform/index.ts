@@ -3,5 +3,3 @@ export interface PlatformStorage {
   setItem(key: string, value: string): Promise<void>;
   deleteItem(key: string): Promise<void>;
 }
-
-export type PlatformNotificationType = 'toast' | 'native';

@@ -39,10 +39,6 @@ const MOBILE_SAFE_AREA_BOTTOM_CLASSES: Record<MobileScreenBottomSpacing, string>
   fab: 'pb-[calc(5rem+var(--sab))]',
 };
 
-export function mobileScreenWidthClassName(width: MobileScreenWidth = 'compact') {
-  return MOBILE_SCREEN_WIDTH_CLASSES[width];
-}
-
 export function mobileScreenRootClassName({
   height = 'screen',
   bottomSpacing = 'none',

@@ -592,20 +592,3 @@ export const COLUMN_MAP: Record<string, ColumnDefinition> = COLUMN_REGISTRY.redu
   },
   {} as Record<string, ColumnDefinition>
 );
-
-
-// ============================================================================
-// Sortable Columns (subset of registry)
-// ============================================================================
-
-export const SORTABLE_COLUMNS = COLUMN_REGISTRY.filter((col) => col.sortable);
-
-export const SORTABLE_COLUMN_IDS: string[] = SORTABLE_COLUMNS.map((col) => col.id);
-
-// ============================================================================
-// Deferred Columns (columns with poor/unreliable data)
-// ============================================================================
-
-export const DEFERRED_COLUMNS = COLUMN_REGISTRY.filter((col) => col.deferred);
-
-export const DEFERRED_COLUMN_IDS: string[] = DEFERRED_COLUMNS.map((col) => col.id);
