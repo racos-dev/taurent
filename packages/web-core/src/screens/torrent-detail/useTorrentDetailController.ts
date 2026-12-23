@@ -474,7 +474,11 @@ export function useTorrentDetailController({
     } catch (err) {
       console.error('Decrease priority failed:', err);
     }
-  }, [hash, isActionPending, actions]);
+      try {
+        await banPeersMutation.mutateAsync([peerKey]);
+      } catch (err) {
+        console.error('Ban peer failed:', err);
+      }
 
   const handleBanPeer = useCallback(
     async (peerKey: string) => {
