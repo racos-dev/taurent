@@ -1,9 +1,6 @@
-import React, { useCallback, useState, type FormEvent } from 'react';
+import React, { useState, type FormEvent } from 'react';
 import { cn, Icon } from '@taurent/shared';
-import type { CredentialStatus, ServerManagerContextType } from '@taurent/shared/types/server';
-import { buildSavedServerUpdate } from '@taurent/web-core/server';
-import { useAddServerScreenController } from '@taurent/web-core/screens';
-import { AddServerForm } from '../../server-setup/AddServerForm';
+import type { CredentialStatus } from '@taurent/shared/types/server';
 import { AllowInvalidCertsToggle } from '../../server-setup/AllowInvalidCertsToggle';
 import { Button } from '../../primitives/Button';
 import { Input } from '../../primitives/Input';
@@ -12,7 +9,6 @@ import { CredentialHealthIndicator } from '../../CredentialHealthIndicator';
 import { SettingsCard } from '../SettingsCard';
 import { StatusPanel } from '../../shared/StatusPanel';
 import { useTaurentTranslation } from '@taurent/shared/i18n';
-import { useLocalizedErrorFormatter } from '@taurent/shared/i18n';
 
 // Subset of Server from @taurent/shared/types/server — omits isAuthenticated
 // so desktop's useServerManager result (which spreads anonymous server objects)
@@ -26,9 +22,16 @@ export interface ServerOverviewSettingsPanelServer {
   credentialStatus?: CredentialStatus;
 }
 
-type AddSavedServer = (
-  ...args: Parameters<ServerManagerContextType['addServer']>
-) => Promise<ServerOverviewSettingsPanelServer>;
+export interface ServerEditDraft {
+  id: string;
+  name: string;
+  url: string;
+  username: string;
+  password: string;
+  apiKey: string;
+  useApiKey: boolean;
+  allowInvalidCerts: boolean;
+}
 
 export interface ServerOverviewSettingsPanelProps {
   servers: ServerOverviewSettingsPanelServer[];
@@ -39,84 +42,21 @@ export interface ServerOverviewSettingsPanelProps {
   activeServerIdOverride?: string | null;
   isLoading: boolean;
   error: string | null;
-  onAddServer: AddSavedServer;
-  /** Atomic save: updates server profile and optionally the password/API key in one call.
-   *  Callers can reconnect the live session after this succeeds. */
-  onSaveServer: ServerManagerContextType['updateServer'];
-  onRemoveServer: (serverId: string) => Promise<void>;
-  onSwitchServer: (serverId: string) => Promise<void>;
-  /** Bridge servers interface for URL normalization (add-server flow). */
-  bridgeServers: {
-    normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }>;
-  };
-
-  // Edit-mode credential fields
-  editPassword: string;
-  editApiKey: string;
-  editUseApiKey: boolean;
-  onEditPasswordChange: (value: string) => void;
-  onEditApiKeyChange: (value: string) => void;
-  onEditUseApiKeyChange: (value: boolean) => void;
+  /** Renders the add-server form; it is unmounted when `onClose` is called. */
+  renderAddForm: (onClose: () => void) => React.ReactNode;
+  /** The saved server being edited, or null when no edit form is open. */
+  editDraft: ServerEditDraft | null;
+  editError: string | null;
+  isSaving: boolean;
+  onEditServer: (serverId: string) => void;
+  onEditChange: (patch: Partial<ServerEditDraft>) => void;
+  onEditCancel: () => void;
+  onEditSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onRemoveServer: (serverId: string) => void;
+  onSwitchServer: (serverId: string) => void;
+  switchError: string | null;
+  onDismissSwitchError: () => void;
 }
-
-interface InlineAddServerFormProps {
-  onAddServer: AddSavedServer;
-  onCancel: () => void;
-  bridgeServers: {
-    normalizeServerUrl(input: { url: string; defaultScheme?: string }): Promise<{ normalized: string }>;
-  };
-}
-
-const InlineAddServerForm = React.memo<InlineAddServerFormProps>(({
-  onAddServer,
-  onCancel,
-  bridgeServers,
-}) => {
-  const { t } = useTaurentTranslation('auth');
-  const formatError = useLocalizedErrorFormatter();
-  const addController = useAddServerScreenController({
-    addServer: async (...args) => {
-      const server = await onAddServer(...args);
-      return { id: server.id };
-    },
-    bridgeServers,
-    formatError: (error) => formatError(error, 'add-server'),
-    requiredFieldsMessage: t('form.requiredFields'),
-    onSuccess: async () => {
-      onCancel();
-    },
-  });
-
-  return (
-    <div className="space-y-4">
-      <AddServerForm
-        name={addController.name}
-        onNameChange={addController.setName}
-        url={addController.url}
-        onUrlChange={addController.setUrl}
-        username={addController.username}
-        onUsernameChange={addController.setUsername}
-        password={addController.password}
-        onPasswordChange={addController.setPassword}
-        apiKey=""
-        onApiKeyChange={() => {}}
-        rememberPassword={addController.rememberPassword}
-        onRememberPasswordChange={addController.setRememberPassword}
-        useApiKey={false}
-        onUseApiKeyChange={() => {}}
-        allowInvalidCerts={addController.allowInvalidCerts}
-        onAllowInvalidCertsChange={addController.setAllowInvalidCerts}
-        error={addController.error}
-        isSubmitting={addController.isSubmitting}
-        onSubmit={addController.handleSubmit}
-        onCancel={onCancel}
-        validationErrors={addController.validationErrors}
-      />
-    </div>
-  );
-});
-
-InlineAddServerForm.displayName = 'InlineAddServerForm';
 
 export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPanelProps>(({
   servers,
@@ -124,128 +64,22 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
   activeServerIdOverride,
   isLoading,
   error,
-  onAddServer,
-  onSaveServer,
+  renderAddForm,
+  editDraft,
+  editError,
+  isSaving,
+  onEditServer,
+  onEditChange,
+  onEditCancel,
+  onEditSubmit,
   onRemoveServer,
   onSwitchServer,
-  bridgeServers,
-  editPassword,
-  editApiKey,
-  editUseApiKey,
-  onEditPasswordChange,
-  onEditApiKeyChange,
-  onEditUseApiKeyChange,
+  switchError,
+  onDismissSwitchError,
 }) => {
   const { t } = useTaurentTranslation('auth');
   const { t: commonT } = useTaurentTranslation('common');
-  const formatPanelError = useLocalizedErrorFormatter();
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editingServerId, setEditingServerId] = useState<string | null>(null);
-  const [switchError, setSwitchError] = useState<string | null>(null);
-
-  const [editName, setEditName] = useState('');
-  const [editUrl, setEditUrl] = useState('');
-  const [editUsername, setEditUsername] = useState('');
-  const [editAllowInvalidCerts, setEditAllowInvalidCerts] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleEditServer = useCallback(
-    (serverId: string) => {
-      const server = servers.find((s) => s.id === serverId);
-      // A finishing save closes the form, so do not open another one under it.
-      if (server && !isSaving) {
-        setEditingServerId(serverId);
-        setEditName(server.name);
-        setEditUrl(server.url);
-        setEditUsername(server.username || '');
-        setEditAllowInvalidCerts(server.allowInvalidCerts ?? false);
-        onEditPasswordChange('');
-        onEditApiKeyChange('');
-        onEditUseApiKeyChange(false);
-        setEditError(null);
-      }
-    },
-    [servers, isSaving, onEditPasswordChange, onEditApiKeyChange, onEditUseApiKeyChange]
-  );
-
-  const handleSaveEdit = useCallback(
-    async (e: FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      setEditError(null);
-
-      if (!editingServerId) return;
-      const update = buildSavedServerUpdate({
-        name: editName,
-        url: editUrl,
-        username: editUsername,
-        password: editPassword,
-        apiKey: editApiKey,
-        useApiKey: editUseApiKey,
-        allowInvalidCerts: editAllowInvalidCerts,
-      });
-      if (!update) {
-        setEditError(t('form.requiredFields'));
-        return;
-      }
-
-      setIsSaving(true);
-      try {
-        await onSaveServer(editingServerId, update);
-
-        setEditingServerId(null);
-        setEditName('');
-        setEditUrl('');
-        setEditUsername('');
-        onEditPasswordChange('');
-        onEditApiKeyChange('');
-        onEditUseApiKeyChange(false);
-      } catch (err) {
-        setEditError(formatPanelError(err, 'settings-save'));
-      } finally {
-        setIsSaving(false);
-      }
-    },
-    [
-      editingServerId,
-      editName,
-      editUrl,
-      editUsername,
-      editAllowInvalidCerts,
-      editUseApiKey,
-      editPassword,
-      editApiKey,
-      onSaveServer,
-      onEditPasswordChange,
-      onEditApiKeyChange,
-      onEditUseApiKeyChange,
-      t,
-      formatPanelError,
-    ]
-  );
-
-  const handleDeleteServer = useCallback(
-    async (serverId: string) => {
-      try {
-        await onRemoveServer(serverId);
-      } catch (err) {
-        console.error('Failed to delete server:', err);
-      }
-    },
-    [onRemoveServer]
-  );
-
-  const handleSwitchServer = useCallback(
-    async (serverId: string) => {
-      setSwitchError(null);
-      try {
-        await onSwitchServer(serverId);
-      } catch (err) {
-        setSwitchError(formatPanelError(err, 'server-switch'));
-      }
-    },
-    [formatPanelError, onSwitchServer]
-  );
 
   return (
     <div className="max-w-4xl space-y-3">
@@ -266,15 +100,11 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
           {showAddForm && (
             <div className="rounded-sm border border-border bg-surface p-4">
               <h4 className="text-sm font-semibold text-text-primary mb-4">{t('server.addNew')}</h4>
-              <InlineAddServerForm
-                onAddServer={onAddServer}
-                onCancel={() => setShowAddForm(false)}
-                bridgeServers={bridgeServers}
-              />
+              {renderAddForm(() => setShowAddForm(false))}
             </div>
           )}
 
-          {error && !(editingServerId && editError) && (
+          {error && !(editDraft && editError) && (
             <StatusPanel title={t('server.unableToRead')} description={error} tone="error" />
           )}
 
@@ -292,7 +122,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                   <Icon name="alert" iconSize="md" className="shrink-0" />
                   <span>{switchError}</span>
                   <button
-                    onClick={() => setSwitchError(null)}
+                    onClick={onDismissSwitchError}
                     className="ml-auto shrink-0 rounded-md p-1 hover:bg-error/20 transition-colors"
                     aria-label={t('actions.dismissError')}
                   >
@@ -321,8 +151,8 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                     )}
 
                     <div className="p-3">
-                      {editingServerId === server.id ? (
-                        <form onSubmit={handleSaveEdit} className="space-y-4">
+                      {editDraft?.id === server.id ? (
+                        <form onSubmit={onEditSubmit} className="space-y-4">
                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
                             <Icon name="settings" iconSize="md" /> {t('server.edit')}
                           </h4>
@@ -340,8 +170,8 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                               </label>
                               <Input
                                 type="text"
-                                value={editName}
-                                onChange={setEditName}
+                                value={editDraft.name}
+                                onChange={(name) => onEditChange({ name })}
                               />
                             </div>
 
@@ -351,33 +181,33 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                               </label>
                               <Input
                                 type="text"
-                                value={editUrl}
-                                onChange={setEditUrl}
+                                value={editDraft.url}
+                                onChange={(url) => onEditChange({ url })}
                               />
                             </div>
 
-                            {!editUseApiKey && (
+                            {!editDraft.useApiKey && (
                               <div className="space-y-1">
                                 <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
                                   {t('server.username')} <span className="text-error">*</span>
                                 </label>
                                 <Input
                                   type="text"
-                                  value={editUsername}
-                                  onChange={setEditUsername}
+                                  value={editDraft.username}
+                                  onChange={(username) => onEditChange({ username })}
                                 />
                               </div>
                             )}
 
                             <div className="space-y-1">
                               <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                                {editUseApiKey ? t('form.apiKey') : t('form.password')}
+                                {editDraft.useApiKey ? t('form.apiKey') : t('form.password')}
                               </label>
                               <Input
-                                type={editUseApiKey ? 'text' : 'password'}
-                                value={editUseApiKey ? editApiKey : editPassword}
-                                onChange={editUseApiKey ? onEditApiKeyChange : onEditPasswordChange}
-                                placeholder={editUseApiKey ? t('form.enterApiKey') : t('form.enterPasswordUpdate')}
+                                type={editDraft.useApiKey ? 'text' : 'password'}
+                                value={editDraft.useApiKey ? editDraft.apiKey : editDraft.password}
+                                onChange={(value) => onEditChange(editDraft.useApiKey ? { apiKey: value } : { password: value })}
+                                placeholder={editDraft.useApiKey ? t('form.enterApiKey') : t('form.enterPasswordUpdate')}
                               />
                             </div>
                           </div>
@@ -389,12 +219,12 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                                 {t('form.useApiKeyDescription')}
                               </span>
                             </div>
-                            <ToggleSwitch checked={editUseApiKey} onChange={onEditUseApiKeyChange} />
+                            <ToggleSwitch checked={editDraft.useApiKey} onChange={(useApiKey) => onEditChange({ useApiKey })} />
                           </label>
 
                           <AllowInvalidCertsToggle
-                            checked={editAllowInvalidCerts}
-                            onChange={setEditAllowInvalidCerts}
+                            checked={editDraft.allowInvalidCerts}
+                            onChange={(allowInvalidCerts) => onEditChange({ allowInvalidCerts })}
                             className="bg-background"
                           />
 
@@ -402,7 +232,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                             <Button
                               type="button"
                               variant="outline"
-                              onClick={() => setEditingServerId(null)}
+                              onClick={onEditCancel}
                               disabled={isSaving}
                             >
                               {commonT('actions.cancel')}
@@ -458,7 +288,7 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
                                 <Button
                                   variant="secondary"
                                   size="sm"
-                                  onClick={() => handleSwitchServer(server.id)}
+                                  onClick={() => onSwitchServer(server.id)}
                                   className="mr-2"
                                 >
                                   {t('form.connect')}
@@ -467,14 +297,14 @@ export const ServerOverviewSettingsPanel = React.memo<ServerOverviewSettingsPane
 
                               <div className="flex items-center gap-1 border-l border-border pl-2">
                                 <button
-                                  onClick={() => handleEditServer(server.id)}
+                                  onClick={() => onEditServer(server.id)}
                                   className="flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-interactive hover:text-text-primary transition-colors"
                                   title={t('server.editAction')}
                                 >
                                   <Icon name="settings" iconSize="md" />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteServer(server.id)}
+                                  onClick={() => onRemoveServer(server.id)}
                                   className="flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-error-20 hover:text-error transition-colors"
                                   title={t('server.deleteAction')}
                                 >
