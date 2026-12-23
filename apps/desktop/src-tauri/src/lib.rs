@@ -25,7 +25,7 @@ struct SessionStatusPayload {
 const MAIN_WINDOW_LABEL: &str = "main";
 
 /// Labels of all dialog windows that should be destroyed when entering tray mode.
-const AUX_WINDOW_LABELS: &[&str] = &["settings", "statistics", "add-torrent", "dialog-host"];
+const AUX_WINDOW_LABELS: &[&str] = &["statistics", "add-torrent", "dialog-host"];
 
 #[cfg(target_os = "macos")]
 fn set_dock_visibility(app_handle: &AppHandle, visible: bool) {
@@ -139,10 +139,13 @@ fn ensure_main_window(app_handle: &AppHandle) -> tauri::Result<(tauri::WebviewWi
     Ok((win, true))
 }
 
-/// Close all auxiliary (non-main) windows that should be shut down when
-/// entering tray mode. Uses `destroy` semantics so dirty windows cannot block
-/// tray suspend.
-fn destroy_aux_windows_for_tray(app_handle: &AppHandle) {
+/// Destroys other auxiliary windows but sends Settings a close request so it
+/// can flush path mappings. Settings can stay open with its unsaved-changes
+/// prompt, including for unsaved remote settings, without blocking tray suspend.
+fn close_aux_windows_for_tray(app_handle: &AppHandle) {
+    if let Some(settings) = app_handle.get_webview_window("settings") {
+        let _ = settings.close();
+    }
     for label in AUX_WINDOW_LABELS {
         if let Some(win) = app_handle.get_webview_window(label) {
             let _ = win.destroy();
@@ -196,7 +199,7 @@ pub(crate) fn suspend_main_window_to_tray(app_handle: &AppHandle) {
         .inspect_err(|e| log::warn!("failed to save window state before tray: {e}"));
 
     set_dock_visibility(app_handle, false);
-    destroy_aux_windows_for_tray(app_handle);
+    close_aux_windows_for_tray(app_handle);
     enter_tray_mode(app_handle);
 
     let Some(window) = app_handle.get_webview_window(MAIN_WINDOW_LABEL) else {

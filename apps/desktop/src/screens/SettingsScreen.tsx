@@ -18,7 +18,7 @@ import { TaurentDownloadsSettings } from '../components/Settings/TaurentDownload
 import { DesktopThemeSettings } from '../components/Settings/DesktopThemeSettings';
 import { DesktopAboutSettings } from '../components/Settings/DesktopAboutSettings';
 import { ServerOverviewSettings } from '../components/Settings/ServerOverviewSettings';
-import { PathMappingsSettings } from '../components/Settings/PathMappingsSettings';
+import { PathMappingsSettings, type PathMappingSaves } from '../components/Settings/PathMappingsSettings';
 import { emitResourceInvalidated } from '../windows/settings/settingsWindow';
 import { SettingsCloseOverlay } from '../components/SettingsCloseOverlay';
 import { setScrollToSectionRef, setupScrollToSectionListener } from '../windows/settings/settingsWindow';
@@ -172,27 +172,24 @@ export function SettingsScreen() {
   }, [refetchRemotePreferences, setPreferencesMutation]);
 
   // ─── Close overlay state ──────────────────────────────────────────────────
-  const [showCloseOverlay, setShowCloseOverlay] = useState(false);
-
+  const [mappingSaves] = useState<PathMappingSaves>(() => new Map());
+  const [closePrompt, setClosePrompt] = useState<'remote' | { error: unknown } | null>(null);
   const programmaticCloseRef = useRef(false);
 
   useEffect(() => {
-    setShowCloseOverlay(false);
+    setClosePrompt(null);
   }, [serverId, sessionGeneration]);
 
-  const handleOverlayStay = useCallback(() => {
-    setShowCloseOverlay(false);
-  }, []);
-
-  const handleOverlayDiscard = useCallback(() => {
+  const handleOverlayDiscard = () => {
+    if (closePrompt && closePrompt !== 'remote') mappingSaves.clear();
     remoteDraft.discard();
-    setShowCloseOverlay(false);
+    setClosePrompt(null);
     programmaticCloseRef.current = true;
     void getCurrentWindow().close();
-  }, [remoteDraft.discard]);
+  };
 
   const handleOverlaySave = async () => {
-    setShowCloseOverlay(false);
+    setClosePrompt(null);
     const saved = await remoteDraft.save();
     if (saved) {
       programmaticCloseRef.current = true;
@@ -200,11 +197,7 @@ export function SettingsScreen() {
     }
   };
 
-  const handleCloseRequested = useEffectEvent((event: { preventDefault: () => void }) => {
-    if (programmaticCloseRef.current) {
-      programmaticCloseRef.current = false;
-      return;
-    }
+  const checkRemoteClose = useEffectEvent((event: { preventDefault: () => void }) => {
     if (remoteDraft.isSaving) {
       event.preventDefault();
       return;
@@ -212,7 +205,24 @@ export function SettingsScreen() {
     if (!remoteDraft.isDirty) return;
 
     event.preventDefault();
-    setShowCloseOverlay(true);
+    setClosePrompt('remote');
+  });
+
+  const handleCloseRequested = useEffectEvent(async (event: { preventDefault: () => void }) => {
+    const programmatic = programmaticCloseRef.current;
+    programmaticCloseRef.current = false;
+    // Tauri awaits this handler before destroying the window. An edit made
+    // during a write replaces its entry and must also finish before close.
+    while (mappingSaves.size) {
+      const results = await Promise.all(Array.from(mappingSaves.values(), (flush) => flush()));
+      const failure = results.find((result) => result);
+      if (failure) {
+        event.preventDefault();
+        setClosePrompt(failure);
+        return;
+      }
+    }
+    if (!programmatic) checkRemoteClose(event);
   });
 
   useEffect(() => {
@@ -335,7 +345,11 @@ export function SettingsScreen() {
               {/* ── App: Path Mappings ── */}
               <section ref={setSectionRef('desktop-path-mappings')} id="desktop-path-mappings" className="scroll-mt-8">
                 <SectionHeading icon={APP_NAV_ITEMS.find(i => i.id === 'desktop-path-mappings')!.icon} label={t('pathMappings')} />
-                <PathMappingsSettings />
+                {serverId ? (
+                  <PathMappingsSettings key={serverId} serverId={serverId} saves={mappingSaves} />
+                ) : (
+                  <p className="text-sm text-text-secondary">{t('remoteStatus.noActiveServer')}</p>
+                )}
               </section>
 
               {/* ── qBittorrent remote connection status ── */}
@@ -442,14 +456,17 @@ export function SettingsScreen() {
       )}
 
       {/* ── Close overlay prompt ── */}
-      {showCloseOverlay && (
+      {closePrompt && (
         <SettingsCloseOverlay
-          dirtyLabels={REMOTE_SECTION_NAV
-            .filter((nav) => dirtySectionSet.has(`remote-${nav.key}`))
-            .map((nav) => t(nav.labelKey))}
+          dirtyLabels={[
+            ...(closePrompt === 'remote' ? [] : [t('pathMappings')]),
+            ...REMOTE_SECTION_NAV
+              .filter((nav) => dirtySectionSet.has(`remote-${nav.key}`))
+              .map((nav) => t(nav.labelKey)),
+          ]}
           isSaving={remoteDraft.isSaving}
-          saveError={saveError}
-          onStay={handleOverlayStay}
+          saveError={closePrompt === 'remote' ? saveError : formatError(closePrompt.error, 'path-mappings')}
+          onStay={() => setClosePrompt(null)}
           onDiscard={handleOverlayDiscard}
           onSave={handleOverlaySave}
         />

@@ -1,18 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
-import { Trash2, FolderOpen, Check } from '@taurent/shared';
+import { Trash2, FolderOpen, Check, Icon, ICON_SIZES } from '@taurent/shared';
 import { Button, Input, Spinner } from '@taurent/web-ui';
 import type { PathMapping } from '@taurent/bridge';
-import { BridgeAdapter } from '@taurent/bridge/adapters/desktop'
-import { useQBClient } from '../../connection';
-import { Icon } from '@taurent/shared';
+import { BridgeAdapter } from '@taurent/bridge/adapters/desktop';
 import { useLocalizedErrorFormatter, useTaurentTranslation } from '@taurent/shared/i18n';
 
-interface MappingRow {
+interface MappingRow extends PathMapping {
   id: string;
-  serverPath: string;
-  localPath: string;
 }
+
+// Kept by the settings window so a switch or close can join an outstanding write.
+export type PathMappingSaves = Map<string, () => Promise<{ error: unknown } | void>>;
 
 function generateId(): string {
   return Math.random().toString(36).slice(2, 9);
@@ -23,166 +22,112 @@ function emptyRow(): MappingRow {
 }
 
 /**
- * Desktop settings section for managing per-server path mappings.
- * Displays a list of server-path → local-path pairs with text inputs,
- * a folder-picker button for the local path, and an add/remove row UI.
- * Changes auto-save through BridgeAdapter.desktop.setPathMappings.
+ * Desktop editor for per-server path mappings, keyed by serverId.
+ * Edits autosave after a debounce. Switching servers or closing Settings
+ * flushes pending edits to the server they belong to.
  */
-export const PathMappingsSettings = React.memo(() => {
+export const PathMappingsSettings = React.memo(function PathMappingsSettings({
+  serverId,
+  saves,
+}: { serverId: string; saves: PathMappingSaves }) {
   const { t } = useTaurentTranslation('settings');
   const formatError = useLocalizedErrorFormatter();
-  const { serverId } = useQBClient();
+  const [mappings, setMappings] = useState<MappingRow[] | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | { error: unknown }>('idle');
+  const latestRows = useRef<MappingRow[] | null>(null);
+  const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const inFlight = useRef<Promise<unknown>>(undefined);
 
-  const [mappings, setMappings] = useState<MappingRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [showSaved, setShowSaved] = useState(false);
-  const [loadError, setLoadError] = useState<unknown | null>(null);
-  const [saveError, setSaveError] = useState<unknown | null>(null);
-
-  // ── Load mappings on mount / serverId change ────────────────────────────
   useEffect(() => {
-    if (!serverId) {
-      setMappings([]);
-      setIsLoading(false);
-      return;
-    }
-
     let cancelled = false;
-    setIsLoading(true);
-    setLoadError(null);
-
     void (async () => {
       try {
+        const failed = await saves.get(serverId)?.();
+        if (cancelled) return;
+        if (failed) throw failed.error;
         const saved = await BridgeAdapter.getPathMappings(serverId);
         if (cancelled) return;
-        setMappings(
-          saved.map((m) => ({ id: generateId(), serverPath: m.serverPath, localPath: m.localPath })),
-        );
-      } catch (err) {
-        if (cancelled) return;
-        setLoadError(err);
-      } finally {
-        if (!cancelled) setIsLoading(false);
+        latestRows.current = saved.map((row) => ({ ...row, id: generateId() }));
+        setMappings(latestRows.current);
+      } catch (error) {
+        if (!cancelled) setLoadError(error);
       }
     })();
 
     return () => {
       cancelled = true;
+      latestRows.current = null;
+      if (debounce.current !== undefined) void saves.get(serverId)?.();
     };
-  }, [serverId]);
+  }, [serverId, saves]);
 
-  // ── Raw save (no debounce, no loading-state management) ─────────────────
-  const saveMappings = useCallback(
-    async (rows: MappingRow[]): Promise<boolean> => {
-      if (!serverId) return false;
-      setSaveError(null);
+  useEffect(() => {
+    if (status !== 'saved') return;
+    const timer = setTimeout(() => setStatus('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  const edit = useCallback((update: (rows: MappingRow[]) => MappingRow[]) => {
+    if (!latestRows.current) return;
+    const rows = update(latestRows.current);
+    latestRows.current = rows;
+    setMappings(rows);
+    setStatus('saving');
+    clearTimeout(debounce.current);
+
+    // One retryable flush per edit. Only the newest edit can finish the save.
+    let request: ReturnType<typeof save> | undefined;
+    async function save(): Promise<{ error: unknown } | void> {
+      if (inFlight.current) await inFlight.current;
       try {
-        const toSave: PathMapping[] = rows
+        await BridgeAdapter.setPathMappings(serverId, rows
           .map(({ serverPath, localPath }) => ({
             serverPath: serverPath.trim(),
             localPath: localPath.trim(),
           }))
-          .filter((m) => m.serverPath.length > 0 && m.localPath.length > 0);
-        await BridgeAdapter.setPathMappings(serverId, toSave);
-        return true;
-      } catch (err) {
-        console.error('[PathMappingsSettings] autosave failed', err);
-        setSaveError(err);
-        return false;
+          .filter((row) => row.serverPath && row.localPath));
+        if (saves.get(serverId) === flush) {
+          saves.delete(serverId);
+          setStatus('saved');
+        }
+      } catch (error) {
+        request = undefined;
+        if (saves.get(serverId) !== flush) return;
+        setStatus({ error });
+        return { error };
       }
-    },
-    [serverId],
-  );
+    }
 
-  // ── Debounced persist ──────────────────────────────────────────────────
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const savedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const latestRowsRef = useRef<MappingRow[]>([]);
+    function flush() {
+      clearTimeout(debounce.current);
+      debounce.current = undefined;
+      request ??= save();
+      inFlight.current = request;
+      return request;
+    }
 
-  const debouncedPersist = useCallback(
-    (rows: MappingRow[]) => {
-      latestRowsRef.current = rows;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      // User is typing again — dismiss any stale "Saved" indicator
-      setShowSaved(false);
+    saves.set(serverId, flush);
+    debounce.current = setTimeout(flush, 600);
+  }, [saves, serverId]);
 
-      debounceRef.current = setTimeout(() => {
-        setIsSaving(true);
-        setShowSaved(false);
-        void saveMappings(latestRowsRef.current).then((saved) => {
-          setIsSaving(false);
-          if (!saved) return;
-          setShowSaved(true);
-          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-          savedTimerRef.current = setTimeout(() => setShowSaved(false), 2000);
-        });
-      }, 600);
-    },
-    [saveMappings],
-  );
+  const handleServerPathChange = useCallback((id: string, value: string) => {
+    edit((rows) => rows.map((row) => row.id === id ? { ...row, serverPath: value } : row));
+  }, [edit]);
 
-  // Clean up timers on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-    };
-  }, []);
+  const handleLocalPathChange = useCallback((id: string, value: string) => {
+    edit((rows) => rows.map((row) => row.id === id ? { ...row, localPath: value } : row));
+  }, [edit]);
 
-  // ── Handlers ───────────────────────────────────────────────────────────
-  const handleServerPathChange = useCallback(
-    (id: string, value: string) => {
-      setMappings((prev) => {
-        const next = prev.map((row) => (row.id === id ? { ...row, serverPath: value } : row));
-        debouncedPersist(next);
-        return next;
-      });
-    },
-    [debouncedPersist],
-  );
+  const handlePickLocalPath = useCallback(async (id: string) => {
+    const selected = await open({ directory: true });
+    if (selected && typeof selected === 'string') handleLocalPathChange(id, selected);
+  }, [handleLocalPathChange]);
 
-  const handleLocalPathChange = useCallback(
-    (id: string, value: string) => {
-      setMappings((prev) => {
-        const next = prev.map((row) => (row.id === id ? { ...row, localPath: value } : row));
-        debouncedPersist(next);
-        return next;
-      });
-    },
-    [debouncedPersist],
-  );
+  const handleRemoveRow = useCallback((id: string) => {
+    edit((rows) => rows.filter((row) => row.id !== id));
+  }, [edit]);
 
-  const handlePickLocalPath = useCallback(
-    async (id: string) => {
-      const selected = await open({ directory: true });
-      if (selected && typeof selected === 'string') {
-        handleLocalPathChange(id, selected);
-      }
-    },
-    [handleLocalPathChange],
-  );
-
-  const handleAddRow = useCallback(() => {
-    setMappings((prev) => {
-      const next = [...prev, emptyRow()];
-      debouncedPersist(next);
-      return next;
-    });
-  }, [debouncedPersist]);
-
-  const handleRemoveRow = useCallback(
-    (id: string) => {
-      setMappings((prev) => {
-        const next = prev.filter((row) => row.id !== id);
-        debouncedPersist(next);
-        return next;
-      });
-    },
-    [debouncedPersist],
-  );
-
-  // ── Render ─────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col gap-3">
       {/* Header row */}
@@ -191,32 +136,30 @@ export const PathMappingsSettings = React.memo(() => {
           {t('pathMappingSettings.description')}
         </p>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={handleAddRow}><Icon name="plus" iconSize="sm" /><span>{t('pathMappingSettings.add')}</span></Button>
-          {isSaving && (
+          <Button variant="secondary" size="sm" disabled={!mappings} onClick={() => edit((rows) => [...rows, emptyRow()])}>
+            <Icon name="plus" iconSize="sm" /><span>{t('pathMappingSettings.add')}</span>
+          </Button>
+          {status === 'saving' && (
             <span className="flex items-center gap-1 text-xs text-text-muted">
               <Spinner variant="ring" size="sm" />
               {t('pathMappingSettings.saving')}
             </span>
           )}
-          {!isSaving && showSaved && (
+          {status === 'saved' && (
             <span className="flex items-center gap-1 text-xs text-success">
-              <Check size={12} />
+              <Check size={ICON_SIZES.sm} />
               {t('pathMappingSettings.saved')}
             </span>
           )}
-          {!isSaving && saveError !== null && (
-            <span className="text-xs text-error">{formatError(saveError, 'path-mappings')}</span>
+          {typeof status === 'object' && (
+            <span className="text-xs text-error">{formatError(status.error, 'path-mappings')}</span>
           )}
         </div>
       </div>
 
-      {/* Load error */}
-      {loadError !== null && (
+      {loadError !== null ? (
         <p className="text-sm text-error">{formatError(loadError, 'path-mappings')}</p>
-      )}
-
-      {/* Empty state */}
-      {isLoading ? (
+      ) : !mappings ? (
         <div className="flex items-center justify-center gap-2 py-4">
           <Spinner variant="ring" size="md" />
           <span className="text-sm text-text-secondary">{t('pathMappingSettings.loading')}</span>
@@ -251,8 +194,6 @@ export const PathMappingsSettings = React.memo(() => {
     </div>
   );
 });
-
-PathMappingsSettings.displayName = 'PathMappingsSettings';
 
 interface MappingRowUIProps {
   row: MappingRow;
