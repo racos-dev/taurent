@@ -269,7 +269,7 @@ jobs:
           test -n "$(find artifacts/release/desktop -type f -print -quit)"
 
       - name: Upload desktop artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.artifact }}
           path: artifacts/release/desktop/*
@@ -338,7 +338,7 @@ jobs:
           test -n "$(find artifacts/release/fedora-rpm -type f -print -quit)"
 
       - name: Upload Fedora RPM artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: taurent-linux-fedora-rpm
           path: artifacts/release/fedora-rpm/*.rpm
@@ -396,7 +396,7 @@ jobs:
         run: node scripts/release/build-flatpak-bundle.mjs
 
       - name: Upload Flatpak artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: taurent-linux-flatpak
           path: artifacts/release/flatpak/*.flatpak
@@ -492,7 +492,7 @@ jobs:
           fi
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: taurent-android-unsigned-release-apk
           path: artifacts/release/android/*.apk
@@ -501,7 +501,7 @@ jobs:
 
       - name: Upload Android build logs on failure
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-build-logs
           path: |
